@@ -16,7 +16,7 @@
   uv run tric exemplar add <글.json> --by Claude    모범 예시 넣기(승인 대기, v0.5.0) · list · show M1-01
   uv run tric exemplar link S1-04 M1-01 --conf 추정 재현 장면을 모범 예시에 잇기(--remove로 떼기). 그다음 tric stage 5
   uv run tric node add --name 문정전 --sub 전각 --url <AKS 주소> --within L30 --type L04   사람이 노드 만들기
-  uv run tric node promote L05 --url <AKS 주소>     제안 노드를 근거를 가리켜 정식으로(--input E4-01 · --exemplar M1-01 --no 1)
+  uv run tric node promote L05 --url <AKS 주소>     제안 노드를 근거를 골라 정식 노드로(--input E4-01 · --exemplar M1-01 --no 1)
   uv run tric seed places <씨앗.json> [--dry]       공간 씨앗 넣기(주소를 열어 표제어 확인) · seed rituals <씨앗.json>
   uv run tric migrate v050 [--dry]                  등록부를 스키마 판 3으로(신분 -> 역할, 월대 -> 장소 유형, 칸 이름)
   uv run tric backup [--why 까닭] · backup list     전체 백업(보관/백업/, v0.7.0) · 백업 목록

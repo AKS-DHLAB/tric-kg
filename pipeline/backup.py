@@ -2,7 +2,7 @@
 
 백업: 웹의 자료를 파일 하나 `보관/백업/<yymmdd-HHMMSS>.tar.gz`로 묶는다. 목록은 `보관/백업/목록.jsonl`(덧붙이기만).
   담는 것(PARTS): 표준입력/ · 올린입력/ · data/ · out/ · var/ · 보관/지운-자료/. var/에서 접근 키(var/auth)와 올리는 중의 임시 자리
-  (var/uploads)는 뺀다. 영상에서 찾기가 받은 영상(var/scout/<번호>/video.*, 서버에만 두고 하루 뒤 지움 · 결정 37)과
+  (var/uploads)는 뺀다. 영상에서 씬 찾기가 받은 영상(var/scout/<번호>/video.*, 서버에만 두고 하루 뒤 지움 · 결정 37)과
   AKS 응답 캐시(out/aks_cache.json, 되살릴 때 지금 것을 둠)도 뺀다(v0.8.2). 묶음 맨 앞의 `백업.json`에 때 · 누가 · 까닭 · 판 · 수를 적는다.
 초기화: 먼저 백업하고 웹의 자료를 비운다. 번호(자료 · 노드 · 작업)는 1부터 다시다(D-0007의 3).
   남기는 것(KEEP): 접근 키와 로그인(var/auth), 건의함(var/feedback, 쌓이기만 함), LLM 비용 장부(out/llm_calls.jsonl, 남은 돈의 셈),
@@ -32,14 +32,14 @@ LIST_NAME = "목록.jsonl"
 MANIFEST = "백업.json"
 VAR_SKIP = {"auth", "uploads"}                       # 백업에 넣지 않는 var/ 아래(접근 키 · 올리는 중의 임시 자리)
 OUT_SKIP = {"aks_cache.json"}                        # 백업에 넣지 않는 out/ 안(되살릴 때도 지금 것을 두므로 쓸모가 없다)
-VIDEO_RE = re.compile(r"scout/[^/]+/video\.[^/]+")   # 영상에서 찾기가 받은 영상(var/ 안의 상대 경로). 백업에 넣지도 풀지도 않는다
+VIDEO_RE = re.compile(r"scout/[^/]+/video\.[^/]+")   # 영상에서 씬 찾기가 받은 영상(var/ 안의 상대 경로). 백업에 넣지도 풀지도 않는다
 VAR_CLEAR = ["reviews", "exemplars", "changes", "jobs", "scout", "inputs", "uploads"]   # 초기화가 비우는 var/ 아래
 OUT_KEEP = {"llm_calls.jsonl", "aks_cache.json", ".registry.lock"}                    # 초기화가 남기는 out/ 안
 NAME_RE = re.compile(r"\d{6}-\d{6}(-\d{1,2})?\.tar\.gz")
 KEEP_TEXT = ["접근 키와 로그인", "건의 목록(지우지 않음)", "LLM 비용 기록(남은 돈 계산용)", "AKS 응답 캐시", "AKS 덤프와 검색 색인",
              "스키마 · 설정", "서버 기록", "백업"]
 CLEAR_TEXT = ["자료(분석 대상 · 근거 자료, 표준 입력 포함)와 그 분석 결과", "사료 기준과 그 기록", "노드 · 장소와 의례 나무 · 노드에 연결한 그림",
-              "판정 · 맡기 · 맞는 노드로 바꾸기", "작업 기록", "바뀐 기록", "영상에서 찾기의 결과", "보관으로 옮긴 지운 자료",
+              "판정 · 맡기 · 맞는 노드로 바꾸기", "작업 기록", "바뀐 기록", "영상에서 씬 찾기의 결과", "보관으로 옮긴 지운 자료",
               "그래프 파일과 내려받기 꾸러미"]
 
 

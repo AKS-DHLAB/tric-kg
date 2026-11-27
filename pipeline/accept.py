@@ -137,8 +137,8 @@ def promote_in(cons: dict, nid: str, by: str, how: str) -> tuple[dict, dict]:
     c["handled"] = {"action": PROMOTED, "by": by, "at": now(), "how": how, "added_aliases": added,
                     "was_note": c.get("status_note", "")}
     c["status"] = "정식"
-    c["status_note"] = ("사람이 사전 항목을 찾아 붙여 정식으로 올림" if how == "사전 항목"
-                        else "사람이 근거를 가리켜 정식으로 올림") + f"({by})"
+    c["status_note"] = ("사람이 사전 항목을 붙여 정식 노드로 올림" if how == "사전 항목"
+                        else "사람이 근거를 골라 정식 노드로 올림") + f"({by})"
     return before, dict(c)
 
 

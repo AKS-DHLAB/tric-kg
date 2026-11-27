@@ -371,7 +371,7 @@ def edit_links(nid: str, rel: str, to: str, by: str, remove: bool = False, conf:
 
 
 def promote_with_basis(nid: str, by: str, basis: dict) -> tuple[dict, dict]:
-    """제안 노드를 근거를 가리켜 정식으로(물음 14가 '표제어 없이 정식으로'를 갈음)."""
+    """제안 노드를 근거를 골라 정식 노드로(물음 14가 '표제어 없이 정식으로'를 갈음)."""
     from . import accept
     src, note = basis_source(basis)
     with registry_lock() as reg:  # 정식으로 올리기와 근거 붙이기를 한 덩이로
@@ -380,7 +380,7 @@ def promote_with_basis(nid: str, by: str, basis: dict) -> tuple[dict, dict]:
         c["handled"]["was_source"] = before.get("source")  # 되돌리기가 거둘 수 있게
         c["handled"]["was_evidence_status"] = before.get("evidence_status")
         c["source"], c["evidence_status"] = src, "사람 확인"
-        c["status_note"] = f"사람이 근거를 가리켜 정식으로 올림: {note}({by})"
+        c["status_note"] = f"사람이 근거를 골라 정식 노드로 올림: {note}({by})"
         c["handled"]["basis"] = {k: v for k, v in basis.items() if k != "rec"} | ({"url": src.get("url")} if src.get("url") else {})
         return before, dict(c)
 
@@ -437,7 +437,7 @@ def seed_places(data: dict, by: str = "Claude", fetch=_fetch, dry: bool = False)
                 cons[nid] = {"id": nid, "class": SUBCLASS[sub][0], "subclass": sub, "name": x["name"],
                              "hanja": x.get("hanja", ""), "aliases": [], "first_input": "", "basis": "씨앗",
                              "status": "정식" if rec and rec.get("opened") else "제안",
-                             "status_note": "공간 씨앗" + ("" if rec and rec.get("opened") else "(근거 주소 없음: 사람이 근거를 가리켜 정식으로)"),
+                             "status_note": "공간 씨앗" + ("" if rec and rec.get("opened") else "(근거 주소 없음: 사람이 근거를 골라 정식 노드로)"),
                              "inputs": [], "made": {"by": by, "at": now(), "how": "씨앗"}}
                 if rec and rec.get("opened"):
                     cons[nid]["source"], cons[nid]["evidence_status"] = checked_source(rec), "자동 후보"

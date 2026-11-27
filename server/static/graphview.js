@@ -447,7 +447,7 @@
     if (!selected) { renderFilters(); return; }
     var n = selected;
     side.innerHTML = '';
-    var back = h('a', '← 거름 · 범례', { href: '#', 'class': 'small' });
+    var back = h('a', '← 보일 것 고르기 · 범례', { href: '#', 'class': 'small' });
     back.addEventListener('click', function (ev) { ev.preventDefault(); select(null); });
     side.appendChild(back);
     var nm = h('p', n.name, { 'class': 'nm' });
@@ -472,7 +472,7 @@
     var mine = n.media === '씬' ? SCENES.map(function (x, k) { return x.id === n.id ? k : -1; }).filter(function (k) { return k >= 0; })[0] : undefined;
     if (mine !== undefined) {  // 장면 노드: 그 장면만 보기 · 받기(v0.8.3)
       var only = scSel.length === 1 && scSel[0] === mine;
-      var sb = h('button', only ? '장면 거름 풀기' : '이 장면만 보기', { type: 'button' });
+      var sb = h('button', only ? '모든 장면 보기' : '이 장면만 보기', { type: 'button' });
       sb.addEventListener('click', function () { setScenes(only ? [] : [mine]); });
       acts.appendChild(sb);
       acts.appendChild(h('a', '이 장면 받기', { href: CFG.zipBase + encodeURIComponent(SCENES[mine].iid) + '.zip', download: '' }));
@@ -508,7 +508,7 @@
     relList('나가는 관계', n.out.filter(function (e) { return e.el.style.display !== 'none'; }), true);
     relList('들어오는 관계', n.inn.filter(function (e) { return e.el.style.display !== 'none'; }), false);
     if (!n.out.length && !n.inn.length) side.appendChild(h('p', '이어진 관계 없음(사람이 만들고 아직 쓰이지 않은 노드 등)', { 'class': 'small muted' }));
-    if (hidden) side.appendChild(h('p', '거름에 가려 안 보이는 관계 ' + hidden + '개', { 'class': 'small muted' }));
+    if (hidden) side.appendChild(h('p', '지금 안 보이게 한 관계 ' + hidden + '개', { 'class': 'small muted' }));
   }
 
   function renderFocus() {

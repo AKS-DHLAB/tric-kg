@@ -1,6 +1,6 @@
 {
-  "schema_version": 5,
-  "about": "tric-kg 지식그래프의 스키마 정본(결정 51). 바탕 어휘는 EKC 2025 [v2025.1.17]이다. 코드(바뀌지 않음)와 이름 · 설명(바뀔 수 있음)을 나눈다. 고정 칸(fixed)은 코드가 기대는 것이라 손으로 고치지 않는다. 확장 칸(subclasses · relations · extra_fields · topics)은 더함 · 그만 씀 · 막음으로만 고치고, 고친 뒤 `uv run python -m pipeline.schema check`를 돌린다. 판마다 changes에 누가 · 언제 · 왜를 적는다.",
+  "schema_version": 6,
+  "about": "tric-kg 지식그래프의 스키마 정본이다. 바탕 어휘는 EKC 2025 [v2025.1.17]이다. 코드(바뀌지 않음)와 이름 · 설명(바뀔 수 있음)을 나눈다. 고정 칸(fixed)은 코드가 기대는 것이라 손으로 고치지 않는다. 확장 칸(subclasses · relations · extra_fields · topics)은 더함 · 그만 씀 · 막음으로만 고치고, 고친 뒤 `uv run python -m pipeline.schema check`를 돌린다. 판마다 changes에 누가 · 언제 · 왜를 적는다.",
   "three_layers": {
     "about": "실제 있었던 일을 가운데 두고, 위로 그 일의 유형, 아래로 그 일을 적은 기록을 잇는다. 재현 장면은 이 세 층과 비교해 검수한다.",
     "rows": [
@@ -29,7 +29,7 @@
     "scene": "재현 장면(씬)은 화면에 보이는 의례 유형과 요소를 ekc:depicts로, 재현하려 한 실제 일을 tric:reenacts(사료 기준)로 잇는다. 오늘의 재현 행사를 찍은 영상만 저작 ekc:documents 행사로 잇는다."
   },
   "tric_axes": {
-    "about": "EKC 2025 · Dublin Core(dcterms)가 덮지 못하는 곳에만 더한 TRIC 고유 모형(결정 46의 4.0). 보여 주려고 더하지 않고, 고증에 필요한 물음 가운데 EKC로 답할 수 없는 것에만 더했다. 더한 것은 파이프라인 · 화면 · 질의에서 실제로 쓴다.",
+    "about": "EKC 2025 · Dublin Core(dcterms)가 덮지 못하는 곳에만 더한 TRIC 고유 모형. 보여 주려고 더하지 않고, 고증에 필요한 물음 가운데 EKC로 답할 수 없는 것에만 더했다. 더한 것은 파이프라인 · 화면 · 질의에서 실제로 쓴다.",
     "rows": [
       {
         "axis": "재현과 기준",
@@ -68,21 +68,21 @@
       "version": 1,
       "at": "2026-11-18",
       "by": "claude(macbook)",
-      "why": "임시 규칙 층을 없애고 최종 시스템의 규칙으로 첫 판을 세움(결정 51 · 56 · 62~74, 개발/스키마-최종권고-261118.md)",
+      "why": "임시 규칙 층을 없애고 최종 시스템의 규칙으로 첫 판을 세움",
       "what": [
-        "매체 하위클래스를 영상 · 컷 · 이미지에서 work(저작) · scene(씬) · frame(프레임)으로(67)",
-        "건축 요소 · 미분류를 더함, 회화는 depicts의 끝에서 뺌, 장소는 정식으로 depicts의 끝(68)",
-        "인물 · 단체 · 사건 · 행사 · 근거 자료는 LLM이 고르지 않음(사람 칸, 65 · 71)",
-        "LLM이 채우는 관계는 depicts뿐, 규범 관계는 근거에서만(70)",
-        "participatesIn · documents 짝(21 · 22), sameAs · currentLocation 좁힘, isReplacedBy 더함",
-        "첫 실행 전 근거 점검(72)으로 고침(75, 개발/스키마-근거-261118.md): happenedAt은 사건 · 행사만, 의례 -> 장소는 tric:heldIn(①) · 층에 사실(②) · 복장 이름은 일습 표제어 그대로(③) · 저작 정의(④) · 장소와 건축 요소의 경계(⑤) · 그림 병풍(⑥) · isRelatedTo는 아무 짝, 관계_설명 필수(⑦). 검증 값에 기계 초안(반차도 덤프에서 지은 규범 관계, 결정 70)"
+        "매체 하위클래스를 영상 · 컷 · 이미지에서 work(저작) · scene(씬) · frame(프레임)으로",
+        "건축 요소 · 미분류를 더함, 회화는 depicts의 끝에서 뺌, 장소는 정식으로 depicts의 끝",
+        "인물 · 단체 · 사건 · 행사 · 근거 자료는 LLM이 고르지 않음(사람 칸)",
+        "LLM이 채우는 관계는 depicts뿐, 규범 관계는 근거에서만",
+        "participatesIn · documents 짝, sameAs · currentLocation 좁힘, isReplacedBy 더함",
+        "첫 실행 전 근거 점검으로 고침: happenedAt은 사건 · 행사만, 의례 -> 장소는 tric:heldIn(①) · 층에 사실(②) · 복장 이름은 일습 표제어 그대로(③) · 저작 정의(④) · 장소와 건축 요소의 경계(⑤) · 그림 병풍(⑥) · isRelatedTo는 아무 짝, 관계_설명 필수(⑦). 검증 값에 기계 초안(반차도 덤프에서 지은 규범 관계)"
       ]
     },
     {
       "version": 2,
       "at": "2026-11-19",
       "by": "claude(macbook)",
-      "why": "검수에서 사람이 먼저 묻게 되는 'LLM이 요소를 맞게 봤나'에 답할 값이 없었다(결정 40의 9)",
+      "why": "검수에서 사람이 먼저 묻게 되는 'LLM이 요소를 맞게 봤나'에 답할 값이 없었다",
       "fixed_changed": true,
       "what": [
         "판정 값에 '요소가 틀림'을 더함: LLM이 화면의 것을 잘못 알아봤다(그 요소가 이 장면에 없다). 메모(무엇으로 보이는지)가 꼭 있어야 한다",
@@ -94,7 +94,7 @@
       "version": 3,
       "at": "2026-11-20",
       "by": "claude(macbook)",
-      "why": "재현을 모범 예시와 비교하는 새 길과 TRIC 고유 클래스 네 축(재현과 기준 · 사람 · 공간 · 시간)(결정 46, 개발/v0.5.0-계획.md 4절)",
+      "why": "재현을 모범 예시와 비교하는 새 길과 TRIC 고유 클래스 네 축(재현과 기준 · 사람 · 공간 · 시간)",
       "fixed_changed": true,
       "what": [
         "판정 값에 '없어야 함'을 더함: 요소는 맞게 봤으나 이 장면(이 때 · 이 일 · 이 자리)에 있으면 안 된다. 무엇에 비추어서인지 메모가 꼭 있어야 한다",
@@ -109,7 +109,7 @@
       "version": 4,
       "at": "2026-11-21",
       "by": "claude(macbook)",
-      "why": "건의 #2: 노드에 그림을 넣고 최종 꾸러미에 재배포가 허락된 그림만 실물로 넣는다(D-0004 · D-0005 · D-0006, 개발/v0.6.0-계획.md 2절)",
+      "why": "건의를 받아 노드에 그림을 넣고, 최종 꾸러미에는 재배포가 허락된 그림만 실물로 넣는다",
       "fixed_changed": true,
       "what": [
         "노드 칸 '그림'을 더함: 노드에 이은 근거 그림의 꾸러미 안 상대 경로(images/<자료 id>/<파일>) 또는 주소. kg.ttl은 foaf:depiction(실물) · tric:imageAt(주소만)",
@@ -120,7 +120,7 @@
       "version": 5,
       "at": "2026-11-27",
       "by": "claude(macbook)",
-      "why": "바탕 어휘를 EKC 1.1에서 EKC 2025 [v2025.1.17]로(D-0020, 개발/v0.10.0-계획.md). 정식 이름공간이 생겼고 상위 클래스가 17로 늘었다",
+      "why": "바탕 어휘를 EKC 1.1에서 EKC 2025 [v2025.1.17]로. 정식 이름공간이 생겼고 상위 클래스가 17로 늘었다",
       "fixed_changed": true,
       "moved_subclasses": [
         "work",
@@ -135,11 +135,23 @@
       ],
       "what": [
         "고정 칸: 상위 클래스에 Architecture(건축) · Clothing(옷차림) · Record(기록물) · Work(작품)와 TRIC 고유 Scene(씬) · Frame(프레임)을 더함. 상위 클래스의 주소 표(upper_iri)와 EKC 판(ekc: 이름공간 http://dh.aks.ac.kr/ontologies/ekc# · 판 IRI · DOI)",
-        "하위 클래스의 상위 클래스를 옮김(moved_subclasses): 복장 · 복식 -> Clothing, 의궤 · 회화 · 문헌 -> Record, 건축 요소 -> Architecture, 저작 -> Work, 씬 -> Scene, 프레임 -> Frame. 건축 요소의 접두어 L -> A(결정 46의 한 번뿐인 예외: 옛 L 번호는 다시 쓰지 않는다)",
+        "하위 클래스의 상위 클래스를 옮김(moved_subclasses): 복장 · 복식 -> Clothing, 의궤 · 회화 · 문헌 -> Record, 건축 요소 -> Architecture, 저작 -> Work, 씬 -> Scene, 프레임 -> Frame. 건축 요소의 접두어 L -> A(id를 바꾸지 않는다는 규칙의 한 번뿐인 예외: 옛 L 번호는 다시 쓰지 않는다)",
         "하위 클래스마다 잇는 EKC 2025 클래스(ekc_class): 개념(의례) ekc:의례, 복장 · 복식 · 물품 · 인물 · 사건 · 행사는 같은 이름, 의궤 · 문헌 ekc:문헌, 회화 ekc:시각자료, 건축 요소 ekc:건축부품, 시설 · 전각 · 구획 ekc:장소, 모범 예시는 갈래 사건일 때만 ekc:사건",
         "관계 이름: tric:heldIn -> ekc:isPerformedAt, edm:isNextInSequence -> edm:isNextInSequenceTo, tric:within -> ekc:isLocatedIn, skos:broader -> ekc:isKindOf(옛 이름의 짝은 그만 씀, 저장된 값은 tric migrate ekc2025가 옮김)",
         "ekc:documents: 의궤 -> 개념(의례)를 그만 씀(의궤 -> 사건만), 문헌 -> 개념(의례) · 사건은 그대로. 저작 -> 행사는 작품 성격이 재현 행사 · 시연일 때만",
         "2단계 지시문(LLM이 고르는 하위 클래스의 이름 · 설명)은 그대로라 저장한 LLM 응답을 그대로 쓴다. 근거 글(E4)의 규범 관계 지시문은 관계 이름이 바뀌어 다음 분석부터 달라진다"
+      ]
+    },
+    {
+      "version": 6,
+      "at": "2026-11-28",
+      "by": "claude(macbook)",
+      "why": "스키마 화면에 보이는 설명에 개발 기록의 번호(옛 결정 번호 · 문서 자리)가 섞여 있어 읽는 사람이 뜻을 알 수 없었다",
+      "fixed_changed": true,
+      "what": [
+        "설명 글 어디서나(머리말 · 판 바뀜의 왜와 무엇 · 고정 칸의 매체 설명 · 하위 클래스 · 관계 · 짝의 메모 · 덧칸) 개발 기록의 번호와 문서 자리를 걷어 냄. 번호만 있던 짝의 메모는 그 뜻을 적음",
+        "구조(고정 칸의 값 · 하위 클래스 · 관계 · 짝 · 판정 값)는 그대로. 고정 칸은 매체 설명 글만 바뀜",
+        "2단계 지시문(LLM이 고르는 하위 클래스의 이름 · 설명)은 그대로라 저장한 LLM 응답을 그대로 쓴다. 근거 글(E4)의 규범 관계 지시문은 edm:isNextInSequenceTo의 설명이 바뀌어, 그 관계가 메뉴에 드는 근거 글을 다시 분석할 때만 달라진다"
       ]
     }
   ],
@@ -183,7 +195,7 @@
       "scene",
       "frame"
     ],
-    "media_note": "저작(work) > 씬(scene) > 프레임(frame). 시퀀스는 meta.json에만 둔다(결정 31). 숏은 0단계(프레임 뽑기)에서만 쓴다(결정 13).",
+    "media_note": "저작(work) > 씬(scene) > 프레임(frame). 시퀀스는 meta.json에만 둔다. 숏은 0단계(프레임 뽑기)에서만 쓴다.",
     "unclassified": "미분류",
     "values": {
       "confidence": [
@@ -290,7 +302,7 @@
       "judged": null,
       "llm_pick": "아니오",
       "filled_by": "1단계",
-      "desc": "입력 하나가 가리키는 저작물(영상 · 회화 · 문헌 등). 이름은 IFLA LRM의 Work에서 빌렸으나, 단위는 올린 영상 하나(유튜브 주소가 같으면 같은 저작, 결정 26)라 LRM으로는 구현형(Manifestation)에 가깝다. 하이라이트 편집본과 생중계는 다른 저작."
+      "desc": "입력 하나가 가리키는 저작물(영상 · 회화 · 문헌 등). 이름은 IFLA LRM의 Work에서 빌렸으나, 단위는 올린 영상 하나(유튜브 주소가 같으면 같은 저작)라 LRM으로는 구현형(Manifestation)에 가깝다. 하이라이트 편집본과 생중계는 다른 저작."
     },
     "scene": {
       "name": "씬",
@@ -302,7 +314,7 @@
       "judged": null,
       "llm_pick": "아니오",
       "filled_by": "1단계",
-      "desc": "한곳에서 끊김 없이 이어지는 한 동작. LLM에 한 번에 보내는 단위(결정 11). depicts의 시작."
+      "desc": "한곳에서 끊김 없이 이어지는 한 동작. LLM에 한 번에 보내는 단위. depicts의 시작."
     },
     "frame": {
       "name": "프레임",
@@ -726,7 +738,7 @@
             "근거"
           ],
           "status": "active",
-          "note": "결정 28"
+          "note": "회화 · 의궤가 그린 것에도 판정과 검증을 붙인다"
         }
       ]
     },
@@ -908,7 +920,7 @@
     },
     "dcterms:isReplacedBy": {
       "fixed": true,
-      "desc": "그만 쓴 노드를 대신하는 노드(id는 바꾸지 않음, 결정 46).",
+      "desc": "그만 쓴 노드를 대신하는 노드(id는 바꾸지 않음).",
       "pairs": [
         {
           "from": "@any",
@@ -922,7 +934,7 @@
     },
     "edm:isNextInSequence": {
       "fixed": false,
-      "desc": "A가 B 다음(의례의 순서, 근거에서만, 결정 31). 판 5에서 그만 씀(EKC 2025 이름으로).",
+      "desc": "A가 B 다음(의례의 순서, 근거에서만). 판 5에서 그만 씀(EKC 2025 이름으로).",
       "pairs": [
         {
           "from": [
@@ -941,7 +953,7 @@
     },
     "edm:isNextInSequenceTo": {
       "fixed": false,
-      "desc": "A가 B 다음(의례의 순서, 근거에서만, 결정 31). EKC 2025의 이름(EDM의 isNextInSequence는 유물 · 웹 자원의 차례용).",
+      "desc": "A가 B 다음(의례의 순서, 근거에서만). EKC 2025의 이름(EDM의 isNextInSequence는 유물 · 웹 자원의 차례용).",
       "pairs": [
         {
           "from": [
@@ -973,7 +985,7 @@
             "근거"
           ],
           "status": "active",
-          "note": "결정 22"
+          "note": "신분은 자리 · 규범이라 의례 유형과 재현 행사에 참여한다"
         },
         {
           "from": [
@@ -1000,7 +1012,7 @@
             "사람 칸"
           ],
           "status": "active",
-          "note": "결정 22"
+          "note": "인물은 실제로 있었던 사건에만 참여한다"
         },
         {
           "from": [
@@ -1011,7 +1023,7 @@
           ],
           "filled_by": [],
           "status": "blocked",
-          "note": "결정 21: 실존 인물은 재현에 참여하지 않았다"
+          "note": "실존 인물은 재현에 참여하지 않았다"
         },
         {
           "from": [
@@ -1144,7 +1156,7 @@
             "근거"
           ],
           "status": "retired",
-          "note": "결정 75 ① · 판 5: ekc:isPerformedAt로 바꿈(EKC 2025)"
+          "note": "판 5: ekc:isPerformedAt로 바꿈(EKC 2025)"
         }
       ]
     },
@@ -1163,7 +1175,7 @@
             "근거"
           ],
           "status": "active",
-          "note": "결정 75 ①"
+          "note": "한 번 있었던 일(사건 · 행사)이 일어난 곳은 edm:happenedAt으로 가른다"
         }
       ]
     },
@@ -1345,7 +1357,7 @@
           ],
           "filled_by": [],
           "status": "blocked",
-          "note": "결정 21: 옛 기록은 오늘의 행사를 기록하지 못한다"
+          "note": "옛 기록은 오늘의 행사를 기록하지 못한다"
         }
       ]
     },
@@ -1377,7 +1389,7 @@
             "사람"
           ],
           "status": "active",
-          "note": "결정 75 ⑦"
+          "note": "다른 관계로 나타낼 수 없을 때만, 관계_설명과 함께"
         }
       ]
     },
@@ -1429,7 +1441,7 @@
         "근거"
       ],
       "status": "active",
-      "desc": "보이는 색(관찰). 전통 색 이름의 판단은 사람(결정 44)."
+      "desc": "보이는 색(관찰). 전통 색 이름의 판단은 사람이 한다."
     },
     "착용_신분": {
       "applies_to": [

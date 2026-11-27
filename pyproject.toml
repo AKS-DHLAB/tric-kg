@@ -1,6 +1,6 @@
 [project]
 name = "tric-kg"
-version = "0.10.0"
+version = "0.10.1"
 description = "TRIC 지식그래프 자동화 파이프라인과 결과 보기 서버(시연판)"
 requires-python = ">=3.12"
 dependencies = [

@@ -17,7 +17,7 @@ from __future__ import annotations
 import shutil
 import sys
 
-from . import accept, checks, exemplar, images, nodes as NODES, rdf, reviews
+from . import accept, checks, exemplar, images, names, nodes as NODES, rdf, reviews
 from . import schema as SCHEMA
 from .common import DATA, EDGE_COLS, NODE_COLS, OUT, now, read_json, registry, source_meta, write_csv, write_json
 from .s4_evidence import attach_db
@@ -26,7 +26,8 @@ from .s4_evidence import attach_db
 # 2(v0.8.3): 장면 덩어리에 등록부 · 사료 기준의 관계, kg.ttl의 tric:inScene, 꾸러미의 장면별/
 # 3(v0.9.0): RDF 이름의 바탕이 설정 site, 비면 그 서버 자기 주소 http://localhost:<port>(D-0016). 꾸러미 읽어보기의 웹 줄은 site가 있을 때만
 # 4(v0.10.0): EKC 2025(D-0020). ekc: 정식 이름공간, 상위 클래스 넷 · 씬 · 프레임(tric:Scene · tric:Frame), 하위 클래스의 EKC 클래스, 관계 이름 넷
-GRAPH_FORMAT = 4
+# 5(v0.10.1): 스키마 판 6(설명 글에서 내부 기록 번호를 걷음, D-0022) · 노드 비고의 옛 이름을 새 이름으로(B-0038 2번)
+GRAPH_FORMAT = 5
 
 
 def add_shared(per_cut: dict, edges: list[dict]) -> None:
@@ -82,7 +83,7 @@ def _node_row(c: dict, ev: dict) -> dict:
     if c.get("basis") == "사람 칸":
         note.append("사람 칸에서(LLM이 고르지 않음)")
     if c.get("status_note"):
-        note.append(c["status_note"])
+        note.append(names.note(c["status_note"]))  # 옛 비고도 새 이름으로(B-0038 2번, 저장 값은 그대로)
     if ev.get("texts") and not ev.get("aks_url"):
         note.append("근거: " + "; ".join(f"{t['db']} 「{t['title']}」 본문" for t in ev["texts"]) + "(글 근거 후보)")
     pr = c.get("proposal") or {}
@@ -93,7 +94,7 @@ def _node_row(c: dict, ev: dict) -> dict:
             "근거_상태": (c.get("evidence_status", "자동 후보") if ev.get("aks_url") else ""),
             "다른_이름": ";".join(c.get("aliases", [])),
             # 옛 판에서 옮겨 온 제안 노드는 proposal이 없고 status_note에 까닭이 있다
-            "제안_까닭": pr.get("reason", "") or (c.get("status_note", "") if c.get("status", "제안") == "제안" else ""),
+            "제안_까닭": pr.get("reason", "") or (names.note(c.get("status_note", "")) if c.get("status", "제안") == "제안" else ""),
             "제안_범주": pr.get("category", ""), "찾은_낱말": terms,
             "그림": images.cell(c) if c.get("images") and c.get("status") != "그만 씀" else "",  # 합친 노드의 그림은 싣지 않음
             "note": " · ".join(note)}

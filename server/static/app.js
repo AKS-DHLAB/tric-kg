@@ -217,7 +217,7 @@ document.querySelectorAll('input[data-check-all]').forEach(function (all) {
   });
 });
 
-// 영상에서 찾기의 볼 구간 막대(건의 #7): 두 점을 끌거나 챕터를 누르면 글 칸(start · end)이 채워진다. 글 칸을 고치면 막대가 따라온다.
+// 영상에서 씬 찾기의 볼 구간 막대(건의 #7): 두 점을 끌거나 챕터를 누르면 글 칸(start · end)이 채워진다. 글 칸을 고치면 막대가 따라온다.
 (function () {
   var tl = document.getElementById('tl');
   if (!tl) return;

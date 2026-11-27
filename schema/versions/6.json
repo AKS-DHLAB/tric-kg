@@ -1,0 +1,1516 @@
+{
+  "schema_version": 6,
+  "about": "tric-kg 지식그래프의 스키마 정본이다. 바탕 어휘는 EKC 2025 [v2025.1.17]이다. 코드(바뀌지 않음)와 이름 · 설명(바뀔 수 있음)을 나눈다. 고정 칸(fixed)은 코드가 기대는 것이라 손으로 고치지 않는다. 확장 칸(subclasses · relations · extra_fields · topics)은 더함 · 그만 씀 · 막음으로만 고치고, 고친 뒤 `uv run python -m pipeline.schema check`를 돌린다. 판마다 changes에 누가 · 언제 · 왜를 적는다.",
+  "three_layers": {
+    "about": "실제 있었던 일을 가운데 두고, 위로 그 일의 유형, 아래로 그 일을 적은 기록을 잇는다. 재현 장면은 이 세 층과 비교해 검수한다.",
+    "rows": [
+      {
+        "layer": "의례 유형",
+        "upper": "Concept",
+        "ours": "개념(의례)",
+        "example": "가례",
+        "links": "ekc:isKindOf(상위 유형) · dcterms:hasPart(구성 절차)"
+      },
+      {
+        "layer": "실제 있었던 일",
+        "upper": "Event",
+        "ours": "사건 · 사료 기준(갈래 사건)",
+        "example": "1759년 영조 · 정순왕후 가례",
+        "links": "dcterms:type → 의례 유형"
+      },
+      {
+        "layer": "기록",
+        "upper": "Record",
+        "ours": "의궤 · 회화 · 문헌",
+        "example": "영조정순왕후가례도감의궤",
+        "links": "ekc:documents → 실제 있었던 일 · ekc:mentions → 의례 유형"
+      }
+    ],
+    "scene": "재현 장면(씬)은 화면에 보이는 의례 유형과 요소를 ekc:depicts로, 재현하려 한 실제 일을 tric:reenacts(사료 기준)로 잇는다. 오늘의 재현 행사를 찍은 영상만 저작 ekc:documents 행사로 잇는다."
+  },
+  "tric_axes": {
+    "about": "EKC 2025 · Dublin Core(dcterms)가 덮지 못하는 곳에만 더한 TRIC 고유 모형. 보여 주려고 더하지 않고, 고증에 필요한 물음 가운데 EKC로 답할 수 없는 것에만 더했다. 더한 것은 파이프라인 · 화면 · 질의에서 실제로 쓴다.",
+    "rows": [
+      {
+        "axis": "재현과 기준",
+        "ours": "모범 예시(Event 아래 하위 클래스), tric:reenacts(씬 -> 모범 예시)",
+        "why": "EKC의 depicts는 '무엇을 그렸나'까지다. '무엇을 재현하려 했고, 그 기준에 비추어 맞나'를 말할 자리가 없다",
+        "where": "모범 예시 쓰기 · 승인 · 잇기 · 비교"
+      },
+      {
+        "axis": "사람",
+        "ours": "개념(역할)(새 하위 클래스), 참여 · depicts 관계의 칸 신분 · 역할",
+        "why": "EKC는 신분과 일 속의 구실을 가르지 않는다(participatesIn의 시작이 신분)",
+        "where": "모범 예시의 사람 줄, 사람이 아는 정보의 신분과 역할, 2단계 선택지"
+      },
+      {
+        "axis": "공간",
+        "ours": "지역 · 시설 · 전각 · 구획(Place 아래 하위 클래스), 장소 유형, 공간 계층(ekc:isLocatedIn을 한 단계 위로만)",
+        "why": "dcterms:hasPart는 부분과 전체 일반이라 '어디 안에 있나'의 단계를 말하지 못한다. EKC 2025의 isLocatedIn은 안에 있음만 말하고 단계가 없다",
+        "where": "장소 나무, 모범 예시의 장소, 비교의 장소 유형"
+      },
+      {
+        "axis": "시간",
+        "ours": "노드의 사용 시기, 장면의 극 중 시기",
+        "why": "EKC의 시간은 사건에만 붙는다. 같은 이름이 시기마다 다른 것을 가리키는 것을 말할 자리가 없다",
+        "where": "검수 항목의 시기 줄, 점검 알림, SPARQL"
+      },
+      {
+        "axis": "(이미 있음)",
+        "ours": "관계의 칸(판정 · 검증 · 층 · 확신도 · 근거_이미지), 씬 · 프레임(tric:Scene · tric:Frame: EKC에 맞는 클래스가 없음)",
+        "why": "",
+        "where": ""
+      }
+    ]
+  },
+  "changes": [
+    {
+      "version": 1,
+      "at": "2026-11-18",
+      "by": "claude(macbook)",
+      "why": "임시 규칙 층을 없애고 최종 시스템의 규칙으로 첫 판을 세움",
+      "what": [
+        "매체 하위클래스를 영상 · 컷 · 이미지에서 work(저작) · scene(씬) · frame(프레임)으로",
+        "건축 요소 · 미분류를 더함, 회화는 depicts의 끝에서 뺌, 장소는 정식으로 depicts의 끝",
+        "인물 · 단체 · 사건 · 행사 · 근거 자료는 LLM이 고르지 않음(사람 칸)",
+        "LLM이 채우는 관계는 depicts뿐, 규범 관계는 근거에서만",
+        "participatesIn · documents 짝, sameAs · currentLocation 좁힘, isReplacedBy 더함",
+        "첫 실행 전 근거 점검으로 고침: happenedAt은 사건 · 행사만, 의례 -> 장소는 tric:heldIn(①) · 층에 사실(②) · 복장 이름은 일습 표제어 그대로(③) · 저작 정의(④) · 장소와 건축 요소의 경계(⑤) · 그림 병풍(⑥) · isRelatedTo는 아무 짝, 관계_설명 필수(⑦). 검증 값에 기계 초안(반차도 덤프에서 지은 규범 관계)"
+      ]
+    },
+    {
+      "version": 2,
+      "at": "2026-11-19",
+      "by": "claude(macbook)",
+      "why": "검수에서 사람이 먼저 묻게 되는 'LLM이 요소를 맞게 봤나'에 답할 값이 없었다",
+      "fixed_changed": true,
+      "what": [
+        "판정 값에 '요소가 틀림'을 더함: LLM이 화면의 것을 잘못 알아봤다(그 요소가 이 장면에 없다). 메모(무엇으로 보이는지)가 꼭 있어야 한다",
+        "정체 확인(인물 · 단체 · 사건)에는 쓰지 않는다('다른 대상'이 같은 뜻)",
+        "요소가 틀림으로 판정한 관계와 노드는 그래프에서 지우지 않는다. 쓰는 쪽이 판정 칸으로 거른다"
+      ]
+    },
+    {
+      "version": 3,
+      "at": "2026-11-20",
+      "by": "claude(macbook)",
+      "why": "재현을 모범 예시와 비교하는 새 길과 TRIC 고유 클래스 네 축(재현과 기준 · 사람 · 공간 · 시간)",
+      "fixed_changed": true,
+      "what": [
+        "판정 값에 '없어야 함'을 더함: 요소는 맞게 봤으나 이 장면(이 때 · 이 일 · 이 자리)에 있으면 안 된다. 무엇에 비추어서인지 메모가 꼭 있어야 한다",
+        "하위 클래스 '모범 예시'(Event, V): 사람이 사료 · 의례서로 쓴 한 번의 일이나 의례의 한 대목. 승인 상태(승인 대기 · 승인 · 거부)를 노드 칸 '승인'에",
+        "하위 클래스 '개념(역할)'(Concept, S): 그 일에서 맡은 구실. 신분(지니는 자리, 관직 포함)과 가름. 신부 · 신랑 · 수모 · 집사 · 혼주 · 집례 · 정사 · 사자를 옮김",
+        "공간 넷(지역 · 시설 · 전각 · 구획, Place, L)과 tric:within(안에 있음). 하위 클래스 '장소'의 이름을 '장소 유형'으로(코드는 그대로). 건축 요소의 월대를 장소 유형으로",
+        "관계 tric:reenacts(씬 -> 모범 예시) · skos:broader(의례의 상위 유형). 관계 칸 '신분' · '역할', 덧칸 '착용_신분'을 '입은_사람'(신분이나 역할)으로",
+        "노드 칸 period의 뜻을 '때 · 사용 시기'로 넓힘. 인물 type 개념(신분) · 장소 hasPart 장소 · 장소 type 장소를 그만 씀"
+      ]
+    },
+    {
+      "version": 4,
+      "at": "2026-11-21",
+      "by": "claude(macbook)",
+      "why": "건의를 받아 노드에 그림을 넣고, 최종 꾸러미에는 재배포가 허락된 그림만 실물로 넣는다",
+      "fixed_changed": true,
+      "what": [
+        "노드 칸 '그림'을 더함: 노드에 이은 근거 그림의 꾸러미 안 상대 경로(images/<자료 id>/<파일>) 또는 주소. kg.ttl은 foaf:depiction(실물) · tric:imageAt(주소만)",
+        "하위 클래스 · 관계 · 판정 값은 그대로. 2단계 지시문(하위 클래스 설명)이 바뀌지 않아 저장한 LLM 응답을 그대로 쓴다"
+      ]
+    },
+    {
+      "version": 5,
+      "at": "2026-11-27",
+      "by": "claude(macbook)",
+      "why": "바탕 어휘를 EKC 1.1에서 EKC 2025 [v2025.1.17]로. 정식 이름공간이 생겼고 상위 클래스가 17로 늘었다",
+      "fixed_changed": true,
+      "moved_subclasses": [
+        "work",
+        "scene",
+        "frame",
+        "복장",
+        "복식",
+        "의궤",
+        "회화",
+        "문헌",
+        "건축 요소"
+      ],
+      "what": [
+        "고정 칸: 상위 클래스에 Architecture(건축) · Clothing(옷차림) · Record(기록물) · Work(작품)와 TRIC 고유 Scene(씬) · Frame(프레임)을 더함. 상위 클래스의 주소 표(upper_iri)와 EKC 판(ekc: 이름공간 http://dh.aks.ac.kr/ontologies/ekc# · 판 IRI · DOI)",
+        "하위 클래스의 상위 클래스를 옮김(moved_subclasses): 복장 · 복식 -> Clothing, 의궤 · 회화 · 문헌 -> Record, 건축 요소 -> Architecture, 저작 -> Work, 씬 -> Scene, 프레임 -> Frame. 건축 요소의 접두어 L -> A(id를 바꾸지 않는다는 규칙의 한 번뿐인 예외: 옛 L 번호는 다시 쓰지 않는다)",
+        "하위 클래스마다 잇는 EKC 2025 클래스(ekc_class): 개념(의례) ekc:의례, 복장 · 복식 · 물품 · 인물 · 사건 · 행사는 같은 이름, 의궤 · 문헌 ekc:문헌, 회화 ekc:시각자료, 건축 요소 ekc:건축부품, 시설 · 전각 · 구획 ekc:장소, 모범 예시는 갈래 사건일 때만 ekc:사건",
+        "관계 이름: tric:heldIn -> ekc:isPerformedAt, edm:isNextInSequence -> edm:isNextInSequenceTo, tric:within -> ekc:isLocatedIn, skos:broader -> ekc:isKindOf(옛 이름의 짝은 그만 씀, 저장된 값은 tric migrate ekc2025가 옮김)",
+        "ekc:documents: 의궤 -> 개념(의례)를 그만 씀(의궤 -> 사건만), 문헌 -> 개념(의례) · 사건은 그대로. 저작 -> 행사는 작품 성격이 재현 행사 · 시연일 때만",
+        "2단계 지시문(LLM이 고르는 하위 클래스의 이름 · 설명)은 그대로라 저장한 LLM 응답을 그대로 쓴다. 근거 글(E4)의 규범 관계 지시문은 관계 이름이 바뀌어 다음 분석부터 달라진다"
+      ]
+    },
+    {
+      "version": 6,
+      "at": "2026-11-28",
+      "by": "claude(macbook)",
+      "why": "스키마 화면에 보이는 설명에 개발 기록의 번호(옛 결정 번호 · 문서 자리)가 섞여 있어 읽는 사람이 뜻을 알 수 없었다",
+      "fixed_changed": true,
+      "what": [
+        "설명 글 어디서나(머리말 · 판 바뀜의 왜와 무엇 · 고정 칸의 매체 설명 · 하위 클래스 · 관계 · 짝의 메모 · 덧칸) 개발 기록의 번호와 문서 자리를 걷어 냄. 번호만 있던 짝의 메모는 그 뜻을 적음",
+        "구조(고정 칸의 값 · 하위 클래스 · 관계 · 짝 · 판정 값)는 그대로. 고정 칸은 매체 설명 글만 바뀜",
+        "2단계 지시문(LLM이 고르는 하위 클래스의 이름 · 설명)은 그대로라 저장한 LLM 응답을 그대로 쓴다. 근거 글(E4)의 규범 관계 지시문은 edm:isNextInSequenceTo의 설명이 바뀌어, 그 관계가 메뉴에 드는 근거 글을 다시 분석할 때만 달라진다"
+      ]
+    }
+  ],
+  "fixed": {
+    "upper_classes": {
+      "Actor": "Actor(행위 주체)",
+      "Place": "Place(장소)",
+      "Architecture": "Architecture(건축)",
+      "Object": "Object(대상물)",
+      "Clothing": "Clothing(옷차림)",
+      "Record": "Record(기록물)",
+      "Work": "Work(작품)",
+      "Event": "Event(사건)",
+      "Concept": "Concept(개념)",
+      "Scene": "Scene(씬)",
+      "Frame": "Frame(프레임)"
+    },
+    "upper_iri": {
+      "Actor": "ekc:Actor",
+      "Place": "ekc:Place",
+      "Architecture": "ekc:Architecture",
+      "Object": "ekc:Object",
+      "Clothing": "ekc:Clothing",
+      "Record": "ekc:Record",
+      "Work": "ekc:Work",
+      "Event": "ekc:Event",
+      "Concept": "ekc:Concept",
+      "Scene": "tric:Scene",
+      "Frame": "tric:Frame"
+    },
+    "ekc": {
+      "release": "EKC 2025 [v2025.1.17]",
+      "namespace": "http://dh.aks.ac.kr/ontologies/ekc#",
+      "ontology": "http://dh.aks.ac.kr/ontologies/ekc",
+      "version_iri": "http://dh.aks.ac.kr/ontologies/ekc-2025",
+      "doi": "10.5281/zenodo.19737358",
+      "note": "EKC 파일(ekc-2025.ttl)은 불러오지 않는다(owl:imports 없음). 그 파일은 edm · dcterms의 낱말에도 EKC의 정의역 · 치역을 붙이기 때문이다. 씬 · 프레임은 EKC에 맞는 클래스가 없어 TRIC 고유(tric:Scene · tric:Frame)로 둔다."
+    },
+    "media": [
+      "work",
+      "scene",
+      "frame"
+    ],
+    "media_note": "저작(work) > 씬(scene) > 프레임(frame). 시퀀스는 meta.json에만 둔다. 숏은 0단계(프레임 뽑기)에서만 쓴다.",
+    "unclassified": "미분류",
+    "values": {
+      "confidence": [
+        "확실",
+        "추정",
+        "불확실"
+      ],
+      "judgement": [
+        "일치",
+        "차이",
+        "없어야 함",
+        "근거 없음",
+        "요소가 틀림"
+      ],
+      "verification": [
+        "LLM 초안",
+        "기계 초안",
+        "입력 메타",
+        "인간 확인",
+        "인간 수정"
+      ],
+      "node_status": [
+        "정식",
+        "제안",
+        "그만 씀"
+      ],
+      "evidence_status": [
+        "자동 후보",
+        "사람 확인"
+      ],
+      "layer": [
+        "씬 관찰",
+        "규범",
+        "사실",
+        "매체 구조"
+      ],
+      "choice": [
+        "선택지",
+        "선택지 없음"
+      ],
+      "item_status": [
+        "active",
+        "retired",
+        "blocked"
+      ],
+      "filled_by": [
+        "1단계",
+        "LLM(프레임)",
+        "사람 칸",
+        "근거",
+        "사람"
+      ],
+      "approval": [
+        "승인 대기",
+        "승인",
+        "거부"
+      ],
+      "exemplar_genre": [
+        "사건",
+        "의례 규범"
+      ],
+      "exemplar_confidence": [
+        "확실",
+        "추정",
+        "미상"
+      ]
+    },
+    "statement_fields": {
+      "근거": "주소 · 노드 id · 입력 id의 목록(;로 나눔)",
+      "근거_상태": "자동 후보 · 사람 확인",
+      "근거_이미지": "프레임 id 목록. 검증이 LLM 초안인 depicts에만 필수",
+      "관찰": "LLM이 프레임에서 본 그대로의 기술",
+      "확신도": "확실 · 추정 · 불확실(모범 예시에서 온 관계는 확실 · 추정)",
+      "판정": "일치 · 차이 · 없어야 함 · 근거 없음 · 요소가 틀림 · 빈칸(사람 몫). 없어야 함은 요소는 맞게 봤으나 그 장면(때 · 일 · 자리)에 있으면 안 되는 것(재현의 잘못). 요소가 틀림은 LLM이 화면의 것을 잘못 알아본 것이라, 그 줄은 쓰는 쪽이 걸러 낸다",
+      "검증": "LLM 초안 · 기계 초안(덤프 레코드에서 기계가 지은 것) · 입력 메타 · 인간 확인 · 인간 수정",
+      "누락": "규범상 있어야 하나 보이지 않는 것(depicts -> 의례), 모범 예시에 있으나 재현에 없는 것(reenacts)",
+      "시기": "연도 범위(1636 · 1721-1724). 규범 관계는 근거 자료의 시기, 모범 예시의 관계는 그 일의 해",
+      "출처": "입력 id 목록(;로 나눔)",
+      "층": "씬 관찰(이 씬에서 보인 것) · 규범(근거가 말하는 일반 규칙) · 사실(실존 인물 · 단체 · 사건 · 행사의 일) · 매체 구조(저작 > 씬 > 프레임)",
+      "선택": "선택지 · 선택지 없음",
+      "신분": "참여(participatesIn) · 인물 depicts에서 그 일 · 그 장면에서의 신분 노드 id(관직은 바뀌므로 사람에게 한 번 붙이지 않고 일마다)",
+      "역할": "참여(participatesIn) · 인물 depicts에서 그 일에서 맡은 구실(역할 노드 id)"
+    },
+    "node_fields": {
+      "상태": "정식 · 제안 · 그만 씀",
+      "근거_상태": "자동 후보 · 사람 확인",
+      "다른_이름": "다른 이름 목록(;로 나눔)",
+      "제안_까닭": "선택지 없음일 때 왜 못 찾았나",
+      "제안_범주": "범주부터 없을 때 새 범주의 이름과 정의",
+      "찾은_낱말": "다시 찾은 낱말과 결과",
+      "승인": "모범 예시의 승인 상태(승인 대기 · 승인 · 거부). 다음 판에 LLM에 넘기는 것은 승인된 것만",
+      "period": "때(사건 · 모범 예시의 연도) · 사용 시기(물건 · 개념이 쓰인 범위. 근거는 문헌 기록과 현존 유물을 가른다)",
+      "그림": "노드에 이은 근거 그림(;로 나눔). images/로 시작하면 꾸러미 안의 파일(재배포가 허락된 그림, 받은 그대로), http로 시작하면 꾸러미에 넣지 못한 그림의 주소. 사람(관리자)이 근거 자료의 그림을 이은 것이고, 재현 장면의 프레임은 들지 않는다"
+    }
+  },
+  "subclasses": {
+    "work": {
+      "name": "저작",
+      "upper": "Work",
+      "prefix": "W",
+      "fixed": true,
+      "status": "active",
+      "depicts_target": false,
+      "judged": null,
+      "llm_pick": "아니오",
+      "filled_by": "1단계",
+      "desc": "입력 하나가 가리키는 저작물(영상 · 회화 · 문헌 등). 이름은 IFLA LRM의 Work에서 빌렸으나, 단위는 올린 영상 하나(유튜브 주소가 같으면 같은 저작)라 LRM으로는 구현형(Manifestation)에 가깝다. 하이라이트 편집본과 생중계는 다른 저작."
+    },
+    "scene": {
+      "name": "씬",
+      "upper": "Scene",
+      "prefix": "W##-K",
+      "fixed": true,
+      "status": "active",
+      "depicts_target": false,
+      "judged": null,
+      "llm_pick": "아니오",
+      "filled_by": "1단계",
+      "desc": "한곳에서 끊김 없이 이어지는 한 동작. LLM에 한 번에 보내는 단위. depicts의 시작."
+    },
+    "frame": {
+      "name": "프레임",
+      "upper": "Frame",
+      "prefix": "W##-K##-I",
+      "fixed": true,
+      "status": "active",
+      "depicts_target": false,
+      "judged": null,
+      "llm_pick": "아니오",
+      "filled_by": "1단계",
+      "desc": "정지 이미지 한 장. 근거_이미지가 가리킨다."
+    },
+    "개념(의례)": {
+      "name": "개념(의례)",
+      "upper": "Concept",
+      "prefix": "R",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "판정",
+      "llm_pick": "예",
+      "filled_by": "LLM(프레임)",
+      "desc": "화면에서 진행 중인 의례 · 절차.",
+      "examples": [
+        "전안례",
+        "교배례",
+        "합근례",
+        "초례",
+        "조회",
+        "상참",
+        "책례"
+      ],
+      "neighbors": "사건(특정 날의 실제 일)과 행사(오늘의 재현 행사)는 사람 칸으로 들어온다. 화면에서는 의례의 유형만 고른다.",
+      "ekc_class": "ekc:의례"
+    },
+    "개념(신분)": {
+      "name": "개념(신분)",
+      "upper": "Concept",
+      "prefix": "S",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "판정",
+      "llm_pick": "예",
+      "filled_by": "LLM(프레임)",
+      "desc": "그 사람이 지니는 자리. 관직 · 품계도 여기 든다. 주로 복식(누가 무엇을 입나)을 정한다. 실존 인물이 아니라 자리다.",
+      "examples": [
+        "왕",
+        "왕비",
+        "왕세제",
+        "왕세자",
+        "신하",
+        "승지",
+        "사관",
+        "내관",
+        "상궁",
+        "무반"
+      ],
+      "neighbors": "역할(그 일에서 맡은 구실: 신부 · 신랑 · 수모 · 집례 · 정사)은 개념(역할). 실존 인물(인조 · 명성후)은 인물이고 사람 칸으로만 들어온다."
+    },
+    "개념(역할)": {
+      "name": "개념(역할)",
+      "upper": "Concept",
+      "prefix": "S",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "판정",
+      "llm_pick": "예",
+      "filled_by": "LLM(프레임)",
+      "desc": "그 일에서 맡은 구실. 주로 배치 · 행위(어디 서서 무엇을 하나)를 정한다. 같은 신분의 사람이 일마다 다른 구실을 맡는다.",
+      "examples": [
+        "신부",
+        "신랑",
+        "수모",
+        "집사",
+        "혼주",
+        "집례",
+        "정사",
+        "부사",
+        "사자",
+        "찬자"
+      ],
+      "neighbors": "신분(그 사람이 지니는 자리: 왕 · 신하 · 상궁, 관직 포함)은 개념(신분)."
+    },
+    "복장": {
+      "name": "복장",
+      "upper": "Clothing",
+      "prefix": "B",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "판정",
+      "llm_pick": "예",
+      "filled_by": "LLM(프레임)",
+      "desc": "특정 신분이 특정 의례에서 입는 복식 일습. 일습으로 알아볼 수 있을 때만 넣고, 이루는 낱개는 복식으로 따로 넣는다.",
+      "examples": [
+        "시복",
+        "조복",
+        "금관조복",
+        "면복",
+        "사모관대",
+        "구군복"
+      ],
+      "name_rule": "사전에 일습 표제어(시복 · 조복 · 면복 · 사모관대 · 구군복 등)가 있으면 그 이름 그대로 쓴다. 입은 신분은 이름에 넣지 않고 착용_신분 칸에 적는다. 표제어가 없을 때만 '<신분>의 <의례> 복장' 꼴로 짓고(예: 신부의 혼례 복장) 선택지 없음(제안 노드)으로 둔다.",
+      "neighbors": "복식(낱개 옷 · 관모).",
+      "ekc_class": "ekc:복장"
+    },
+    "복식": {
+      "name": "복식",
+      "upper": "Clothing",
+      "prefix": "F",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "판정",
+      "llm_pick": "예",
+      "filled_by": "LLM(프레임)",
+      "desc": "낱개의 옷 · 관모 · 띠 · 신 · 장신구 · 화장, 손에 드는 홀. 색만 다른 것은 바탕 이름 하나로 적고 색은 따로 적는다(홍단령 · 청단령은 단령, 색은 홍 · 청).",
+      "examples": [
+        "활옷",
+        "원삼",
+        "화관",
+        "족두리",
+        "한삼",
+        "단령",
+        "사모",
+        "각대",
+        "흉배",
+        "곤룡포",
+        "익선관",
+        "옥대",
+        "목화",
+        "홀"
+      ],
+      "neighbors": "복장(일습), 물품(손에 드는 기물 가운데 홀 · 규는 복식).",
+      "ekc_class": "ekc:복식"
+    },
+    "물품": {
+      "name": "물품",
+      "upper": "Object",
+      "prefix": "M",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "판정",
+      "llm_pick": "예",
+      "filled_by": "LLM(프레임)",
+      "desc": "의례에 쓰이는 물건 · 기물 · 가구 · 조명 · 병풍. 그림이 있는 병풍도 물품이다. 그 병풍 자체를 이름으로 가리키는 사전 표제어가 있으면(일월오봉도: 민백 정의 '... 그린 병풍') 그 이름의 물품으로 둔다. 그림의 갈래만 있는 것(모란도 · 십장생도 · 화조도: 정의가 '... 그린 그림')은 병풍으로 두고 그 갈래를 그림_주제 칸에 적는다.",
+      "examples": [
+        "목기러기",
+        "초례상",
+        "촛대",
+        "어좌",
+        "서안",
+        "향로",
+        "연상",
+        "교명",
+        "병풍",
+        "일월오봉도"
+      ],
+      "neighbors": "건축 요소(건물에 붙이거나 설치한 것: 어탑 · 닫집 · 현판 · 주련), 복식(손에 드는 홀 · 규).",
+      "ekc_class": "ekc:물품"
+    },
+    "장소": {
+      "name": "장소 유형",
+      "upper": "Place",
+      "prefix": "L",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "판정",
+      "llm_pick": "유형만",
+      "filled_by": "LLM(프레임)",
+      "desc": "어떤 구실의 곳인가를 말하는 일반 이름(초례청 · 편전 · 정전 · 침전 · 대청 · 안방 · 마당 · 월대). 화면에서는 이 유형만 고른다. 고유한 곳(창경궁 · 문정전)은 지역 · 시설 · 전각 · 구획으로 사람이 고르고, 그 개체가 dcterms:type으로 유형을 가리킨다.",
+      "examples": [
+        "초례청",
+        "편전",
+        "정전",
+        "침전",
+        "대청",
+        "안방",
+        "마당",
+        "월대"
+      ],
+      "neighbors": "건축 요소(자리가 아니라 건물에 붙이거나 설치한 부재 · 설비 · 장식: 어탑 · 닫집 · 창호). 사람이 서는 자리(월대 · 전정)는 장소 유형이다."
+    },
+    "지역": {
+      "name": "지역",
+      "upper": "Place",
+      "prefix": "L",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "정체 확인",
+      "llm_pick": "아니오",
+      "filled_by": "사람 칸",
+      "desc": "고유한 곳(개체)의 단계: 도성 · 고을 같은 넓은 땅. 한 단계 위의 곳에 tric:within으로 잇고, 장소 유형을 dcterms:type으로 가리킨다. 화면만으로는 알 수 없으므로 사람이 고른다(사람이 아는 정보 · 모범 예시).",
+      "examples": [
+        "한성부"
+      ]
+    },
+    "시설": {
+      "name": "시설",
+      "upper": "Place",
+      "prefix": "L",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "정체 확인",
+      "llm_pick": "아니오",
+      "filled_by": "사람 칸",
+      "desc": "고유한 곳(개체)의 단계: 담으로 둘러싼 한 권역(궁궐 · 종묘 · 행궁 · 궁가 · 사가). 한 단계 위의 곳에 tric:within으로 잇고, 장소 유형을 dcterms:type으로 가리킨다. 화면만으로는 알 수 없으므로 사람이 고른다(사람이 아는 정보 · 모범 예시).",
+      "examples": [
+        "경복궁",
+        "창경궁",
+        "운현궁"
+      ],
+      "ekc_class": "ekc:장소"
+    },
+    "전각": {
+      "name": "전각",
+      "upper": "Place",
+      "prefix": "L",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "정체 확인",
+      "llm_pick": "아니오",
+      "filled_by": "사람 칸",
+      "desc": "고유한 곳(개체)의 단계: 건물 하나. 한 단계 위의 곳에 tric:within으로 잇고, 장소 유형을 dcterms:type으로 가리킨다. 화면만으로는 알 수 없으므로 사람이 고른다(사람이 아는 정보 · 모범 예시).",
+      "examples": [
+        "근정전",
+        "문정전",
+        "노락당"
+      ],
+      "ekc_class": "ekc:장소"
+    },
+    "구획": {
+      "name": "구획",
+      "upper": "Place",
+      "prefix": "L",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "정체 확인",
+      "llm_pick": "아니오",
+      "filled_by": "사람 칸",
+      "desc": "고유한 곳(개체)의 단계: 건물 안팎의 한 자리(월대 · 전정 · 대청의 한 곳). 씨앗에 넣지 않고 모범 예시를 쓰며 필요할 때 만든다. 한 단계 위의 곳에 tric:within으로 잇고, 장소 유형을 dcterms:type으로 가리킨다. 화면만으로는 알 수 없으므로 사람이 고른다(사람이 아는 정보 · 모범 예시).",
+      "examples": [
+        "근정전 월대"
+      ],
+      "ekc_class": "ekc:장소"
+    },
+    "건축 요소": {
+      "name": "건축 요소",
+      "upper": "Architecture",
+      "prefix": "A",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "판정",
+      "llm_pick": "예",
+      "filled_by": "LLM(프레임)",
+      "desc": "건물에 붙이거나 설치한 부재 · 설비 · 장식(창호 · 담장 · 닫집 · 단청 · 현판 · 주련 · 전돌 · 우물마루 · 어탑). 사람이 올라설 수 있어도(어탑) 부재 · 설비면 건축 요소다. 어느 자리의 것인지 속한_것 칸에 적는다.",
+      "examples": [
+        "창호",
+        "담장",
+        "닫집",
+        "단청",
+        "현판",
+        "주련",
+        "전돌",
+        "우물마루",
+        "어탑"
+      ],
+      "neighbors": "장소 유형(의례가 그 이름으로 벌어지는 자리 · 사람이 서는 자리: 대청 · 안방 · 편전 · 월대), 물품(옮길 수 있는 기물: 어좌 · 병풍).",
+      "ekc_class": "ekc:건축부품"
+    },
+    "인물": {
+      "name": "인물",
+      "upper": "Actor",
+      "prefix": "P",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "정체 확인",
+      "llm_pick": "아니오",
+      "filled_by": "사람 칸",
+      "desc": "실존 인물. 화면만으로는 알 수 없으므로 사람이 적은 것만 넣는다.",
+      "ekc_class": "ekc:인물"
+    },
+    "단체": {
+      "name": "단체",
+      "upper": "Actor",
+      "prefix": "G",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "정체 확인",
+      "llm_pick": "아니오",
+      "filled_by": "사람 칸",
+      "desc": "기관 · 단체. 사람이 적은 것만 넣는다."
+    },
+    "사건": {
+      "name": "사건",
+      "upper": "Event",
+      "prefix": "V",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": true,
+      "judged": "정체 확인",
+      "llm_pick": "아니오",
+      "filled_by": "사람 칸",
+      "desc": "특정한 때의 실제 일(병자호란, 1866년 고종 가례). 사람이 적은 것만 넣는다.",
+      "ekc_class": "ekc:사건"
+    },
+    "행사": {
+      "name": "행사",
+      "upper": "Event",
+      "prefix": "V",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": false,
+      "judged": null,
+      "llm_pick": "아니오",
+      "filled_by": "사람 칸",
+      "desc": "오늘의 기념 · 재현 행사(EKC 2025 ekc:행사). 작품 성격이 재현 행사 · 시연인 저작만 사람 칸으로 적고, 저작 ekc:documents 행사로 잇는다(씬마다 depicts를 걸지 않음).",
+      "ekc_class": "ekc:행사"
+    },
+    "모범 예시": {
+      "name": "모범 예시",
+      "upper": "Event",
+      "prefix": "V",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": false,
+      "judged": null,
+      "llm_pick": "아니오",
+      "filled_by": "사람",
+      "desc": "사람이 사료 · 의례서로 쓴 기준(TRIC 고유). 갈래는 사건(한 번 있었던 일, 날짜와 실록 · 승정원일기 · 의궤가 근거)과 의례 규범(의례서가 정한 의례의 한 대목). 재현 장면이 tric:reenacts로 이어지고, 비교 판정의 기준이 된다. 승인자가 승인해야 다음 판에 LLM에 넘긴다.",
+      "ekc_class": "ekc:사건",
+      "ekc_genre": "사건"
+    },
+    "의궤": {
+      "name": "의궤",
+      "upper": "Record",
+      "prefix": "D",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": false,
+      "judged": null,
+      "llm_pick": "아니오",
+      "filled_by": "근거",
+      "desc": "근거 자료. depicts · documents · mentions의 시작.",
+      "ekc_class": "ekc:문헌"
+    },
+    "회화": {
+      "name": "회화",
+      "upper": "Record",
+      "prefix": "D",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": false,
+      "judged": null,
+      "llm_pick": "아니오",
+      "filled_by": "근거",
+      "desc": "근거 자료(E1). depicts의 시작. 화면 속 그림 병풍은 회화가 아니라 물품.",
+      "ekc_class": "ekc:시각자료"
+    },
+    "문헌": {
+      "name": "문헌",
+      "upper": "Record",
+      "prefix": "D",
+      "fixed": false,
+      "status": "active",
+      "depicts_target": false,
+      "judged": null,
+      "llm_pick": "아니오",
+      "filled_by": "근거",
+      "desc": "근거 자료. documents · mentions의 시작.",
+      "ekc_class": "ekc:문헌"
+    },
+    "미분류": {
+      "name": "미분류",
+      "upper": "Object",
+      "prefix": "X",
+      "fixed": true,
+      "status": "active",
+      "depicts_target": true,
+      "judged": null,
+      "llm_pick": "예",
+      "filled_by": "LLM(프레임)",
+      "desc": "위 어느 하위 클래스에도 맞지 않는 것. 새로 둔다면 어떤 범주를 어떤 이름 · 정의로 둘지 함께 적는다. 상태는 늘 제안(점선)이고, 받아들이면 새 범주의 노드로 옮긴다(isReplacedBy)."
+    }
+  },
+  "relations": {
+    "ekc:depicts": {
+      "fixed": true,
+      "desc": "A가 B를 묘사함. 검수 단위.",
+      "pairs": [
+        {
+          "from": [
+            "scene"
+          ],
+          "to": "@depicts_target",
+          "filled_by": [
+            "LLM(프레임)",
+            "사람 칸"
+          ],
+          "status": "active"
+        },
+        {
+          "from": [
+            "회화",
+            "의궤"
+          ],
+          "to": "@depicts_target",
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active",
+          "note": "회화 · 의궤가 그린 것에도 판정과 검증을 붙인다"
+        }
+      ]
+    },
+    "dcterms:hasPart": {
+      "fixed": true,
+      "desc": "A가 B를 부분으로 가짐.",
+      "pairs": [
+        {
+          "from": [
+            "work"
+          ],
+          "to": [
+            "scene"
+          ],
+          "filled_by": [
+            "1단계"
+          ],
+          "status": "active",
+          "layer": "매체 구조"
+        },
+        {
+          "from": [
+            "scene"
+          ],
+          "to": [
+            "frame"
+          ],
+          "filled_by": [
+            "1단계"
+          ],
+          "status": "active",
+          "layer": "매체 구조"
+        },
+        {
+          "from": [
+            "개념(의례)"
+          ],
+          "to": [
+            "개념(의례)"
+          ],
+          "filled_by": [
+            "근거",
+            "사람"
+          ],
+          "status": "active"
+        },
+        {
+          "from": [
+            "복장"
+          ],
+          "to": [
+            "복식"
+          ],
+          "filled_by": [
+            "근거",
+            "사람"
+          ],
+          "status": "active"
+        },
+        {
+          "from": [
+            "장소"
+          ],
+          "to": [
+            "장소"
+          ],
+          "filled_by": [
+            "근거",
+            "사람"
+          ],
+          "status": "retired",
+          "note": "판 3: tric:within으로 바꿈"
+        },
+        {
+          "from": [
+            "장소"
+          ],
+          "to": [
+            "건축 요소"
+          ],
+          "filled_by": [
+            "근거",
+            "사람"
+          ],
+          "status": "active"
+        },
+        {
+          "from": [
+            "사건"
+          ],
+          "to": [
+            "모범 예시"
+          ],
+          "filled_by": [
+            "사람"
+          ],
+          "status": "active",
+          "note": "모범 예시가 속한 사건"
+        }
+      ]
+    },
+    "dcterms:type": {
+      "fixed": true,
+      "desc": "개체가 유형에 속함.",
+      "pairs": [
+        {
+          "from": [
+            "인물"
+          ],
+          "to": [
+            "개념(신분)"
+          ],
+          "filled_by": [
+            "근거",
+            "사람 칸"
+          ],
+          "status": "retired",
+          "note": "판 3: 일마다 참여 · depicts의 칸 신분 · 역할로"
+        },
+        {
+          "from": [
+            "사건",
+            "행사"
+          ],
+          "to": [
+            "개념(의례)"
+          ],
+          "filled_by": [
+            "근거",
+            "사람 칸"
+          ],
+          "status": "active"
+        },
+        {
+          "from": [
+            "장소"
+          ],
+          "to": [
+            "장소"
+          ],
+          "filled_by": [
+            "사람 칸",
+            "사람"
+          ],
+          "status": "retired",
+          "note": "판 3: 개체는 지역 · 시설 · 전각 · 구획으로"
+        },
+        {
+          "from": [
+            "지역",
+            "시설",
+            "전각",
+            "구획"
+          ],
+          "to": [
+            "장소"
+          ],
+          "filled_by": [
+            "사람",
+            "근거"
+          ],
+          "status": "active",
+          "note": "개체 -> 장소 유형(근정전 -> 정전)"
+        },
+        {
+          "from": [
+            "모범 예시"
+          ],
+          "to": [
+            "개념(의례)"
+          ],
+          "filled_by": [
+            "사람"
+          ],
+          "status": "active",
+          "note": "모범 예시의 일의 유형"
+        }
+      ]
+    },
+    "dcterms:isReplacedBy": {
+      "fixed": true,
+      "desc": "그만 쓴 노드를 대신하는 노드(id는 바꾸지 않음).",
+      "pairs": [
+        {
+          "from": "@any",
+          "to": "@any",
+          "filled_by": [
+            "사람"
+          ],
+          "status": "active"
+        }
+      ]
+    },
+    "edm:isNextInSequence": {
+      "fixed": false,
+      "desc": "A가 B 다음(의례의 순서, 근거에서만). 판 5에서 그만 씀(EKC 2025 이름으로).",
+      "pairs": [
+        {
+          "from": [
+            "개념(의례)"
+          ],
+          "to": [
+            "개념(의례)"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "retired",
+          "note": "판 5: edm:isNextInSequenceTo로 바꿈(EKC 2025)"
+        }
+      ]
+    },
+    "edm:isNextInSequenceTo": {
+      "fixed": false,
+      "desc": "A가 B 다음(의례의 순서, 근거에서만). EKC 2025의 이름(EDM의 isNextInSequence는 유물 · 웹 자원의 차례용).",
+      "pairs": [
+        {
+          "from": [
+            "개념(의례)"
+          ],
+          "to": [
+            "개념(의례)"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active"
+        }
+      ]
+    },
+    "ekc:participatesIn": {
+      "fixed": false,
+      "desc": "A가 B에 참여함.",
+      "pairs": [
+        {
+          "from": [
+            "개념(신분)"
+          ],
+          "to": [
+            "개념(의례)",
+            "행사"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active",
+          "note": "신분은 자리 · 규범이라 의례 유형과 재현 행사에 참여한다"
+        },
+        {
+          "from": [
+            "개념(역할)"
+          ],
+          "to": [
+            "개념(의례)",
+            "행사"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active"
+        },
+        {
+          "from": [
+            "인물"
+          ],
+          "to": [
+            "사건"
+          ],
+          "filled_by": [
+            "근거",
+            "사람 칸"
+          ],
+          "status": "active",
+          "note": "인물은 실제로 있었던 사건에만 참여한다"
+        },
+        {
+          "from": [
+            "인물"
+          ],
+          "to": [
+            "행사"
+          ],
+          "filled_by": [],
+          "status": "blocked",
+          "note": "실존 인물은 재현에 참여하지 않았다"
+        },
+        {
+          "from": [
+            "인물",
+            "개념(신분)",
+            "개념(역할)"
+          ],
+          "to": [
+            "모범 예시"
+          ],
+          "filled_by": [
+            "사람"
+          ],
+          "status": "active",
+          "note": "칸 신분 · 역할"
+        }
+      ]
+    },
+    "ekc:administrates": {
+      "fixed": false,
+      "desc": "A가 B를 주관함.",
+      "pairs": [
+        {
+          "from": [
+            "단체"
+          ],
+          "to": [
+            "개념(의례)"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active"
+        }
+      ]
+    },
+    "ekc:wears": {
+      "fixed": false,
+      "desc": "신분 · 역할이 복장 · 복식을 입음(규범은 근거에서, 모범 예시의 것은 그 일의 사실). 씬에서 누가 입었나는 depicts의 입은_사람 칸.",
+      "pairs": [
+        {
+          "from": [
+            "개념(신분)",
+            "개념(역할)"
+          ],
+          "to": [
+            "복장",
+            "복식"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active"
+        }
+      ]
+    },
+    "ekc:isUsedIn": {
+      "fixed": false,
+      "desc": "물품이 의례에 쓰임.",
+      "pairs": [
+        {
+          "from": [
+            "물품"
+          ],
+          "to": [
+            "개념(의례)"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active"
+        }
+      ]
+    },
+    "ekc:goesWith": {
+      "fixed": false,
+      "desc": "물품과 물품이 함께 놓임.",
+      "pairs": [
+        {
+          "from": [
+            "물품"
+          ],
+          "to": [
+            "물품"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active"
+        }
+      ]
+    },
+    "edm:happenedAt": {
+      "fixed": false,
+      "desc": "사건 · 행사 · 모범 예시가 일어난 곳(EDM: 한 번 일어난 일에만). 의례(유형)가 치러지는 곳은 ekc:isPerformedAt. 모범 예시의 장소 후보는 확신도 추정인 happenedAt 여럿.",
+      "pairs": [
+        {
+          "from": [
+            "사건",
+            "행사",
+            "모범 예시"
+          ],
+          "to": [
+            "장소",
+            "지역",
+            "시설",
+            "전각",
+            "구획"
+          ],
+          "filled_by": [
+            "근거",
+            "사람 칸"
+          ],
+          "status": "active"
+        }
+      ]
+    },
+    "tric:heldIn": {
+      "fixed": false,
+      "desc": "의례가 치러지는 곳(규범, 근거에서만). EDM happenedAt은 사건 · 행사에만 쓰므로 EKC 밖에 새로 둠(팀 물음). 판 5에서 그만 씀(EKC 2025 이름으로).",
+      "pairs": [
+        {
+          "from": [
+            "개념(의례)"
+          ],
+          "to": [
+            "장소"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "retired",
+          "note": "판 5: ekc:isPerformedAt로 바꿈(EKC 2025)"
+        }
+      ]
+    },
+    "ekc:isPerformedAt": {
+      "fixed": false,
+      "desc": "의례가 치러지는 곳(규범, 근거에서만). EKC 2025의 '의식 실행 장소'. 한 번 있었던 일(사건 · 행사 · 사료 기준)이 일어난 곳은 edm:happenedAt.",
+      "pairs": [
+        {
+          "from": [
+            "개념(의례)"
+          ],
+          "to": [
+            "장소"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active",
+          "note": "한 번 있었던 일(사건 · 행사)이 일어난 곳은 edm:happenedAt으로 가른다"
+        }
+      ]
+    },
+    "tric:reenacts": {
+      "fixed": false,
+      "desc": "씬이 모범 예시의 일을 재현함(TRIC 고유). 사람이 잇는다. 확신도와 누락(모범 예시에 있으나 재현에 없는 것)이 칸에 든다.",
+      "pairs": [
+        {
+          "from": [
+            "scene"
+          ],
+          "to": [
+            "모범 예시"
+          ],
+          "filled_by": [
+            "사람"
+          ],
+          "status": "active",
+          "layer": "씬 관찰"
+        }
+      ]
+    },
+    "tric:within": {
+      "fixed": false,
+      "desc": "A는 B 안에 있다(TRIC 고유 공간 계층: 지역 > 시설 > 전각 > 구획). dcterms:hasPart(부분과 전체 일반)와 달리 공간의 단계를 말한다. 판 5에서 그만 씀(EKC 2025 이름으로).",
+      "pairs": [
+        {
+          "from": [
+            "구획",
+            "전각",
+            "시설",
+            "지역"
+          ],
+          "to": [
+            "전각",
+            "시설",
+            "지역"
+          ],
+          "filled_by": [
+            "사람",
+            "근거"
+          ],
+          "status": "retired",
+          "layer": "사실",
+          "note": "판 5: ekc:isLocatedIn로 바꿈(EKC 2025)"
+        }
+      ]
+    },
+    "ekc:isLocatedIn": {
+      "fixed": false,
+      "desc": "A는 B 안에 있다(공간 계층: 지역 > 시설 > 전각 > 구획, 한 단계 위로만). EKC 2025의 isLocatedIn에 단계는 TRIC 하위 클래스가 더한다. dcterms:hasPart(부분과 전체 일반)와 다르다.",
+      "pairs": [
+        {
+          "from": [
+            "구획",
+            "전각",
+            "시설",
+            "지역"
+          ],
+          "to": [
+            "전각",
+            "시설",
+            "지역"
+          ],
+          "filled_by": [
+            "사람",
+            "근거"
+          ],
+          "status": "active",
+          "layer": "사실"
+        }
+      ]
+    },
+    "skos:broader": {
+      "fixed": false,
+      "desc": "의례의 상위 유형(상참 -> 조회). 구성 절차는 dcterms:hasPart(혼례 -> 친영). 판 5에서 그만 씀(EKC 2025 이름으로).",
+      "pairs": [
+        {
+          "from": [
+            "개념(의례)"
+          ],
+          "to": [
+            "개념(의례)"
+          ],
+          "filled_by": [
+            "근거",
+            "사람"
+          ],
+          "status": "retired",
+          "layer": "규범",
+          "note": "판 5: ekc:isKindOf로 바꿈(EKC 2025)"
+        }
+      ]
+    },
+    "ekc:isKindOf": {
+      "fixed": false,
+      "desc": "의례의 상위 유형(상참 -> 조회). EKC 2025의 '~의 한 종류이다'. 구성 절차는 dcterms:hasPart(혼례 -> 친영).",
+      "pairs": [
+        {
+          "from": [
+            "개념(의례)"
+          ],
+          "to": [
+            "개념(의례)"
+          ],
+          "filled_by": [
+            "근거",
+            "사람"
+          ],
+          "status": "active",
+          "layer": "규범"
+        }
+      ]
+    },
+    "ekc:documents": {
+      "fixed": false,
+      "desc": "A가 B를 기록함.",
+      "pairs": [
+        {
+          "from": [
+            "의궤"
+          ],
+          "to": [
+            "개념(의례)"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "retired",
+          "note": "판 5: 의궤는 실제 있었던 일(사건)을 기록한다. 의례 유형과는 ekc:mentions(EKC 2025 예문 '영조정순왕후가례도감의궤 - 영조-정순왕후_가례')"
+        },
+        {
+          "from": [
+            "의궤"
+          ],
+          "to": [
+            "사건"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active"
+        },
+        {
+          "from": [
+            "문헌"
+          ],
+          "to": [
+            "개념(의례)",
+            "사건"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active",
+          "note": "의례서는 의례 유형을 정한다"
+        },
+        {
+          "from": [
+            "work"
+          ],
+          "to": [
+            "행사"
+          ],
+          "filled_by": [
+            "사람 칸"
+          ],
+          "status": "active",
+          "layer": "씬 관찰",
+          "note": "작품 성격이 재현 행사 · 시연인 저작만(판 5)"
+        },
+        {
+          "from": [
+            "의궤",
+            "문헌"
+          ],
+          "to": [
+            "행사"
+          ],
+          "filled_by": [],
+          "status": "blocked",
+          "note": "옛 기록은 오늘의 행사를 기록하지 못한다"
+        }
+      ]
+    },
+    "ekc:mentions": {
+      "fixed": false,
+      "desc": "A가 B를 언급함.",
+      "pairs": [
+        {
+          "from": [
+            "의궤",
+            "문헌"
+          ],
+          "to": "@concepts",
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active"
+        }
+      ]
+    },
+    "edm:isRelatedTo": {
+      "fixed": false,
+      "desc": "포괄 연관. 다른 관계로 나타낼 수 없을 때 사람만 쓴다. 관계_설명 칸 필수(빈칸이면 점검 오류).",
+      "pairs": [
+        {
+          "from": "@any",
+          "to": "@any",
+          "filled_by": [
+            "사람"
+          ],
+          "status": "active",
+          "note": "다른 관계로 나타낼 수 없을 때만, 관계_설명과 함께"
+        }
+      ]
+    },
+    "edm:currentLocation": {
+      "fixed": false,
+      "desc": "근거 자료의 지금 소장처(소장처가 그래프에 들 때).",
+      "pairs": [
+        {
+          "from": [
+            "의궤",
+            "회화",
+            "문헌"
+          ],
+          "to": [
+            "장소"
+          ],
+          "filled_by": [
+            "근거"
+          ],
+          "status": "active"
+        }
+      ]
+    },
+    "owl:sameAs": {
+      "fixed": false,
+      "desc": "같은 것(유사에는 쓰지 않음). 같은 하위 클래스끼리.",
+      "pairs": [
+        {
+          "from": "@same",
+          "to": "@same",
+          "filled_by": [
+            "사람"
+          ],
+          "status": "active"
+        }
+      ]
+    }
+  },
+  "extra_fields": {
+    "색": {
+      "applies_to": [
+        "복식",
+        "복장",
+        "물품"
+      ],
+      "multi": true,
+      "filled_by": [
+        "LLM(프레임)",
+        "근거"
+      ],
+      "status": "active",
+      "desc": "보이는 색(관찰). 전통 색 이름의 판단은 사람이 한다."
+    },
+    "착용_신분": {
+      "applies_to": [
+        "복식",
+        "복장",
+        "물품"
+      ],
+      "multi": true,
+      "filled_by": [
+        "LLM(프레임)"
+      ],
+      "status": "retired",
+      "desc": "이 씬에서 그것을 입거나 쓴 신분 노드 id. 판 3에서 입은_사람으로 바꿈(옛 데이터는 옮김)."
+    },
+    "속한_것": {
+      "applies_to": "@depicts_target",
+      "multi": false,
+      "filled_by": [
+        "LLM(프레임)"
+      ],
+      "status": "active",
+      "desc": "이 씬에서 그것이 속한 노드 id(복장 · 공간)."
+    },
+    "그림_주제": {
+      "applies_to": [
+        "물품"
+      ],
+      "multi": false,
+      "filled_by": [
+        "LLM(프레임)"
+      ],
+      "status": "active",
+      "desc": "병풍 · 그림의 갈래 · 주제(모란도 · 십장생도 · 화조도 · 송학도). 병풍 자체를 가리키는 표제어가 있는 것(일월오봉도)은 이 칸이 아니라 그 이름의 물품 노드."
+    },
+    "관계_설명": {
+      "applies_to": "@any",
+      "multi": false,
+      "filled_by": [
+        "사람"
+      ],
+      "status": "active",
+      "desc": "isRelatedTo의 뜻. isRelatedTo에는 필수."
+    },
+    "입은_사람": {
+      "applies_to": [
+        "복식",
+        "복장",
+        "물품"
+      ],
+      "multi": true,
+      "filled_by": [
+        "LLM(프레임)"
+      ],
+      "status": "active",
+      "desc": "이 씬에서 그것을 입거나 쓴 사람(신분이나 역할 노드 id). 활옷을 입은 사람은 신분이 아니라 역할(신부)로 가리킨다."
+    }
+  },
+  "topics": {
+    "사가 혼례": {
+      "status": "active"
+    },
+    "편전 정사": {
+      "status": "active"
+    },
+    "왕실 혼례": {
+      "status": "active"
+    },
+    "책례": {
+      "status": "active"
+    }
+  }
+}

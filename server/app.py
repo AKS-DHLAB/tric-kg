@@ -53,6 +53,7 @@ from pathlib import Path
 from pipeline import schema as SCHEMA
 from pipeline.common import DATA, OUT, ROOT, config, josa, norm_name, read_csv, read_json, records_event, registry
 from pipeline import accept, exemplar, rdf, reviews, scout
+from pipeline import names as NM
 from pipeline.s4_evidence import db_name
 
 from . import auth, changes, claims, feedback, inputs, jobs, sparql
@@ -472,7 +473,7 @@ button:disabled,.btn:disabled{opacity:.45;cursor:not-allowed}
 .tl-h{position:absolute;top:-4px;width:14px;height:40px;margin-left:-7px;background:var(--accent);border-radius:4px;cursor:ew-resize;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .tl-ticks{position:relative;height:18px;font-size:11px;color:var(--muted)}.tl-ticks span{position:absolute;transform:translateX(-50%)}
 .tl-ticks span{white-space:nowrap}.tl-ticks span:first-child{transform:none}.tl-ticks span:last-child{transform:translateX(-100%)}
-/* v0.8.0: 머리줄 · 쪽 · 홈 카드 · 도움말과 건의 상자(D-0011 · D-0012) */
+/* v0.8.0: 맨 위 메뉴 띠 · 메뉴 · 홈 카드 · 도움말과 건의 상자(D-0011 · D-0012) */
 header .crumb{opacity:.6;margin:0 6px 0 -6px}header a.sidename{font-weight:700;font-size:16px;color:#ffd27a}
 header form.q input{width:190px}header .who .jobs{background:#4a3f36;border-radius:9px;padding:0 9px;margin:0;font-size:12px}
 header a.hb{border:1px solid #6d6258;border-radius:4px;padding:0 9px;margin:0;font-size:13px}header a.hb:hover{background:#4a3f36}
@@ -510,7 +511,7 @@ HEAD_SAFE = ('<meta name="referrer" content="no-referrer">'
              "<script>if(top!==self){try{top.location=self.location.href}catch(e){document.documentElement.style.display='none'}}</script>")
 
 
-VERSION = "0.10.0"
+VERSION = "0.10.1"
 # 쪽(v0.8.0, D-0011 · D-0012): 홈의 카드 넷이 차례로 등록 → 장면 작업 → 검수 → 결과. 쪽마다 주소 앞머리(/reg · /work · /qa · /kg).
 # 화면마다 주인 쪽이 있고(owner), 쪽 안에서는 다른 쪽 주인 화면으로 가는 링크가 없다(page()가 글로 바꾼다). 옆 쪽으로는 홈을 거쳐 간다.
 SIDES = {"reg": "등록", "work": "장면 작업", "qa": "검수", "kg": "결과"}
@@ -618,7 +619,7 @@ def strip_cross(html_: str, side: str | None) -> str:
         mm = pre.match(m.group(1) if m.group(1) is not None else m.group(2))
         if mm and mm.group(1) != side:
             name = E(SIDES[mm.group(1)])
-            tip = f"{name} 쪽의 화면(홈에서 {josa(name, '으로/로')})"
+            tip = f"{name} 메뉴의 화면(홈에서 {josa(name, '으로/로')})"
             cm = _CLS_RE.search(m.string, m.start(), m.start(3))
             cls = (cm.group(1) or cm.group(2) or "") if cm else ""
             if "tile" in cls.split():  # 요약 타일은 상자 꼴을 지키고 링크만 뺀다(건너는 자리의 글을 상자 안에)
@@ -1666,7 +1667,8 @@ def judge_history(rows: list[dict], kind: str | None, what: str) -> str:
 
 
 def source_badge(via: str) -> str:
-    """AKS 근거가 어디에서 왔나(결정 40의 4): 덤프에서 고름 · 자동 검색 · 사람이 올림."""
+    """AKS 근거가 어디에서 왔나(결정 40의 4): 덤프에서 고름 · 자동 검색 · 사람이 올림 · 사람이 붙임.
+    이름은 pipeline/names.py via()와 같고, 저장된 찾은 길(날것)은 마우스를 올리면 보인다(B-0038 2번)."""
     via = via or ""
     if via.startswith("사람이 붙임"):
         return (f"<span class='badge b-확실' title='{E(via)}. 사람이 AKS에서 찾아 주소를 붙였고, 서버가 그 주소를 열어 표제어를 확인했습니다'>"
@@ -1674,9 +1676,9 @@ def source_badge(via: str) -> str:
     m = re.match(r"근거 입력 ([A-Z]\d-\d{2}(?:-\d{1,2})?)", via)
     if m:
         return (f"<a class='badge b-meta' href='{U('/input/' + m.group(1))}' "
-                f"title='사람이 올린 근거 자료 {E(m.group(1))}의 주소 목록에 있던 것'>사람이 올림</a>")
+                f"title='사람이 올린 근거 자료 {E(m.group(1))}의 주소 목록에 있던 것. {E(via)}'>사람이 올림</a>")
     if via.startswith("3단계 선택") and "조선왕조실록사전" not in via:
-        return "<span class='badge' title='받아 둔 AKS 덤프의 표제어 가운데서 분석이 고른 사전 항목'>덤프에서 고름</span>"
+        return f"<span class='badge' title='받아 둔 AKS 덤프의 표제어 가운데서 분석이 고른 사전 항목. {E(via)}'>덤프에서 고름</span>"
     if via:
         return f"<span class='badge' title='분석이 민백 검색이나 실록사전에 이름으로 물어 찾은 항목. {E(via)}'>자동 검색</span>"
     return ""
@@ -1738,7 +1740,7 @@ def claim_form(iid: str, who: str, back: str) -> str:
     if s and who == s.alias:
         txt, btn, val = "내가 검수를 맡은 장면", "놓기", "0"
     elif who:
-        txt, btn, val = f"{josa(who, '이/가')} 검수를 맡은 장면", "내가 가져오기", "1"
+        txt, btn, val = f"{josa(who, '이/가')} 검수를 맡은 장면", "내가 넘겨받기", "1"
     else:
         txt, btn, val = "아직 아무도 검수를 맡지 않은 장면", "내가 맡기", "1"
     return (f"<form method='post' action='{U('/input/' + iid + '/claim')}' class='inline who-claim'>{csrf_field()}"
@@ -2036,7 +2038,7 @@ def view_item(iid: str, k: int) -> bytes | None:
         for x in cands:
             d.append(f"<tr><td>{E(x.get('db', ''))}</td><td><a href='{H(x['url'])}' target='_blank' rel='noopener noreferrer'>{E(x.get('headword', ''))}"
                      f"{'(' + E(x['hanja']) + ')' if x.get('hanja') else ''}</a>{' <span class=badge>한자 다름</span>' if x.get('hanja_differs') else ''}</td>"
-                     f"<td class='small'>{E(x.get('excerpt', ''))}</td><td>{x.get('http_status', '')}</td><td class='small'>{E(x.get('via', ''))}</td></tr>")
+                     f"<td class='small'>{E(x.get('excerpt', ''))}</td><td>{x.get('http_status', '')}</td><td class='small'>{source_badge(x.get('via', ''))}</td></tr>")
         d.append("</table>")
     if (DATA / iid / "llm").is_dir():
         d.append(f"<p><a href='{U(f'/input/{iid}/llm')}'>이 장면에서 LLM에 실제로 보낸 것과 받은 답 보기</a> "
@@ -2117,7 +2119,7 @@ def view_node(nid: str) -> bytes | None:
             h = cn.get("handled") or {}
             who = (f"{E(josa(made.get('by', '') or '?', '이/가'))} {E((made.get('at') or '')[:16].replace('T', ' '))}에 만듦"
                    + (f"({E(made['how'])})" if made.get("how") else "")) if made else \
-                  f"{E(josa(h.get('by', '') or '?', '이/가'))} {E((h.get('at') or '')[:16].replace('T', ' '))}에 근거를 가리켜 정식으로 올림"
+                  f"{E(josa(h.get('by', '') or '?', '이/가'))} {E((h.get('at') or '')[:16].replace('T', ' '))}에 근거를 골라 정식 노드로 올림"
             b.append(f"<div>사람</div><div>{who}</div>")
     b.append("</div>")
     if not is_media(n["subclass"]):
@@ -2218,7 +2220,7 @@ def view_llm(iid: str) -> bytes | None:
 
 # ---------- 제안 모음: 제안 노드를 사람이 처리한다(결정 42) ----------
 
-HANDLED_TEXT = {accept.MERGED: "다른 노드에 합침", accept.PROMOTED: "정식으로 올림", accept.DROPPED: "버림"}
+HANDLED_TEXT = {accept.MERGED: "다른 노드에 합침", accept.PROMOTED: "정식 노드로 올림", accept.DROPPED: "버림"}
 
 
 def proposal_rows() -> list[dict]:
@@ -2250,7 +2252,7 @@ def view_proposals() -> bytes:
     top = max((r["count"] for r in rows), default=0)
     b = [f"<h1>제안 모음 ({len(rows)})</h1><p class='muted'>LLM이 닫힌 선택지에서 맞는 것을 찾지 못해 새로 제안한 요소입니다. "
          "그래프에서 점선으로 보이고 노드 수에서 뺍니다. "
-         "하나씩 열어 기존 노드에 합치거나, 사전 항목을 찾거나 근거를 가리켜 정식으로 올리거나, 버리세요.</p>"
+         "하나씩 열어 기존 노드에 합치거나, 사전 항목을 붙이거나 근거를 골라 정식 노드로 올리거나, 버리세요.</p>"
          "<p class='note small'><b>따로 제안한 장면</b>은 여러 장면에서 같은 이름이 따로 제안된 수로, "
          "많을수록 받아들일 만합니다. 이름이 조금 다르면 따로 셉니다(교명 전달, 교명 전달례). "
          "정식으로 올리면 뒤 장면에서 이름이 같은 요소는 LLM 없이 그 노드에 연결됩니다.</p>"]
@@ -2351,7 +2353,7 @@ def view_proposal(nid: str) -> bytes | None:
              + (f"<p><select name='into' required><option value=''>합칠 곳 고르기…</option>{opts}</select></p>"
                 "<button type='submit' class='btn'>합치기</button>" if near or rest
                 else "<p class='muted small'>종류가 같은 다른 노드 없음</p>") + "</form>")
-    b.append(f"<div class='act'><h3>② 사전 항목을 찾아 정식으로</h3><p class='small'>AKS 사전에 이 대상의 항목이 있을 때 씁니다. "
+    b.append(f"<div class='act'><h3>② 사전 항목을 붙여 정식 노드로 올리기</h3><p class='small'>AKS 사전에 이 대상의 항목이 있을 때 씁니다. "
              "레코드 주소를 붙이면 표제어와 정의를 보여 주고, 확인하면 근거가 붙으면서 정식 노드가 됩니다.</p>"
              f"<a class='btn' href='{U('/review/evidence/' + nid)}?promote=1'>사전 항목 찾아 붙이기</a></div>")
     if n["subclass"] != "미분류":
@@ -2671,7 +2673,9 @@ def _pair_text(v) -> str:
 
 def view_schema(sc: dict | None = None) -> bytes:
     sc = sc or SCHEMA.load()
-    b = [f"<h1>스키마 판 {sc['schema_version']}</h1><p class='muted'>{E(sc.get('about', ''))}</p>"
+    b = [f"<h1>스키마 판 {sc['schema_version']}</h1>"
+         "<p class='small note' id='schema-voice'>아래 설명은 스키마 파일의 글을 그대로 보여 줍니다. 분석 지시문도 겸해 다른 화면과 문체가 다릅니다.</p>"
+         f"<p class='muted'>{E(sc.get('about', ''))}</p>"
          f"<p class='small'>기계가 읽는 정본은 <a href='{U('/files/out/schema.json')}'>schema.json</a>입니다. "
          "고정 칸은 화면에서 바꿀 수 없고, 확장 칸은 더하거나 그만 쓰거나 막을 수 있습니다.</p>"]
     ekc = sc.get("fixed", {}).get("ekc") or {}
@@ -2841,12 +2845,12 @@ def cost_text(est: dict) -> str:
 def estimate_box(est: dict) -> str:
     rows = "".join(f"<tr><td>{E(x['input'])}</td><td>{x['calls_min']}~{x['calls_max']}회</td>"
                    f"<td>{x['usd_min']:.2f}~{x['usd_max']:.2f}달러</td>"
-                   f"<td class='small'>{E(', '.join(f'{k} {v[0]}~{v[1]}' for k, v in x['detail'].items()) or '부르지 않음(캐시)')}</td></tr>"
+                   f"<td class='small'>{E(', '.join(f'{NM.stage(k)} {v[0]}~{v[1]}' for k, v in x['detail'].items()) or '부르지 않음(캐시)')}</td></tr>"
                    for x in est["inputs"])
     warn = f"<p class='err'>분석하지 않습니다: {E(est['why'])}</p>" if not est["allowed"] else ""
     return (f"<div class='kv'><div>호출 방식 · 모델</div><div>{E(est['route'])} · {E(est['model'])}</div>"
             f"<div>예상 비용</div><div>{E(cost_text(est))}"
-            + ((" <span class='muted small'>(회당: " + " · ".join(f"{E(k)} {v:.3f}" for k, v in est["unit_usd"].items())
+            + ((" <span class='muted small'>(회당: " + " · ".join(f"{E(NM.stage(k))} {v:.3f}" for k, v in est["unit_usd"].items())
                 + ", 지난 기록의 평균)</span>") if est.get("calls_max") else "") + "</div>"
             f"<div>남은 돈</div><div>{E(est['remaining_text'])}"
             + (f" · 남음 {est['remaining_usd']:.2f}달러" if est["remaining_usd"] is not None else "") + "</div></div>"
@@ -2942,7 +2946,7 @@ def view_inputs() -> bytes:
         b.extend(scene_card(i, scenes[i], work + scene_todo(i, scenes[i])) for i in sorted(iids, key=order))
     b.append("</div>")
     if not scenes:
-        b.append("<p class='muted'>아직 장면이 없습니다. 장면은 등록 쪽의 ‘장면 가져오기’에서 가져옵니다.</p>")
+        b.append("<p class='muted'>아직 장면이 없습니다. 장면은 등록 > 장면 가져오기에서 가져옵니다.</p>")
     return page("장면 작업: 장면 목록", "".join(b))
 
 
@@ -2956,7 +2960,7 @@ def scene_todo(iid: str, st: dict) -> str:
         nxt = {"분석 중": "분석하는 중", "승인 대기": "분석 시작 승인을 기다림", "분석 실패": "분석 실패, 다시 분석 필요"}.get(
             st["phase"], "사람이 아는 정보를 적고 분석 시작")
     elif now == 2:
-        nxt = f"검수 쪽에서 판정 {st['judged']} / {st['to_judge']}"
+        nxt = f"검수에서 판정 {st['judged']} / {st['to_judge']}"
     else:
         nxt = "사료 기준과 연결해 비교"
     return f"<div class='small scene-step'><b>{now} {E(SCENE_STEPS[now - 1])}</b> · {E(nxt)}</div>"
@@ -3133,7 +3137,7 @@ def view_inputs_all() -> bytes:
     return page("자료: 모두", "".join(b))
 
 
-def human_form(iid: str, meta: dict, label: str = "고치고 다시 짓기", disabled: bool = False) -> str:
+def human_form(iid: str, meta: dict, label: str = "저장하고 그래프에 반영", disabled: bool = False) -> str:
     sc = meta.get("scene") or {}
     kn = sc.get("known") or {}
     w = meta.get("work") or {}
@@ -3148,7 +3152,7 @@ def human_form(iid: str, meta: dict, label: str = "고치고 다시 짓기", dis
             f"근거 <input name='procedure_basis' value='{E(sc.get('procedure_basis', ''))}' size=24 placeholder='예: 화면 자막 · 추정'></div>"
             + (f"<div>저작이 기록한 행사</div><div><input name='work_event' value='{E(w.get('event', ''))}' size=50 placeholder='예: 2025 운현궁 가례 재현'></div>"
                if records_event(w.get("nature", "")) else "") +
-            f"<div></div><div><button type='submit' class='{'btn' if label != '고치고 다시 짓기' else ''}'{' disabled' if disabled else ''}>{E(label)}</button> "
+            f"<div></div><div><button type='submit' class='{'btn' if label != '저장하고 그래프에 반영' else ''}'{' disabled' if disabled else ''}>{E(label)}</button> "
             "<span class='muted small'>모두 선택 사항이니 아는 만큼 적으세요. "
             "여럿이면 ‘ · ’나 쉼표로 나누세요. LLM에는 가지 않고 그래프에 바로 반영됩니다. "
             "이미 분석한 자료면 화면에서 찾은 요소는 그대로 두고 사람이 아는 정보만 다시 반영합니다(돈이 들지 않음). "
@@ -3201,7 +3205,7 @@ def progress_band(iid: str, st: dict) -> str:
                   + (": " + E(scrub(fj.get("note", ""))) if fj.get("note") else "") + ". 아래는 그 전의 결과입니다.</p>")
     if j:
         jid = j["id"]
-        nx.append(f"<p><b>작업 {jid}({E(j['title'])})</b>: {job_state_badge(j['state'])} "
+        nx.append(f"<p><b>작업 {jid}({E(NM.job_title(j['title']))})</b>: {job_state_badge(j['state'])} "
                   + ("관리자의 승인을 기다립니다. " if j["state"] == "승인 대기" else
                      "장면 하나에 몇 분쯤 걸립니다. " if target else "근거 자료 하나는 보통 1분 안에 끝납니다. ")
                   + f"<a href='{U(f'/job/{jid}')}'>작업 기록</a></p><p class='muted small'>{REFRESH_NOTE} 끝나면 결과가 여기에 나옵니다.</p>")
@@ -3362,7 +3366,7 @@ def view_delete(iid: str) -> bytes | None:
     return page(f"{iid} 지우기", "".join(b))
 
 
-SCENE_STEPS = ("사람이 아는 정보 · 분석", "검수 기다림", "잇기 · 비교")
+SCENE_STEPS = ("사람이 아는 정보 · 분석", "검수 기다림", "사료 기준과 비교")
 
 
 def scene_marks(iid: str, st: dict) -> list[bool]:
@@ -3407,7 +3411,7 @@ def scene_step1(iid: str, st: dict) -> str:
                  + (": " + E(scrub(fj.get("note", ""))) if fj.get("note") else "") + ". 아래는 그 전의 결과입니다.</p>")
     if j:
         jid = j["id"]
-        b.append(f"<div class='next'><p><b>작업 {jid}({E(j['title'])})</b>: {job_state_badge(j['state'])} "
+        b.append(f"<div class='next'><p><b>작업 {jid}({E(NM.job_title(j['title']))})</b>: {job_state_badge(j['state'])} "
                  + ("관리자의 승인을 기다립니다. " if j["state"] == "승인 대기" else "장면 하나에 몇 분쯤 걸립니다. ")
                  + f"<a href='{U(f'/job/{jid}')}'>작업 기록</a></p><p class='muted small'>{REFRESH_NOTE} "
                  "끝나면 ‘검수 기다림’ 단계로 넘어갑니다.</p>")
@@ -3442,19 +3446,19 @@ def scene_step2(iid: str, st: dict) -> str:
         return "<p class='muted'>분석이 끝나면 검수 항목과 분석이 찾은 노드가 여기에 보입니다. ‘사람이 아는 정보 · 분석’ 단계에서 시작하세요.</p>"
     left = st["to_judge"] - st["judged"]
     if not st["to_judge"]:
-        head = "<p><b>판정할 항목이 없습니다.</b> ‘잇기 · 비교’로 넘어가세요.</p>"
+        head = "<p><b>판정할 항목이 없습니다.</b> ‘사료 기준과 비교’로 넘어가세요.</p>"
     elif left or st["redo"]:
         head = (f"<p><b>판정 {st['judged']} / {st['to_judge']}.</b> 남은 판정 {left}개"
                 + (f" · 근거가 새로 붙어 다시 판정할 것 {len(st['redo'])}개" if st["redo"] else "") + ". "
                 + cross_note("qa", "판정") + "</p>"
                 + (f"<p class='small muted'>{E(claim_text(st))}.</p>" if st.get("claim") else ""))
     else:
-        head = f"<p><b>검수를 마쳤습니다</b>(판정 {st['judged']} / {st['to_judge']}). 판정은 그래프에 자동으로 반영됩니다. ‘잇기 · 비교’로 넘어가세요.</p>"
+        head = f"<p><b>검수를 마쳤습니다</b>(판정 {st['judged']} / {st['to_judge']}). 판정은 그래프에 자동으로 반영됩니다. ‘사료 기준과 비교’로 넘어가세요.</p>"
     return f"<div class='next'>{head}</div>" + scene_body(iid, c, ("results",))
 
 
 def scene_step3(iid: str, st: dict) -> str:
-    """3 잇기 · 비교: 사료 기준에 잇고 비교 화면에서 판정 · 극 중 시기 · 신분과 역할."""
+    """3 사료 기준과 비교: 사료 기준에 잇고 비교 화면에서 판정 · 극 중 시기 · 신분과 역할."""
     m = st["x"]["meta"]
     sec = XUI.input_section(iid, m)
     return sec or "<p class='muted'>이 자료는 사료 기준과 연결할 수 없는 종류입니다.</p>"
@@ -3543,9 +3547,9 @@ def view_upload() -> bytes:
     done_html = (f"<p class='flash'>{E(done)} ‘{E(st_done['x']['meta'].get('title', ''))}’를 올렸습니다. 분석은 "
                  + cross_note("work", f"장면 목록의 {E(done)}") + ".</p>") if st_done else ""
     body = f"""{done_html}<h1>자료 올리기</h1>
-<p class="muted">장면(분석 대상)은 올리면 장면 작업 쪽의 장면 목록에 나타나고,
+<p class="muted">장면(분석 대상)은 올리면 장면 작업 > 장면 목록에 나타나고,
 분석은 거기서 예상 비용을 보고 시작합니다. * 표시는 꼭 적는 칸입니다.</p>
-<p class="note small">유튜브 영상이면 캡처를 직접 하지 않아도 됩니다. <a href="{U('/scout')}">영상에서 찾기</a>에 주소를 넣으면
+<p class="note small">유튜브 영상이면 캡처를 직접 하지 않아도 됩니다. <a href="{U('/scout')}">영상에서 씬 찾기</a>에 주소를 넣으면
 씬과 프레임을 제안해 주고, 확인한 뒤 바로 올릴 수 있습니다.</p>
 <form id="up" onsubmit="return false">
 <h2>1. 무엇을 올리나</h2>
@@ -3623,7 +3627,7 @@ def scout_phase(st: dict) -> tuple[str, dict | None]:
 
 
 def scout_badge(phase: str) -> str:
-    return f"<span class='badge {SCOUT_BADGE.get(phase, '')}'>{E(phase)}</span>"
+    return f"<span class='badge {SCOUT_BADGE.get(phase, '')}'>{E(NM.scout_state(phase))}</span>"
 
 
 def scout_inputs(vid: str) -> list[str]:
@@ -3674,7 +3678,7 @@ def view_scout() -> bytes:
          "<p class='lead'>유튜브 주소를 넣으면 분석할 만한 씬과 프레임을 찾아 줍니다.</p>"
          "<ol><li><b>살펴보기</b>: 주소를 넣으면 제목, 길이, 챕터를 읽어 옵니다. 돈이 들지 않습니다.</li>"
          "<li><b>찾기</b>: 주제와 볼 구간을 적고 시작하면 LLM이 씬과 프레임을 제안합니다"
-         f"(LLM 1~{1 + scout.MAX_SPANS}번, 1~3분).</li>"
+         f"(LLM 1~{1 + scout.MAX_SPANS}번, 1~5분쯤).</li>"
          "<li><b>확인하고 올리기</b>: 제안을 보고 프레임을 빼거나 앞뒤로 옮긴 뒤 씬마다 올립니다. 올린 것은 직접 올린 자료와 똑같이 분석합니다.</li></ol>"
          f"<form method='post' action='{U('/scout/look')}' class='pane'>{csrf_field()}"
          "<label>유튜브 주소 <input name='url' size='60' required placeholder='https://www.youtube.com/watch?v=...'></label> "
@@ -3807,7 +3811,7 @@ def scout_scene_card(st: dict, sc: dict, has_video: bool) -> str:
             "<div class='muted small'>같은 영상에서 올린 씬을 앞뒤로 이어 보이게 하는 묶음의 이름입니다. 필요 없으면 지우세요.</div></div>"
             "</div></details>"
             "<p><button type='submit' class='btn'>체크한 프레임으로 이 씬 올리기</button> "
-            "<span class='muted small'>올린 장면은 장면 작업 쪽의 장면 목록에 나타나고, 분석은 거기서 시작합니다. "
+            "<span class='muted small'>올린 장면은 장면 작업 > 장면 목록에 나타나고, 분석은 거기서 시작합니다. "
             "영상 제목, 주소, 채널, 날짜, 타임코드는 자동으로 채웁니다.</span></p></form></div>")
 
 
@@ -3915,7 +3919,7 @@ def view_scout_llm(n: int) -> bytes | None:
 
 def job_state_badge(st: str) -> str:
     cls = {"끝": "b-확실", "실패": "b-불확실", "도는 중": "b-추정", "승인 대기": "b-prop"}.get(st, "")
-    return f"<span class='badge {cls}'>{E(st)}</span>"
+    return f"<span class='badge {cls}'>{E(NM.job_state(st))}</span>"
 
 
 def view_jobs() -> bytes:
@@ -3933,7 +3937,7 @@ def view_jobs() -> bytes:
                  + f"<form method='post' action='{U('/jobs/all')}' class='inline'>{csrf_field()}<button type='submit'"
                  + ("" if e["allowed"] else " disabled") + ">모든 자료 다시 분석</button></form> "
                  f"<form method='post' action='{U('/jobs/rebuild')}' class='inline'>{csrf_field()}<button type='submit'>"
-                 "5단계만 다시 짓기(돈 들지 않음)</button></form>")
+                 "그래프만 다시 만들기(돈 들지 않음)</button></form>")
     b.append("<h2>작업 목록</h2>")
     if not js:
         b.append("<p class='muted'>작업 없음</p>")
@@ -3955,7 +3959,7 @@ def view_jobs() -> bytes:
         ins = j.get("inputs", [])
         ilinks = " ".join(f"<a href='{U('/input/' + i)}'>{E(i)}</a>" for i in ins[:8]) + (" …" if len(ins) > 8 else "")
         b.append(f"<tr><td><a href='{U(f'/job/{jid}')}'>{jid}</a></td><td>{job_state_badge(j['state'])}</td>"
-                 f"<td>{E(j['title'])}</td><td class='small'>{ilinks}</td>"
+                 f"<td>{E(NM.job_title(j['title']))}</td><td class='small'>{ilinks}</td>"
                  f"<td class='small'>{E(j['by'])} · {E(j['at'][5:16].replace('T', ' '))}</td><td class='small'>{E(est_t)}</td>"
                  f"<td class='small'>{usd_text(act, 3)}</td><td>{btn}</td></tr>")
     b.append("</table>")
@@ -3996,7 +4000,7 @@ def view_job(n: int) -> bytes | None:
     if j is None:
         return None
     est = j.get("estimate")
-    b = [f"<p class='small'><a href='{U('/jobs')}'>작업</a> › {n}</p><h1>작업 {n}: {E(j['title'])}</h1><div class='kv'>"
+    b = [f"<p class='small'><a href='{U('/jobs')}'>작업</a> › {n}</p><h1>작업 {n}: {E(NM.job_title(j['title']))}</h1><div class='kv'>"
          f"<div>상태</div><div>{job_state_badge(j['state'])} {E(scrub(j.get('note', '')))}</div>"
          f"<div>누가</div><div>{E(j['by'])} · 시작 승인 {E(j.get('approved_by', '') or '-')}</div>"
          f"<div>때</div><div>넣음 {E(j['at'])} · 시작 {E(j.get('started', '') or '-')} · 끝 {E(j.get('ended', '') or '-')}</div>"
@@ -4107,7 +4111,7 @@ def view_cost() -> bytes:
         b.append("</table>")
 
     table("호출 방식 · 모델별", "호출 방식 · 모델", lambda r: f"{r.get('route', '')} · {r.get('model', '')}")
-    table("단계별", "단계", lambda r: est.stage_of(r.get("label", "")))
+    table("단계별", "단계", lambda r: NM.stage(est.stage_of(r.get("label", ""))))
     # 비용 장부는 전체 초기화에도 남고 자료 번호는 1부터 다시 쓰므로(D-0007), 마지막 초기화 전의 줄은 표지를 달아 새 자료와 섞지 않는다
     from pipeline import backup as _bk
     cut = _bk.last_reset_at(_req.app.root)
@@ -4120,7 +4124,7 @@ def view_cost() -> bytes:
         b.append("<table><tr><th>작업</th><th>상태</th><th>예상 비용</th><th>실제</th></tr>")
         for j in js:
             e, jid = j["estimate"], j["id"]
-            b.append(f"<tr><td><a href='{U(f'/job/{jid}')}'>{jid}</a> {E(j['title'])}</td><td>{job_state_badge(j['state'])}</td>"
+            b.append(f"<tr><td><a href='{U(f'/job/{jid}')}'>{jid}</a> {E(NM.job_title(j['title']))}</td><td>{job_state_badge(j['state'])}</td>"
                      f"<td>{e.get('usd_min', 0):.2f}~{e.get('usd_max', 0):.2f}달러</td><td>{usd_text(j.get('actual_usd'), 3)}</td></tr>")
         b.append("</table>")
     else:
@@ -4128,7 +4132,7 @@ def view_cost() -> bytes:
     b.append("<h2>최근 호출 30</h2><table><tr><th>때</th><th>별칭</th><th>작업</th><th>무엇</th><th>모델</th><th>달러</th><th>초</th></tr>")
     for r in list(reversed(calls))[:30]:
         b.append(f"<tr><td class='small'>{E(r.get('at', '')[:16].replace('T', ' '))}</td><td>{E(r.get('alias', ''))}</td>"
-                 f"<td>{E(str(r.get('job', '')))}</td><td>{E(r.get('label', ''))}</td><td class='small'>{E(r.get('model', ''))}</td>"
+                 f"<td>{E(str(r.get('job', '')))}</td><td>{E(NM.stage(r.get('label', '')))}</td><td class='small'>{E(r.get('model', ''))}</td>"
                  f"<td>{usd_text(r.get('cost_usd'), 4, '')}</td><td>{E(str(r.get('seconds', '')))}</td></tr>")
     b.append("</table>")
     return page("비용", "".join(b))
@@ -4368,7 +4372,7 @@ def view_review() -> bytes:
                 go = f"<a href='{U(f'/input/{iid}/item/' + str(st['redo'][0]))}'><b>다시 판정 {len(st['redo'])}</b></a>" + (" · " + go if st["next"] else "")
             who = st["claim"]
             who_html = ("<b>나</b>" if who == s.alias else E(who)) if who else "<span class='muted'>없음</span>"
-            take, label = ("0", "놓기") if who == s.alias else ("1", "가져오기" if who else "맡기")
+            take, label = ("0", "놓기") if who == s.alias else ("1", "넘겨받기" if who else "맡기")
             btn = (f"<form method='post' action='{U('/input/' + iid + '/claim')}' class='inline'>{csrf_field()}"
                    f"<input type='hidden' name='take' value='{take}'><input type='hidden' name='back' value='{E(here)}'>"
                    f"<button type='submit' class='quiet'>{label}</button></form>") if st["next"] or st["redo"] or who == s.alias else ""
@@ -4385,7 +4389,11 @@ CHANGE_KIND = {"올림": "자료", "씬 찾기 넣음": "자료", "갈래 바꿈
                "자료 지움": "자료", "판정": "검수", "근거 고름": "검수", "검수 맡음": "검수", "검수 놓음": "검수",
                "근거 붙임": "검수", "근거 뗌": "검수", "근거 찾기 닫음": "검수", "근거 찾기 다시 엶": "검수",
                "제안 합침": "검수", "제안 정식으로": "검수", "제안 버림": "검수", "제안 되돌림": "검수",
-               "모범 예시 지움": "자료", "사료 기준 지움": "자료", "백업함": "데이터", "전체 초기화": "데이터", "백업 되살림": "데이터"}
+               "모범 예시 지움": "자료", "사료 기준 지움": "자료", "백업함": "데이터", "전체 초기화": "데이터", "백업 되살림": "데이터",
+               # 사료 기준 · 노드 · 나무 · 그림을 쓰고 고친 것은 자료, 사료 기준의 승인 · 거부는 검수(v0.10.1: 그 전에는 '작업'으로 보였다)
+               "모범 예시 씀": "자료", "모범 예시 고침": "자료", "모범 예시 승인": "검수", "모범 예시 거부": "검수",
+               "재현 이음": "자료", "재현 뗌": "자료", "극 중 시기 · 신분과 역할": "자료", "노드 만듦": "자료", "사용 시기": "자료",
+               "나무 고침": "자료", "그림 이음": "자료", "그림 뗌": "자료"}
 KINDS_OF_CHANGE = ("자료", "작업", "검수", "데이터", "스키마", "건의")
 
 
@@ -4418,10 +4426,10 @@ def timeline_table(rows: list[dict]) -> str:
         job = f"<a href='{U(f'/job/{r['job']}')}'>{r['job']}</a>" if r.get("job") else ""
         inp = "" if not r.get("input") else (f"<a href='{U('/input/' + r['input'])}'>{E(r['input'])}</a>" if r["input"] in have
                                              else f"{E(r['input'])} <span class='muted small'>(지금 없음)</span>")
-        wtxt = r["what"].replace("모범 예시", "사료 기준")  # 기록 값은 옛 이름 그대로, 화면만 새 이름(v0.8.0)
+        wtxt = NM.change_what(r["what"])  # 기록 값은 옛 이름 그대로, 화면만 새 이름(v0.8.0 · B-0038 2번)
         what = f"<a href='{U(r['link'])}'>{E(wtxt)}</a>" if r.get("link") else E(wtxt)
         b.append(f"<tr><td class='small'>{E(r['at'][:16].replace('T', ' '))}</td><td>{E(r['by'])}</td><td><span class='badge'>{E(r['kind'])}</span></td>"
-                 f"<td>{what}</td><td>{inp}</td><td class='small'>{E(r['detail'])}</td><td>{job}</td></tr>")
+                 f"<td>{what}</td><td>{inp}</td><td class='small'>{E(NM.change_detail(r['detail']))}</td><td>{job}</td></tr>")
     b.append("</table>")
     return "".join(b)
 
@@ -4483,7 +4491,7 @@ def view_status() -> bytes:
     if live:
         b.append("<h2>대기 중이거나 진행 중인 작업</h2><table><tr><th>#</th><th>상태</th><th>무엇</th><th>누가 · 언제</th></tr>")
         for j in live:
-            b.append(f"<tr><td><a href='{U(f'/job/{j['id']}')}'>{j['id']}</a></td><td>{job_state_badge(j['state'])}</td><td>{E(j['title'])}</td>"
+            b.append(f"<tr><td><a href='{U(f'/job/{j['id']}')}'>{j['id']}</a></td><td>{job_state_badge(j['state'])}</td><td>{E(NM.job_title(j['title']))}</td>"
                      f"<td class='small'>{E(j['by'])} · {E(j['at'][5:16].replace('T', ' '))}</td></tr>")
         b.append("</table>")
     rows = timeline()
@@ -4771,7 +4779,7 @@ def view_message(title: str, msg: str, back: str = "/", more: str = "") -> bytes
 
 
 def upload_way() -> str:
-    """영상에서 찾기가 되지 않는 영상을 손으로 올리는 길(v0.8.2)."""
+    """영상에서 씬 찾기가 되지 않는 영상을 손으로 올리는 길(v0.8.2)."""
     return (f"<p>유튜브가 아니거나 받을 수 없는 영상은 직접 캡처해 <a class='btn' href='{U('/upload')}'>올리기</a>로 올리세요. "
             "영상에서 찾아 올린 씬과 똑같이 분석합니다.</p>")
 
@@ -4885,9 +4893,9 @@ class AppState:
         return self._locked(lambda B: B.make(by, why, self.root, self.var, VERSION, self.clock), wipe=False)
 
     def reset(self, by: str) -> tuple[dict, int]:
-        """전체 초기화: 백업 → 비우기 → 빈 그래프 짓기(5단계). 돌려주는 것은 (백업 줄, 작업 번호)."""
+        """전체 초기화: 백업 → 비우기 → 빈 그래프 만들기(5단계). 돌려주는 것은 (백업 줄, 작업 번호)."""
         row = self._locked(lambda B: B.reset(by, self.root, self.var, VERSION, self.clock))
-        n = self.jobs.submit("초기화 뒤 빈 그래프 짓기(5단계)", [["stage", "5"]], by, [], None, True, True)
+        n = self.jobs.submit("초기화 뒤 빈 그래프 만들기", [["stage", "5"]], by, [], None, True, True)
         self.changes.add(by, "전체 초기화", "", f"백업 {row['file']} · " + " · ".join(f"{k} {v}" for k, v in row["counts"].items()),
                          job=n)
         return row, n
@@ -4895,14 +4903,14 @@ class AppState:
     def restore(self, name: str, by: str) -> tuple[dict, dict, int]:
         """백업 되살리기: 지금 것을 백업 → 비우기 → 풀기 → 그래프 다시 짓기. 돌려주는 것은 (되살린 줄, 그 전 백업 줄, 작업 번호)."""
         src, before = self._locked(lambda B: B.restore(name, by, self.root, self.var, VERSION, self.clock))
-        n = self.jobs.submit(f"백업 {name} 되살린 뒤 다시 짓기(5단계)", [["stage", "5"]], by, [], None, True, True)
+        n = self.jobs.submit(f"백업 {name} 되살린 뒤 그래프 다시 만들기", [["stage", "5"]], by, [], None, True, True)
         self.changes.add(by, "백업 되살림", "", f"{name}({src.get('at', '')[:16].replace('T', ' ')} 백업) · 그 전 것은 백업 {before['file']}",
                          job=n)
         return src, before, n
 
     def _job_done(self, j: dict | None) -> None:
         # 판정 반영 작업이 잘 끝난 것은 바뀐 기록에 남기지 않는다(판정마다 줄이 둘씩 쌓이지 않게. 판정 줄은 따로 있다)
-        if j and not (j.get("title") == Handler.REBUILD_TITLE and j.get("state") == "끝"):
+        if j and not (j.get("title") in Handler.REBUILD_TITLES and j.get("state") == "끝"):
             usd = j.get("actual_usd")
             self.changes.add(j["by"], f"작업 {j['state']}", ",".join(j.get("inputs", [])[:3]) if len(j.get("inputs", [])) == 1 else "",
                              f"{j['title']}" + (f" · 실제 {usd:.3f}달러" if usd else "") + (f" · {j['note']}" if j.get("note") else ""),
@@ -5227,7 +5235,7 @@ class Handler(BaseHTTPRequestHandler):
             nid = m.group(1)
             iid = scene_index().get(nid)
             if iid and _req.side not in (None, "work"):
-                return self._send(200, page(nid, f"<h1>장면 {E(nid)}</h1><p>이 장면({E(iid)})의 화면은 장면 작업 쪽에 있습니다. "
+                return self._send(200, page(nid, f"<h1>장면 {E(nid)}</h1><p>이 장면({E(iid)})의 화면은 장면 작업 메뉴에 있습니다. "
                                                + cross_note("work", f"장면 목록의 {E(iid)}") + "</p>"))
             if iid:
                 return self._redirect("/input/" + iid)
@@ -5401,14 +5409,15 @@ class Handler(BaseHTTPRequestHandler):
                    + (f" · 예상 비용 {cost_text(est)}" if est and not no_llm else ""), f"/job/{n}")
         return n
 
-    REBUILD_TITLE = "판정 반영(5단계)"
+    REBUILD_TITLE = "판정 반영"
+    REBUILD_TITLES = (REBUILD_TITLE, NM.OLD_REBUILD_TITLE)   # 옛 이름으로 들어간 작업도 같은 작업으로 알아본다(B-0038 2번)
 
     def _queue_rebuild(self, s) -> int:
         """판정을 그래프 파일에 넣는 돈 없는 작업. 아직 시작하지 않은 같은 작업이 있으면 그것을 쓴다(연달아 판정해도 하나로 모임)."""
         app = _req.app
         with app.rebuild_lock:
             for j in app.jobs.all():
-                if j["title"] == self.REBUILD_TITLE and j["state"] == "기다림":
+                if j["title"] in self.REBUILD_TITLES and j["state"] == "기다림":
                     return j["id"]
             return app.jobs.submit(self.REBUILD_TITLE, [["stage", "5"]], s.alias, [], None, True, True)
 
@@ -5517,7 +5526,7 @@ class Handler(BaseHTTPRequestHandler):
                         go = f"/input/{iid}/item/{nx}"
                     else:
                         go = "/review"  # 검수 쪽에 머문다(장면 화면은 장면 작업 쪽, v0.8.0)
-                        msgs.append(f"{iid}의 검수를 마쳤습니다. ‘잇기 · 비교’는 홈 > 장면 작업에서 합니다")
+                        msgs.append(f"{iid}의 검수를 마쳤습니다. ‘사료 기준과 비교’는 홈 > 장면 작업에서 합니다")
             else:
                 if form.get("reset"):
                     value = None
@@ -5614,7 +5623,7 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         try:
                             b4, af = accept.promote(nid, s.alias, "사전 항목")
-                            app.changes.add(s.alias, "제안 정식으로", "", f"노드 {name}({nid}): 사전 항목을 찾아 붙여 정식으로", before=b4, after=af)
+                            app.changes.add(s.alias, "제안 정식으로", "", f"노드 {name}({nid}): 사전 항목을 붙여 정식 노드로", before=b4, after=af)
                             msgs.append("정식 노드로 올렸습니다")
                         except accept.AcceptError as er:
                             msgs.append(f"정식으로 올리지는 못했습니다({er})")
@@ -5679,7 +5688,7 @@ class Handler(BaseHTTPRequestHandler):
                     f"‘{name}’{particle(name, '을/를')} 처리하기 전의 제안으로 되돌렸습니다"
         except accept.AcceptError as er:
             return self._send(400, view_message("처리하지 않음", str(er), back))
-        job = app.jobs.submit(f"{nid} 제안 처리 뒤 다시 짓기(5단계)", [["stage", "5"]], s.alias, [], None, True, True)
+        job = app.jobs.submit(f"{nid} 제안 처리 뒤 그래프 다시 만들기", [["stage", "5"]], s.alias, [], None, True, True)
         app.changes.add(s.alias, kind, "", detail, before=b4, after=af, job=job)
         self._note(f"{kind}: {s.alias} {nid}")
         s.flash = (msg + f" · {josa(f'작업 {job}', '이/가')} 그래프를 다시 만듭니다(끝나면 화면에 보입니다)", f"/job/{job}")
@@ -5715,7 +5724,7 @@ class Handler(BaseHTTPRequestHandler):
         back = f"/scout/{n}"
         phase, _ = scout_phase(st)
         if phase not in ("살펴봄", "실패", "취소"):
-            return self._send(409, view_message("시작하지 않음", f"이 찾기는 지금 ‘{phase}’ 상태입니다.", back))
+            return self._send(409, view_message("시작하지 않음", f"이 찾기는 지금 ‘{NM.scout_state(phase)}’ 상태입니다.", back))
         pairs = urllib.parse.parse_qsl(getattr(_req, "raw_body", ""), keep_blank_values=True)
         clean = lambda v, k: re.sub(r"[\x00-\x1f\x7f]", " ", v or "").strip()[:k]  # noqa: E731
         topic = [clean(v, 40) for k, v in pairs if k == "topic"]
@@ -5906,7 +5915,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(e.code, view_message("지우지 않음", e.msg, "/inputs"))
             if app.claims.who(iid):
                 app.claims.set(app.claims.who(iid), iid, False)
-            n = app.jobs.submit(f"{iid} 지운 뒤 다시 짓기(5단계)", [["stage", "5"]], s.alias, [], None, True, True)
+            n = app.jobs.submit(f"{iid} 지운 뒤 그래프 다시 만들기", [["stage", "5"]], s.alias, [], None, True, True)
             app.changes.add(s.alias, "자료 지움", iid, f"{meta.get('kind_name', '')} 「{meta.get('title', '')}」 · 보관 {row['to']}",
                             before=meta, job=n)
             self._note(f"지움: {s.alias} {iid}")
@@ -5966,7 +5975,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif was and not now_t:  # 대상을 뺌: 대상 산출물만 빼고 5단계
                     n = self._submit_run(s, x, f"{iid} 대상에서 뺌", [["run", rel], ["stage", "5"]], True, None)
                 else:
-                    n = self._submit_run(s, x, f"{iid} 쓰임 고침(등록만 다시)", keep_cmd, True, None)
+                    n = self._submit_run(s, x, f"{iid} 쓰임 고침", keep_cmd, True, None)
                 app.changes.add(s.alias, "쓰임 바꿈", iid, detail, before=old, after=new, job=n)
             elif keep or not input_target(new):  # 앞서 식별한 요소 그대로 사람 칸만 다시(돈 들지 않음)
                 n = self._submit_run(s, x, f"{iid} 사람이 아는 정보 고침(요소는 그대로)", keep_cmd, True, None)
@@ -5998,15 +6007,15 @@ class Handler(BaseHTTPRequestHandler):
                             return self._send(402, view_message("시작하지 않음", now_est["why"], f"/job/{n}"))
                     app.jobs.approve(n, s.alias)
                     app.changes.add(s.alias, "작업 시작(승인)", "", j["title"], job=n)
-                    s.flash = (f"작업 {n}({j['title']})을 승인했습니다. 차례가 오면 진행됩니다.", f"/job/{n}", "작업 기록")
+                    s.flash = (f"작업 {n}({NM.job_title(j['title'])})을 승인했습니다. 차례가 오면 진행됩니다.", f"/job/{n}", "작업 기록")
                 else:
-                    if j["title"] == self.REBUILD_TITLE and not is_admin(s.alias):  # 여러 사람의 판정을 모은 작업
+                    if j["title"] in self.REBUILD_TITLES and not is_admin(s.alias):  # 여러 사람의 판정을 모은 작업
                         return self._send(403, view_message("거절", "판정 반영은 여러 사람의 판정을 모은 작업이라 관리자만 취소할 수 있습니다.", "/jobs"))
                     if j["by"] != s.alias and not is_admin(s.alias):
                         return self._send(403, view_message("거절", "넣은 사람이나 관리자만 취소할 수 있습니다.", "/jobs"))
                     app.jobs.cancel(n, s.alias)
                     app.changes.add(s.alias, "작업 취소", "", j["title"], job=n)
-                    s.flash = (f"작업 {n}({j['title']})을 취소했습니다.", f"/job/{n}", "작업 기록")   # v0.8.2
+                    s.flash = (f"작업 {n}({NM.job_title(j['title'])})을 취소했습니다.", f"/job/{n}", "작업 기록")   # v0.8.2
             except ValueError as e:
                 return self._send(409, view_message("작업", str(e), "/jobs"))
             back = safe_next(form.get("back", ""))
@@ -6015,7 +6024,7 @@ class Handler(BaseHTTPRequestHandler):
             if not is_admin(s.alias):
                 return self._send(403, view_message("거절", "관리자만 할 수 있습니다.", "/jobs"))
             if path == "/jobs/rebuild":
-                n = self._submit_run(s, None, "5단계만 다시 짓기", [["stage", "5"]], True, None)
+                n = self._submit_run(s, None, "그래프만 다시 만들기", [["stage", "5"]], True, None)
             else:
                 from pipeline import estimate as est_mod
                 xs = app.inputs.all()
@@ -6069,7 +6078,7 @@ def queue_format_rebuild(app: AppState) -> int | None:
         return None
     with app.rebuild_lock:
         for j in app.jobs.all():
-            if j["title"] == Handler.REBUILD_TITLE and j["state"] in ("기다림", "도는 중"):
+            if j["title"] in Handler.REBUILD_TITLES and j["state"] in ("기다림", "도는 중"):
                 return j["id"]
         return app.jobs.submit(Handler.REBUILD_TITLE, [["stage", "5"]], "서버", [], None, True, True)
 
@@ -6079,7 +6088,7 @@ def serve(port: int | None = None) -> None:
     app: AppState = httpd.app
     n_job = queue_format_rebuild(app)
     if n_job:
-        print(f"그래프 파일이 옛 꼴이라 판정 반영(5단계)을 넣었다: 작업 {n_job}")
+        print(f"그래프 파일이 옛 꼴이라 판정 반영 작업을 넣었다: 작업 {n_job}")
     host, port = httpd.server_address[:2]
     n = len(app.keys.keys())
     print(f"tric-kg 서버: http://{host}:{port}/ (끝내려면 Ctrl+C)")

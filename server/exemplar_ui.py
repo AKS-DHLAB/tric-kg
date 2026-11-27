@@ -681,7 +681,7 @@ def input_section(iid: str, meta: dict) -> str:
                      f"<div style='grid-column:span 2'><label>사료 기준</label><select name='exemplar' required>{opts}</select></div>"
                      f"<div><label>확신도</label>{conf_select('conf', '추정', False)}</div>"
                      "<div style='grid-column:span 2'><label>메모(왜 이 일의 재현으로 보나)</label><input name='note'></div>"
-                     "<div><button type='submit' class='btn'>잇기</button></div></form>"
+                     "<div><button type='submit' class='btn'>사료 기준에 잇기</button></div></form>"
                      "<p class='muted small'>드라마는 여러 사건을 합치기도 하므로 한 장면을 여러 사료 기준에 이을 수 있습니다. "
                      "잇기는 돈이 들지 않습니다.</p>")
         else:
@@ -1322,18 +1322,18 @@ def proposal_basis_box(nid: str, name: str) -> str:
              f"<a href='{A.U('/upload')}?kind=E1&element={q}' target='_blank'>그림 올리기</a> · "
              f"<a href='{A.U('/exemplars/new')}' target='_blank'>사료 기준 쓰기(사료 기사)</a>")
     if not admin():
-        return ("<div class='act'><h3>③ 근거를 가리켜 정식으로</h3><p class='small'>근거 자료나 사료 기준의 사료 기사를 가리켜 정식으로 올립니다. "
+        return ("<div class='act'><h3>③ 근거를 골라 정식 노드로 올리기</h3><p class='small'>근거 자료나 사료 기준의 사료 기사를 골라 정식 노드로 올립니다. "
                 f"관리자만 할 수 있습니다. 근거 더하기: {links}</p></div>")
     return (f"<form method='post' action='{A.U('/proposals/' + nid + '/promote')}' class='act'>{A.csrf_field()}"
-            "<h3>③ 근거를 가리켜 정식으로</h3><p class='small'>사전에 항목이 없으면, 이 대상이 실제로 있다는 근거(근거 자료나 사료 기준의 사료 기사)를 "
+            "<h3>③ 근거를 골라 정식 노드로 올리기</h3><p class='small'>사전에 항목이 없으면, 이 대상이 실제로 있다는 근거(근거 자료나 사료 기준의 사료 기사)를 "
             "하나 골라 정식으로 올립니다. 근거 없이는 정식이 될 수 없습니다. 근거가 아직 없으면 먼저 더하고(" + links + "), 이 화면을 새로 고치세요."
             " 재현이 지어낸 것으로 보이면 제안으로 두고 그 검수 항목을 ‘근거 없음’으로 판정하세요.</p>"
-            f"<p><select name='basis' required>{basis_choices()}</select></p><button type='submit' class='btn'>근거를 가리켜 정식으로</button></form>")
+            f"<p><select name='basis' required>{basis_choices()}</select></p><button type='submit' class='btn'>정식 노드로 올리기</button></form>")
 
 
 def post_promote(h, nid: str, f: dict, s):
     if not admin():
-        return h._send(403, A.view_message("거절", "근거를 가리켜 정식으로 올리기는 관리자만 할 수 있습니다.", f"/proposals/{nid}"))
+        return h._send(403, A.view_message("거절", "근거를 골라 정식 노드로 올리기는 관리자만 할 수 있습니다.", f"/proposals/{nid}"))
     why = A.registry_blocked()
     if why:  # 분석이 등록부를 쓰는 중이면 기다린다(다른 제안 처리와 같게)
         return h._send(409, A.view_message("처리하지 않음", why, f"/proposals/{nid}"))
@@ -1344,9 +1344,9 @@ def post_promote(h, nid: str, f: dict, s):
         b4, af = NODES.promote_with_basis(nid, s.alias, basis)
     except (NODES.NodeError, A.accept.AcceptError) as e:
         return h._send(400, A.view_message("처리하지 않음", str(e), f"/proposals/{nid}"))
-    job = A._req.app.jobs.submit(f"{nid} 제안 처리 뒤 다시 짓기(5단계)", [["stage", "5"]], s.alias, [], None, True, True)
+    job = A._req.app.jobs.submit(f"{nid} 제안 처리 뒤 그래프 다시 만들기", [["stage", "5"]], s.alias, [], None, True, True)
     A._req.app.changes.add(s.alias, "제안 정식으로", "", f"노드 {af['name']}({nid}): {af['status_note']}", before=b4, after=af, job=job)
-    s.flash = (f"‘{af['name']}’{A.particle(af['name'], '을/를')} 근거를 가리켜 정식 노드로 올렸습니다", f"/job/{job}")
+    s.flash = (f"‘{af['name']}’{A.particle(af['name'], '을/를')} 근거를 골라 정식 노드로 올렸습니다", f"/job/{job}")
     return h._redirect("/proposals")
 
 
