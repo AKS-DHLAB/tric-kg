@@ -2,7 +2,7 @@
 
 등록부(out/registry.json)의 노드에 칸 셋을 더한다. 5단계가 그대로 그래프에 싣는다(LLM 없음).
 - links: 등록부 수준의 관계 [{"rel", "to", "order", "확신도", "근거", "검증", "by", "at", "note"}]
-    tric:within(공간 개체 -> 한 단계 위) · dcterms:type(공간 개체 -> 장소 유형) · skos:broader(의례 -> 상위 유형) ·
+    ekc:isLocatedIn(공간 개체 -> 한 단계 위) · dcterms:type(공간 개체 -> 장소 유형) · ekc:isKindOf(의례 -> 상위 유형) ·
     dcterms:hasPart(의례 -> 구성 절차, order는 차례)
 - period · period_basis: 사용 시기와 그 근거(노드 화면에서 사람이 적음). 근거는 문헌 기록과 현존 유물을 가른다
 - source.checked: 서버 · 명령이 근거 주소를 실제로 열어 본 기록(점검 "URL 응답"이 이것을 열어 본 것으로 안다)
@@ -15,7 +15,8 @@ from __future__ import annotations
 import re
 
 from . import schema as SCHEMA
-from .common import DATA, SUBCLASS, josa, norm_name, now, read_json, registry, registry_lock, write_json
+from .common import DATA, SUBCLASS, josa, new_node_id, norm_name, now, read_json, registry, registry_lock, write_json
+from .schema import BROADER, WITHIN
 
 PLACE_LEVELS = ["지역", "시설", "전각", "구획"]
 PLACE_TYPE = "장소"                     # 장소 유형(코드는 옛 이름 그대로, 스키마 판 3)
@@ -26,9 +27,9 @@ PERSON_SUBS = [STATUS, ROLE]
 LEVEL_RANK = {lv: i for i, lv in enumerate(PLACE_LEVELS)}   # 지역 0 > 시설 1 > 전각 2 > 구획 3
 
 LINK_RELS = {
-    "tric:within": "안에 있음",
+    WITHIN: "안에 있음",
     "dcterms:type": "유형",
-    "skos:broader": "상위 유형",
+    BROADER: "상위 유형",
     "dcterms:hasPart": "구성 절차",
 }
 CONF = ("확실", "추정")
@@ -106,7 +107,7 @@ def find_name(cons: dict, subs: list[str], name: str) -> str | None:
 
 
 def tree(subs: list[str], rel: str, cons: dict | None = None) -> tuple[list[str], dict[str, list[str]]]:
-    """나무: (뿌리 id 목록, 부모 id -> 아이 id 목록). rel은 아이 -> 부모 쪽(tric:within · skos:broader)이거나
+    """나무: (뿌리 id 목록, 부모 id -> 아이 id 목록). rel은 아이 -> 부모 쪽(WITHIN · BROADER)이거나
     부모 -> 아이 쪽(dcterms:hasPart)."""
     cons = cons if cons is not None else registry()["concepts"]
     nodes = by_subclass(subs, cons)
@@ -137,20 +138,20 @@ def tree(subs: list[str], rel: str, cons: dict | None = None) -> tuple[list[str]
 
 
 def ancestors(nid: str, cons: dict | None = None) -> list[str]:
-    """공간의 위로(tric:within): 바로 위부터 끝까지."""
+    """공간의 위로(WITHIN): 바로 위부터 끝까지."""
     cons = cons if cons is not None else registry()["concepts"]
     out, cur = [], nid
     while True:
-        ups = link_targets(cons.get(cur) or {}, "tric:within")
+        ups = link_targets(cons.get(cur) or {}, WITHIN)
         if not ups or ups[0] in out or ups[0] == nid:
             return out
         out.append(ups[0])
         cur = ups[0]
 
 
-def descendants(nid: str, rel: str = "tric:within", cons: dict | None = None) -> list[str]:
+def descendants(nid: str, rel: str = WITHIN, cons: dict | None = None) -> list[str]:
     cons = cons if cons is not None else registry()["concepts"]
-    subs = PLACE_LEVELS if rel == "tric:within" else [RITUAL]
+    subs = PLACE_LEVELS if rel == WITHIN else [RITUAL]
     roots, kids = tree(subs, rel, cons)
     out, stack = [], list(kids.get(nid, []))
     while stack:
@@ -241,9 +242,7 @@ def _source_meta(iid: str) -> dict | None:
 # ---------- 쓰기 ----------
 
 def _new_id(cons: dict, subclass: str) -> str:
-    prefix = SUBCLASS[subclass][1]
-    nums = [int(c["id"][1:]) for c in cons.values() if c["id"][0] == prefix and c["id"][1:].isdigit()]
-    return f"{prefix}{(max(nums) + 1) if nums else 1:02d}"
+    return new_node_id(cons, SUBCLASS[subclass][1])
 
 
 def _check_link(cons: dict, nid: str, rel: str, to: str) -> None:
@@ -255,7 +254,7 @@ def _check_link(cons: dict, nid: str, rel: str, to: str) -> None:
     if not SCHEMA.relation_allowed(rel, c["subclass"], t["subclass"]):
         raise NodeError(f"{SCHEMA.display_name(c['subclass'])} {LINK_RELS.get(rel, rel)} {josa(SCHEMA.display_name(t['subclass']), '은/는')} "
                         "스키마에 없는 조합입니다")
-    if rel == "tric:within":
+    if rel == WITHIN:
         rc, rt = LEVEL_RANK.get(c["subclass"], -1), LEVEL_RANK.get(t["subclass"], -1)
         if rt >= rc:
             raise NodeError(josa(f"{t['name']}({t['subclass']})", "은/는") + f" {c['name']}({c['subclass']})보다 위 단계가 아닙니다")
@@ -264,7 +263,7 @@ def _check_link(cons: dict, nid: str, rel: str, to: str) -> None:
                             f"{t['name']}({t['subclass']}) 안에 두려면 그 사이의 곳을 먼저 만들어 이으세요")
         if nid in ancestors(to, cons) or nid == to:
             raise NodeError("그렇게 이으면 계층이 순환합니다. 자기 안에 있는 곳 안에는 둘 수 없습니다.")
-    if rel in ("skos:broader", "dcterms:hasPart"):
+    if rel in (BROADER, "dcterms:hasPart"):
         seen, stack = set(), [to]
         while stack:  # to에서 rel을 따라가 nid가 나오면 고리
             x = stack.pop()
@@ -327,11 +326,11 @@ def create(by: str, name: str, subclass: str, basis: dict, hanja: str = "", with
             cons[nid]["period_basis"] = (period_basis or "").strip()[:300]
         try:
             if within:
-                put_link(cons, nid, "tric:within", within, by, verification, replace=True)
+                put_link(cons, nid, WITHIN, within, by, verification, replace=True)
             if type_:
                 put_link(cons, nid, "dcterms:type", type_, by, verification, replace=True)
             if broader:
-                put_link(cons, nid, "skos:broader", broader, by, verification)
+                put_link(cons, nid, BROADER, broader, by, verification)
         except NodeError:
             del cons[nid]
             raise
@@ -367,7 +366,7 @@ def edit_links(nid: str, rel: str, to: str, by: str, remove: bool = False, conf:
                 raise NodeError("그 관계가 없습니다")
         else:
             put_link(cons, nid, rel, to, by, "인간 확인", conf, basis, order=order,
-                     replace=rel in ("tric:within", "dcterms:type"))
+                     replace=rel in (WITHIN, "dcterms:type"))
         return before, {"links": list(c.get("links") or [])}
 
 
@@ -464,7 +463,7 @@ def seed_places(data: dict, by: str = "Claude", fetch=_fetch, dry: bool = False)
             nid = ids.get(x["name"])
             if not nid:
                 continue
-            for rel, key in (("tric:within", "within"), ("dcterms:type", "type")):
+            for rel, key in ((WITHIN, "within"), ("dcterms:type", "type")):
                 to = ids.get(x.get(key) or "")
                 if x.get(key) and not to:
                     log.append(f"{x['name']}의 {key} {x[key]}를 목록에서 찾지 못함")
@@ -505,7 +504,7 @@ def seed_rituals(data: dict, by: str = "Claude", fetch=_fetch, dry: bool = False
             rec = fetch(u) if u else {}
             nid = _new_id(cons, RITUAL)
             ok = bool(rec.get("opened"))
-            cons[nid] = {"id": nid, "class": "Concept", "subclass": RITUAL, "name": x["name"], "hanja": x.get("hanja", ""),
+            cons[nid] = {"id": nid, "class": SUBCLASS[RITUAL][0], "subclass": RITUAL, "name": x["name"], "hanja": x.get("hanja", ""),
                          "aliases": [], "first_input": "", "basis": "씨앗", "status": "정식" if ok else "제안",
                          "status_note": "의례 나무 씨앗" + ("" if ok else "(근거 주소가 열리지 않음)"),
                          "inputs": [], "made": {"by": by, "at": now(), "how": "씨앗"}, "seed_note": (x.get("why") or "")[:500]}
@@ -514,7 +513,7 @@ def seed_rituals(data: dict, by: str = "Claude", fetch=_fetch, dry: bool = False
                 if norm_name(rec.get("headword", "")) != norm_name(x.get("aks_title") or x["name"]):
                     log.append(f"표제어가 다름: {x['name']} -> 「{rec.get('headword', '')}」(본문 근거)")
             log.append(f"만듦: {nid} {x['name']}" + ("" if ok else "(제안)"))
-        for rel, items, a, b in (("skos:broader", data.get("broader") or [], "narrower", "broader"),
+        for rel, items, a, b in ((BROADER, data.get("broader") or [], "narrower", "broader"),
                                  ("dcterms:hasPart", data.get("parts") or [], "whole", "part")):
             for x in items:
                 s, t = find_name(cons, [RITUAL], x.get(a, "")), find_name(cons, [RITUAL], x.get(b, ""))

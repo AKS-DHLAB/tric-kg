@@ -17,7 +17,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from .common import (cut_dir, now, read_json, registry_lock, tc_norm, write_json)
+from .common import (SUBCLASS, cut_dir, now, read_json, records_event, registry_lock, tc_norm, write_json)
 from .images import REGISTER_NOTE
 
 # 근거 자료 목록의 비고(종류마다 하나). 등록 기록에 적고, 화면은 기록에 적힌 옛 글 대신 늘 이것을 보인다(server/app.py evidence_note)
@@ -123,10 +123,10 @@ def register_scene(iid: str, meta: dict) -> dict:
         kid = reg["cuts"][ckey]["id"]
 
     nodes, edges, images = [], [], []
-    nodes.append({"id": wid, "class": "Object", "subclass": "work", "name": work.get("title", ""),
+    nodes.append({"id": wid, "class": SUBCLASS["work"][0], "subclass": "work", "name": work.get("title", ""),
                   "note": _video_note(meta), "상태": "정식"})
     cut_note = " · ".join(x for x in [cut.get("desc", ""), f"입력 {iid}"] if x)
-    nodes.append({"id": kid, "class": "Object", "subclass": "scene", "name": meta.get("title", ""),
+    nodes.append({"id": kid, "class": SUBCLASS["scene"][0], "subclass": "scene", "name": meta.get("title", ""),
                   "timecode": f"{start}~{end}" if start else "", "note": cut_note, "상태": "정식"})
     edges.append({"source": wid, "relation": "dcterms:hasPart", "target": kid, "층": "매체 구조", "출처": iid})
     for i, f in enumerate(meta.get("files", []), 1):
@@ -139,7 +139,7 @@ def register_scene(iid: str, meta: dict) -> dict:
         tc = tc_norm(f.get("timecode", "")) if ":" in (f.get("timecode") or "") else (f.get("timecode") or "")
         images.append({"id": iid_img, "index": i, "file": f"input/{f['file']}", "timecode": tc,
                        "width": w, "height": h})
-        nodes.append({"id": iid_img, "class": "Object", "subclass": "frame", "name": f"{tc} 프레임",
+        nodes.append({"id": iid_img, "class": SUBCLASS["frame"][0], "subclass": "frame", "name": f"{tc} 프레임",
                       "timecode": tc, "note": "", "상태": "정식"})
         edges.append({"source": kid, "relation": "dcterms:hasPart", "target": iid_img, "층": "매체 구조", "출처": iid})
     known = cut.get("known") or {}
@@ -150,7 +150,8 @@ def register_scene(iid: str, meta: dict) -> dict:
         "places": [x for x in known.get("places", []) if x],
         "procedure": cut.get("procedure", ""),
         "procedure_basis": cut.get("procedure_basis", ""),
-        "work_event": work.get("event", ""),
+        # 작품 성격이 재현 행사 · 시연일 때만(D-0020 9). 다른 성격의 옛 값은 그래프에 싣지 않는다
+        "work_event": work.get("event", "") if records_event(work.get("nature", "")) else "",
     }
     topic = meta.get("topic") or meta.get("scene_type") or []
     w_rec = {"id": wid, "title": work.get("title", ""), "url": work.get("url", ""),

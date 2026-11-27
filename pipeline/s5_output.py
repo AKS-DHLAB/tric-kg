@@ -25,7 +25,8 @@ from .s4_evidence import attach_db
 # 그래프 파일의 꼴(out/check.json의 graph_format). 올리면 서버가 처음 뜰 때 5단계를 한 번 다시 짓는다(server/app.py serve)
 # 2(v0.8.3): 장면 덩어리에 등록부 · 사료 기준의 관계, kg.ttl의 tric:inScene, 꾸러미의 장면별/
 # 3(v0.9.0): RDF 이름의 바탕이 설정 site, 비면 그 서버 자기 주소 http://localhost:<port>(D-0016). 꾸러미 읽어보기의 웹 줄은 site가 있을 때만
-GRAPH_FORMAT = 3
+# 4(v0.10.0): EKC 2025(D-0020). ekc: 정식 이름공간, 상위 클래스 넷 · 씬 · 프레임(tric:Scene · tric:Frame), 하위 클래스의 EKC 클래스, 관계 이름 넷
+GRAPH_FORMAT = 4
 
 
 def add_shared(per_cut: dict, edges: list[dict]) -> None:
@@ -372,9 +373,14 @@ def checked_urls(cons: dict) -> list[dict]:
 
 
 def run(iid: str | None = None) -> dict:
+    # 옛 판(EKC 1.1)의 저장된 값이면 먼저 옮긴다(v0.10.0: 옛 백업을 되살린 뒤 · 새 판을 올린 뒤 처음 짓는 때). 옮겼으면 표지가 있어 그냥 지나간다
+    from . import common, migrate_ekc2025
+    if OUT == common.OUT:   # 시험이 출력 자리를 임시 out/으로 바꿔 부르면 옮기지 않는다(옮기기는 정해진 자리의 자료를 고친다)
+        for line in migrate_ekc2025.ensure(by="5단계"):
+            print(f"[EKC 2025 옮기기] {line}")
     a = assemble()
     nodes, edges = a["nodes"], a["edges"]
-    order = {"W": 0, "R": 1, "S": 2, "B": 3, "F": 4, "M": 5, "L": 6, "D": 7, "P": 8, "G": 9, "V": 10, "X": 11}
+    order = {"W": 0, "R": 1, "S": 2, "B": 3, "F": 4, "M": 5, "L": 6, "A": 7, "D": 8, "P": 9, "G": 10, "V": 11, "X": 12}
     node_rows = sorted(nodes.values(), key=lambda n: (order.get(n["id"][0], 99), n["id"]))
     write_csv(OUT / "nodes.csv", NODE_COLS, node_rows)
     write_csv(OUT / "edges.csv", EDGE_COLS, edges)

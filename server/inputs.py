@@ -36,10 +36,12 @@ from PIL import Image
 
 from pipeline.common import (
     DATA,
+    EVENT_NATURE,
     INPUTS,
     ROOT,
     append_jsonl,
     read_json,
+    records_event,
     read_jsonl,
     write_json,
 )
@@ -66,7 +68,7 @@ KINDS = {
 }
 ROLES = ("대상", "근거")
 EXEMPLAR_KIND = "M1"  # pipeline/exemplar.py KIND
-NATURES = ["재현 행사 · 시연", "드라마(사극)", "다큐", "애니메이션", "그 밖에"]
+NATURES = [EVENT_NATURE, "드라마(사극)", "다큐", "애니메이션", "그 밖에"]
 HUMAN_LIST = ("people", "groups", "events", "places")
 
 
@@ -483,7 +485,8 @@ class Inputs:
             meta["work"] = {"medium": "영상", "title": _s(w.get("title"), 200), "nature": _s(w.get("nature"), 100),
                             "channel": _s(w.get("channel"), 100), "date": _s(w.get("date"), 40),
                             "episode": _s(w.get("episode"), 100), "url": url, "platform": _s(w.get("platform"), 60),
-                            "event": h["work_event"]}
+                            # 저작이 기록한 행사는 작품 성격이 재현 행사 · 시연일 때만(D-0020 9)
+                            "event": h["work_event"] if records_event(w.get("nature")) else ""}
             start, end = _s(sc.get("start"), 12), _s(sc.get("end"), 12)
             for v in (start, end):
                 if v and not TC_RE.match(v):
@@ -575,5 +578,6 @@ class Inputs:
             pr = known.get("people_roles")
             if isinstance(pr, dict):  # 신분 · 역할(극 중 시기 칸에서 고름)은 그대로 두되, 인물 목록에서 지운 사람의 것은 뺀다
                 known["people_roles"] = {p: r for p, r in pr.items() if p in h["people"]}
-            m.setdefault("work", {})["event"] = h["work_event"]
+            w = m.setdefault("work", {})
+            w["event"] = h["work_event"] if records_event(w.get("nature")) else ""   # 재현 행사 · 시연일 때만(D-0020 9)
         return self.update_meta(iid, f)

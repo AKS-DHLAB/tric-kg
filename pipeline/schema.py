@@ -16,6 +16,7 @@ import csv
 import json
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -126,6 +127,32 @@ def _expand(spec, src: str | None = None) -> set[str]:
 
 def relations() -> dict[str, dict]:
     return load()["relations"]
+
+
+# 코드가 이름으로 부르는 관계(판 5, EKC 2025의 이름, D-0020). 옛 이름 -> 새 이름은 옮기기(tric migrate ekc2025)가 쓴다
+WITHIN = "ekc:isLocatedIn"          # 공간 계층(한 단계 위로만), 옛 tric:within
+BROADER = "ekc:isKindOf"            # 의례의 상위 유형, 옛 skos:broader
+HELD_IN = "ekc:isPerformedAt"       # 의례가 치러지는 곳(규범), 옛 tric:heldIn
+NEXT = "edm:isNextInSequenceTo"     # 의례의 차례(A가 B 다음), 옛 edm:isNextInSequence
+RENAMED_RELS = {"tric:within": WITHIN, "skos:broader": BROADER, "tric:heldIn": HELD_IN, "edm:isNextInSequence": NEXT}
+
+
+def upper_iri(upper: str) -> str:
+    """상위 클래스 -> 접두어 꼴 주소(ekc:Clothing · tric:Scene). 표에 없으면 ekc:<이름>."""
+    return (load()["fixed"].get("upper_iri") or {}).get(upper) or f"ekc:{upper}"
+
+
+def ekc_class(code: str, genre: str = "") -> str:
+    """하위 클래스가 잇는 EKC 2025 클래스(ekc:의례 등). 없으면 빈 글. 사료 기준은 갈래가 맞을 때만(ekc_genre)."""
+    v = subclasses().get(code) or {}
+    if v.get("ekc_genre") and v["ekc_genre"] != genre:
+        return ""
+    return v.get("ekc_class") or ""
+
+
+def ekc_info() -> dict:
+    """바탕 어휘의 판(release · namespace · ontology · version_iri · doi)."""
+    return dict(load()["fixed"].get("ekc") or {})
 
 
 def relation_status(rel: str, s_sub: str, t_sub: str) -> str | None:
@@ -245,6 +272,18 @@ def check(data: dict | None = None, prev: dict | None = None) -> list[str]:
         ups = {subs[k]["upper"] for k in ks}
         if len(ups) > 1:
             err.append(f"접두어 {p}를 상위 클래스가 다른 하위 클래스가 함께 씀: {ks}")
+    # EKC 2025(판 5): 상위 클래스마다 주소, 하위 클래스가 잇는 EKC 클래스는 ekc: 꼴(이름은 EKC 파일의 글자 그대로, NFC)
+    iri = fx.get("upper_iri")
+    if iri is not None:
+        for u in uppers:
+            if not re.fullmatch(r"(ekc|tric):[A-Za-z]+", str(iri.get(u, ""))):
+                err.append(f"상위 클래스 {u}: 주소(upper_iri)가 없거나 꼴이 틀림")
+    for k, v in subs.items():
+        ec = v.get("ekc_class")
+        if ec is not None and (not re.fullmatch(r"ekc:\S+", ec) or unicodedata.normalize("NFC", ec) != ec):
+            err.append(f"하위 클래스 {k}: ekc_class 꼴({ec})")
+        if v.get("ekc_genre") is not None and v["ekc_genre"] not in vals.get("exemplar_genre", []):
+            err.append(f"하위 클래스 {k}: ekc_genre {v['ekc_genre']}")
 
     def chk_spec(spec, where):
         if isinstance(spec, str):
@@ -317,9 +356,16 @@ def _compare(prev: dict, cur: dict) -> list[str]:
         for k in prev.get(sec, {}):
             if k not in cur.get(sec, {}):
                 err.append(f"{sec}의 {k}가 지워짐. 지우지 않고 status를 retired로 둔다")
+    # 상위 클래스 · 접두어를 옮기는 것은 바탕 어휘를 바꿀 때뿐(판 5, D-0020): 그 판의 changes에 fixed_changed와 함께
+    # "moved_subclasses"로 적고, 저장된 값은 옮기기 명령(tric migrate)이 함께 옮긴다
+    moved = set()
+    if declared:
+        for c in cur.get("changes", []):
+            if c.get("version") == cur.get("schema_version"):
+                moved.update(c.get("moved_subclasses") or [])
     for k, v in prev.get("subclasses", {}).items():
         c = cur.get("subclasses", {}).get(k)
-        if c and (c.get("upper") != v.get("upper") or c.get("prefix") != v.get("prefix")):
+        if c and (c.get("upper") != v.get("upper") or c.get("prefix") != v.get("prefix")) and k not in moved:
             err.append(f"하위 클래스 {k}의 상위 클래스 · 접두어가 바뀜(id가 바뀌므로 안 됨). 새 하위 클래스를 더하고 옮긴다")
         if v.get("fixed") and c and c != v and not declared:
             err.append(f"고정 하위 클래스 {k}가 바뀜")

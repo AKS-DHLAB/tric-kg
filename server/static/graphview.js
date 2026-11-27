@@ -1,14 +1,14 @@
 // 지식그래프 > 시각화(v0.7.3, server/graph_ui.py): 힘 배치 그림. 바깥 라이브러리 없이 SVG로 그린다.
 // 쪽이 미리 정해 둔 것: G = {nodes: [{id, name, cls, sub, media, ex, st, ok, hanja, period, tc, aks, img, input, sc}], edges: [{s, t, rel, code, layer, conf, judge, ver, sc}],
 //   scenes: [{iid, id, name, work, nn}]}. sc = 그 노드 · 관계가 드는 장면 덩어리의 차례(scenes의 번호, v0.8.3)
-// CFG = {colors, classKo, layers, idBase, sparql, first, hops, scenes(처음 고른 장면의 자료 id), zipBase}
+// CFG = {colors, classKo, classes, layers, idBase, sparql, first, hops, scenes(처음 고른 장면의 자료 id), zipBase}
 (function () {
   'use strict';
   var SVGNS = 'http://www.w3.org/2000/svg';
   var $ = function (id) { return document.getElementById(id); };
   var svg = $('gv'), side = $('gv-side'), countEl = $('gv-count'), focusBar = $('gv-focus'), qIn = $('gv-q'), labelsBox = $('gv-labels');
   var scBar = $('gv-sc'), SCENES = G.scenes || [];
-  var CLASSES = ['Actor', 'Place', 'Object', 'Event', 'Concept'];
+  var CLASSES = CFG.classes || ['Actor', 'Place', 'Object', 'Event', 'Concept'];   // 상위 클래스의 차례(매체 빼고, v0.10.0 EKC 2025)
   var MEDIA = ['저작', '씬', '프레임'];
   var MEDIA_COLOR = { '저작': '#2b2622', '씬': '#5d5750', '프레임': '#a29a8e' };
   var LAYER_STYLE = {

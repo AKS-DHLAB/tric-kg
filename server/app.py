@@ -51,7 +51,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from pipeline import schema as SCHEMA
-from pipeline.common import DATA, OUT, ROOT, config, josa, norm_name, read_csv, read_json, registry
+from pipeline.common import DATA, OUT, ROOT, config, josa, norm_name, read_csv, read_json, records_event, registry
 from pipeline import accept, exemplar, rdf, reviews, scout
 from pipeline.s4_evidence import db_name
 
@@ -64,9 +64,15 @@ from . import graph_ui as GUI
 
 STATIC = Path(__file__).resolve().parent / "static"
 E = html.escape
-CLASS_COLOR = {"Actor": "#b5523b", "Place": "#3f7f4f", "Object": "#3d6aa8", "Event": "#8a5aa8", "Concept": "#b0812b"}
-CLASS_KO = {"Actor": "Actor(행위 주체)", "Place": "Place(장소)", "Object": "Object(대상물)",
-            "Event": "Event(사건)", "Concept": "Concept(개념)"}
+# 상위 클래스(스키마 판 5, EKC 2025, D-0020)의 색 · 이름표. 이름표는 스키마 고정 칸의 것. 매체(저작 · 씬 · 프레임)는 매체 색을 따로 쓴다
+CLASS_COLOR = {"Actor": "#b5523b", "Place": "#3f7f4f", "Architecture": "#6f7f2a", "Object": "#3d6aa8", "Clothing": "#2a8584",
+               "Record": "#6b6458", "Event": "#8a5aa8", "Concept": "#b0812b", "Work": "#2b2622", "Scene": "#5d5750", "Frame": "#a29a8e"}
+CLASS_KO = dict(SCHEMA.load()["fixed"]["upper_classes"])
+# 표 · 개별 데이터의 차례(매체 빼고)
+CLASS_ORDER = ["Actor", "Place", "Architecture", "Object", "Clothing", "Record", "Event", "Concept"]
+# 장면의 검수 항목 · 그림의 차례. 건축 요소(Architecture)를 장소(Place) 앞에 두고 복식 · 복장(Clothing)을 물품(Object) 뒤에 두어
+# EKC 1.1 때(건축 요소가 Place, 복식 · 복장이 Object)의 항목 번호가 그대로다
+DEPICT_ORDER = ["Concept", "Actor", "Event", "Architecture", "Place", "Object", "Clothing", "Record"]
 SAFE_EXT = {".json", ".csv", ".txt", ".md", ".ttl", ".jsonl"}
 IMG_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 
@@ -504,7 +510,7 @@ HEAD_SAFE = ('<meta name="referrer" content="no-referrer">'
              "<script>if(top!==self){try{top.location=self.location.href}catch(e){document.documentElement.style.display='none'}}</script>")
 
 
-VERSION = "0.9.4"
+VERSION = "0.10.0"
 # 쪽(v0.8.0, D-0011 · D-0012): 홈의 카드 넷이 차례로 등록 → 장면 작업 → 검수 → 결과. 쪽마다 주소 앞머리(/reg · /work · /qa · /kg).
 # 화면마다 주인 쪽이 있고(owner), 쪽 안에서는 다른 쪽 주인 화면으로 가는 링크가 없다(page()가 글로 바꾼다). 옆 쪽으로는 홈을 거쳐 간다.
 SIDES = {"reg": "등록", "work": "장면 작업", "qa": "검수", "kg": "결과"}
@@ -1179,7 +1185,7 @@ def view_graph() -> bytes:
     groups: dict[tuple, list] = {}
     for n in hist + props:
         groups.setdefault((n["class"], n["subclass"]), []).append(n)
-    order = ["Actor", "Place", "Object", "Event", "Concept"]
+    order = CLASS_ORDER
     for (cl, sub), ns in sorted(groups.items(), key=lambda kv: (order.index(kv[0][0]) if kv[0][0] in order else 9, kv[0][1])):
         ok = [n for n in ns if counted(n)]
         pr = [n for n in ns if not counted(n)]
@@ -1279,8 +1285,8 @@ def cut_svg(c: dict) -> str:
     dep = [e["target"] for e in edges if e["relation"] == "ekc:depicts" and e["source"] == cut_id]
     rel = other_edges(c)
     others = sorted({x for e in rel for x in (e["source"], e["target"])} - set(dep) - {cut_id})
-    order = ["Concept", "Actor", "Event", "Place", "Object"]
-    key = lambda i: (order.index(nodes[i]["class"]) if i in nodes and nodes[i]["class"] in order else 9,
+    order = [x for x in DEPICT_ORDER if any(nodes.get(i, {}).get("class") == x for i in dep + others)]  # 그림 위의 범례
+    key = lambda i: (DEPICT_ORDER.index(nodes[i]["class"]) if i in nodes and nodes[i]["class"] in DEPICT_ORDER else 9,
                      nodes.get(i, {}).get("subclass", ""), i)
     dep.sort(key=key)
     W, H = 1000, 760
@@ -1330,7 +1336,7 @@ def cut_svg(c: dict) -> str:
     for cl in order:
         s.append(f'<rect x="{lx}" y="12" width="12" height="12" fill="{CLASS_COLOR[cl]}"/>'
                  f'<text x="{lx + 16}" y="22" font-size="11">{cl}</text>')
-        lx += 90
+        lx += 32 + 7 * len(cl)
     s.append(f'<text x="12" y="{H - 12}" font-size="11" fill="#777">회색 선: 씬 -depicts-> 요소 · 갈색 화살표: 그 밖의 관계(사람이 아는 정보 등) · '
              f'점선 테두리: 제안 노드, 또는 depicts 없이 관계로만 닿는 노드</text></svg>')
     return "".join(s)
@@ -1346,7 +1352,7 @@ def other_edges(c: dict) -> list[dict]:
 def depicts_items(c: dict) -> list[dict]:
     cut_id = reg_scene(c["reg"]).get("id", "")
     items = [e for e in c["edges"] if e["relation"] == "ekc:depicts" and e["source"] == cut_id]
-    order = ["Concept", "Actor", "Event", "Place", "Object"]
+    order = DEPICT_ORDER
     cls = lambda e: c["nodes"].get(e["target"], {}).get("class", "Object")
     items.sort(key=lambda e: (c["nodes"].get(e["target"], {}).get("상태") == "제안",
                               order.index(cls(e)) if cls(e) in order else 9,
@@ -1409,7 +1415,7 @@ def scene_body(iid: str, c: dict, parts: tuple = ("info", "frames", "results")) 
     hist = [n for n in c["nodes"].values() if not is_media(n["subclass"])]
     n_ok = sum(1 for n in hist if counted(n))
     b.append(f"<h2>상위클래스별 개별 데이터 ({n_ok}" + (f" + 제안 {len(hist) - n_ok}" if len(hist) > n_ok else "") + ")</h2>")
-    for cl in ["Actor", "Place", "Object", "Event", "Concept"]:
+    for cl in CLASS_ORDER:
         ns = sorted([n for n in hist if n["class"] == cl], key=lambda n: (n.get("상태") == "제안", n["subclass"], n["id"]))
         if not ns:
             continue
@@ -2068,7 +2074,7 @@ def view_node(nid: str) -> bytes | None:
         for j in scene_ids():
             w = reg_work(read_json(DATA / j / "01_register.json") or {})
             if w.get("id") == nid:
-                n = {"id": nid, "class": "Object", "subclass": "work", "name": w.get("title", ""), "aks_url": "",
+                n = {"id": nid, "class": SCHEMA.subclass_table()["work"][0], "subclass": "work", "name": w.get("title", ""), "aks_url": "",
                      "상태": "정식", "note": " · ".join(x for x in (w.get("nature", ""), w.get("url", "")) if x)}
                 break
     if n is None:
@@ -2668,6 +2674,26 @@ def view_schema(sc: dict | None = None) -> bytes:
     b = [f"<h1>스키마 판 {sc['schema_version']}</h1><p class='muted'>{E(sc.get('about', ''))}</p>"
          f"<p class='small'>기계가 읽는 정본은 <a href='{U('/files/out/schema.json')}'>schema.json</a>입니다. "
          "고정 칸은 화면에서 바꿀 수 없고, 확장 칸은 더하거나 그만 쓰거나 막을 수 있습니다.</p>"]
+    ekc = sc.get("fixed", {}).get("ekc") or {}
+    if ekc:
+        doi = ekc.get("doi", "")
+        b.append(f"<h2>바탕 어휘: {E(ekc.get('release', ''))}</h2><div class='kv'>"
+                 f"<div>이름공간</div><div><code>ekc:</code> = {E(ekc.get('namespace', ''))}</div>"
+                 f"<div>판 IRI</div><div>{E(ekc.get('version_iri', ''))}</div>"
+                 + (f"<div>DOI</div><div><a href='https://doi.org/{E(doi)}' target='_blank' rel='noopener'>{E(doi)}</a></div>" if doi else "")
+                 + f"</div><p class='small muted'>{E(ekc.get('note', ''))}</p>")
+        iri = sc["fixed"].get("upper_iri") or {}
+        b.append("<table><tr><th>상위 클래스</th><th>주소</th><th>하위 클래스</th></tr>"
+                 + "".join(f"<tr><td style='border-left:5px solid {CLASS_COLOR.get(u, '#999')}'>{E(lab)}</td><td>{E(iri.get(u, ''))}</td>"
+                           f"<td class='small'>{E(' · '.join(sub_name(k) for k, v in sc.get('subclasses', {}).items() if v.get('upper') == u and v.get('status', 'active') == 'active'))}</td></tr>"
+                           for u, lab in sc["fixed"]["upper_classes"].items()) + "</table>")
+    tl = sc.get("three_layers")
+    if tl:
+        b.append(f"<h2>세 층: 의례 유형 · 실제 있었던 일 · 기록</h2><p class='small'>{E(tl.get('about', ''))}</p>"
+                 "<table><tr><th>층</th><th>상위 클래스</th><th>하위 클래스</th><th>예</th><th>잇는 관계</th></tr>"
+                 + "".join(f"<tr><td>{E(r['layer'])}</td><td>{E(r['upper'])}</td><td>{E(r['ours'])}</td><td class='small'>{E(r['example'])}</td>"
+                           f"<td class='small'>{E(r['links'])}</td></tr>" for r in tl.get("rows", []))
+                 + f"</table><p class='small muted'>{E(tl.get('scene', ''))}</p>")
     ax = sc.get("tric_axes")
     if ax:
         b.append(f"<h2>TRIC 고유 모형: 고증에 필요한 네 축</h2><p class='small muted'>{E(ax.get('about', ''))}</p>"
@@ -2678,11 +2704,12 @@ def view_schema(sc: dict | None = None) -> bytes:
     for ch in sc.get("changes", []):
         b.append(f"<tr><td>{ch.get('version')}</td><td>{E(ch.get('at', ''))}</td><td>{E(ch.get('by', ''))}</td><td class='small'>{E(ch.get('why', ''))}</td>"
                  "<td class='small'><ul>" + "".join(f"<li>{E(w)}</li>" for w in ch.get("what", [])) + "</ul></td></tr>")
-    b.append("</table><h2>하위 클래스</h2><table><tr><th>코드</th><th>이름</th><th>상위</th><th>접두어</th><th>LLM이 고름</th>"
+    b.append("</table><h2>하위 클래스</h2><table><tr><th>코드</th><th>이름</th><th>상위</th><th>EKC 2025</th><th>접두어</th><th>LLM이 고름</th>"
              "<th>사람 판단</th><th>채우는 것</th><th>정의</th><th>예</th></tr>")
     for k, v in sc.get("subclasses", {}).items():
         st = "" if v.get("status", "active") == "active" else f" <span class='badge b-old'>{E(v['status'])}</span>"
         b.append(f"<tr><td>{E(k)}{' <span class=badge>고정</span>' if v.get('fixed') else ''}{st}</td><td>{E(v.get('name', ''))}</td><td>{E(v.get('upper', ''))}</td>"
+                 f"<td class='small'>{E(v.get('ekc_class', ''))}{' (갈래 ' + E(v['ekc_genre']) + '일 때)' if v.get('ekc_genre') else ''}</td>"
                  f"<td>{E(SCHEMA.prefix_text(v.get('prefix', '')))}</td><td>{E(v.get('llm_pick', ''))}</td><td>{E(v.get('judged') or '')}</td>"
                  f"<td class='small'>{E(v.get('filled_by', ''))}</td><td class='small'>{E(v.get('desc', ''))}"
                  + (f"<br><span class='muted'>이웃: {E(v['neighbors'])}</span>" if v.get("neighbors") else "")
@@ -3119,7 +3146,8 @@ def human_form(iid: str, meta: dict, label: str = "고치고 다시 짓기", dis
             f"<span class='muted small'><a href='{U('/graph/places')}'>장소 계층</a>에 있는 이름만 받습니다</span></div>"
             f"<div>절차</div><div><input name='procedure' value='{E(sc.get('procedure', ''))}' size=24 placeholder='예: 교배례'> "
             f"근거 <input name='procedure_basis' value='{E(sc.get('procedure_basis', ''))}' size=24 placeholder='예: 화면 자막 · 추정'></div>"
-            f"<div>저작이 기록한 행사</div><div><input name='work_event' value='{E(w.get('event', ''))}' size=50 placeholder='예: 2025 운현궁 가례 재현'></div>"
+            + (f"<div>저작이 기록한 행사</div><div><input name='work_event' value='{E(w.get('event', ''))}' size=50 placeholder='예: 2025 운현궁 가례 재현'></div>"
+               if records_event(w.get("nature", "")) else "") +
             f"<div></div><div><button type='submit' class='{'btn' if label != '고치고 다시 짓기' else ''}'{' disabled' if disabled else ''}>{E(label)}</button> "
             "<span class='muted small'>모두 선택 사항이니 아는 만큼 적으세요. "
             "여럿이면 ‘ · ’나 쉼표로 나누세요. LLM에는 가지 않고 그래프에 바로 반영됩니다. "
@@ -3562,7 +3590,7 @@ def view_upload() -> bytes:
  인물 <input id="h_people" size=24 placeholder="고종 · 명성후"> 단체 <input id="h_groups" size=16><br>
  사건 <input id="h_events" size=24 placeholder="1866년 고종 가례"> 고유 장소 <input id="h_places" size=16 placeholder="서울 운현궁"><br>
  절차 <input id="h_procedure" size=12 placeholder="교배례"> 근거 <input id="h_procedure_basis" size=16 placeholder="화면 자막 · 추정"><br>
- 저작이 기록한 행사 <input id="h_work_event" size=30 placeholder="2025 운현궁 가례 재현"><br>
+ <span id="h_work_event_row">저작이 기록한 행사 <input id="h_work_event" size=30 placeholder="2025 운현궁 가례 재현"> <span class="muted">작품 성격이 재현 행사 · 시연일 때만</span><br></span>
  <span class="muted">아는 만큼만 적으세요. LLM에는 가지 않고 그래프에 바로 반영됩니다.</span></div>
 <div class="g-item">설명 · 소장처 · 시기</div><div class="g-item"><input id="i_caption" size=40 placeholder="그림 · 사진 설명"> <input id="i_holder" size=14 placeholder="소장처"> <input id="i_period" size=10 placeholder="시기"></div>
 <div class="g-item">서지</div><div class="g-item"><input id="i_biblio" size=60></div>
@@ -4129,7 +4157,7 @@ def sparql_slots() -> dict[str, list[tuple[str, int]]]:
             wearer[nodes[e["source"]]["name"]] += 1
     # 모범 예시는 이어진 재현이 많은 것부터, 곳은 그 안(아래 단계 포함)에서 있었던 모범 예시가 많은 것부터(결정 44: 첫 값에 결과가 많게)
     exs = Counter({n["name"]: 0 for n in nodes.values() if n["subclass"] == "모범 예시"})
-    parent = {e["source"]: e["target"] for e in edges if e["relation"] == "tric:within"}
+    parent = {e["source"]: e["target"] for e in edges if e["relation"] == SCHEMA.WITHIN}
     places = Counter({n["name"]: 0 for n in nodes.values() if n["subclass"] in ("지역", "시설", "전각", "구획")})
     for e in edges:
         if e["relation"] == "tric:reenacts" and e["target"] in nodes:
@@ -4158,9 +4186,9 @@ def frame_images() -> dict[str, str]:
     return out
 
 
-REL_KO = {"depicts": "묘사", "wears": "입음", "participatesIn": "참여", "isNextInSequence": "다음 차례", "goesWith": "함께 놓임",
-          "hasPart": "부분", "reenacts": "재현", "within": "안에 있음", "happenedAt": "일어난 곳", "type": "유형"}
-NORM_RELS = [("ekc:wears", "입음"), ("ekc:participatesIn", "참여"), ("edm:isNextInSequence", "다음 차례"), ("ekc:goesWith", "함께 놓임")]
+REL_KO = {"depicts": "묘사", "wears": "입음", "participatesIn": "참여", "isNextInSequenceTo": "다음 차례", "goesWith": "함께 놓임",
+          "hasPart": "부분", "reenacts": "재현", "isLocatedIn": "안에 있음", "happenedAt": "일어난 곳", "type": "유형"}
+NORM_RELS = [("ekc:wears", "입음"), ("ekc:participatesIn", "참여"), (SCHEMA.NEXT, "다음 차례"), ("ekc:goesWith", "함께 놓임")]
 
 
 def view_sparql(node: str = "") -> bytes:
@@ -4989,6 +5017,8 @@ class Handler(BaseHTTPRequestHandler):
         ctype = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
         if p.suffix.lower() == ".webp":
             ctype = "image/webp"
+        if p.suffix.lower() == ".ttl":   # 한국어 이름(ekc:의례 등)이 깨지지 않게 글자 꼴을 밝힌다(v0.10.0)
+            ctype = "text/turtle; charset=utf-8"
         self._send(200, p.read_bytes(), ctype, cache=cache)
 
     def _notfound(self):

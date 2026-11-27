@@ -22,6 +22,16 @@
   }
   function reset() { pending = null; go.textContent = '올리기'; dup.innerHTML = ''; st.textContent = ''; st.style.color = ''; }
 
+  // 저작이 기록한 행사는 작품 성격이 재현 행사 · 시연일 때만 적는다(v0.10.0, D-0020). 다른 성격이면 칸을 숨기고 비운다
+  function eventRow() {
+    var row = $('h_work_event_row'), nat = $('w_nature');
+    if (!row || !nat) return;
+    var on = nat.value === '재현 행사 · 시연';
+    row.style.display = on ? '' : 'none';
+    if (!on) $('h_work_event').value = '';
+  }
+  if ($('w_nature')) { $('w_nature').addEventListener('change', eventRow); eventRow(); }
+
   function show() {
     var k = KINDS[kindSel.value];
     var vis = { 'g-scene': k.scene, 'g-src': !k.scene, 'g-item': !k.scene && k.images, 'g-text': k.text,

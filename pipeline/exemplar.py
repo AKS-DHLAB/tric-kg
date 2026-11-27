@@ -34,7 +34,7 @@ import time
 from pathlib import Path
 
 from . import schema as SCHEMA
-from .common import UPLOADS, append_jsonl, josa, now, read_json, registry, registry_lock, var_dir, write_json
+from .common import SUBCLASS, UPLOADS, append_jsonl, josa, new_node_id, now, read_json, registry, registry_lock, var_dir, write_json
 
 KIND = "M1"
 KIND_NAME = "모범 예시"
@@ -317,7 +317,7 @@ class Store:
                     nid = _new_node_id(cons)
                     meta = {"id": xid, "kind": KIND, "kind_name": KIND_NAME, "roles": ["기준"], "title": c["title"],
                             "node_id": nid, "exemplar": c["exemplar"], "added_by": by, "added_at": t}
-                    cons[nid] = {"id": nid, "class": "Event", "subclass": "모범 예시", "name": c["title"], "hanja": "",
+                    cons[nid] = {"id": nid, "class": SUBCLASS["모범 예시"][0], "subclass": "모범 예시", "name": c["title"], "hanja": "",
                                  "aliases": [], "first_input": xid, "basis": "사람", "status": "정식",
                                  "status_note": f"모범 예시 {xid}", "inputs": [xid],
                                  "source": {"db": "모범 예시", "db_label": f"모범 예시 {xid}", "db_id": xid, "name": c["title"],
@@ -373,8 +373,7 @@ class Store:
 
 
 def _new_node_id(cons: dict) -> str:
-    nums = [int(c["id"][1:]) for c in cons.values() if c["id"][0] == "V" and c["id"][1:].isdigit()]
-    return f"V{(max(nums) + 1) if nums else 1:02d}"
+    return new_node_id(cons, SUBCLASS["모범 예시"][1])
 
 
 def default() -> Store:
@@ -432,7 +431,9 @@ def graph(store: Store | None = None, cons: dict | None = None) -> tuple[list[di
             note.append(f"장소: {ex['place_note']}")
         lay = ex.get("layout") or {}
         note.append(f"배치 · 인원 · 자세: {lay.get('text') or '미상'}({lay.get('conf', '미상')})")
-        nodes.append({"id": nid, "class": "Event", "subclass": "모범 예시", "name": m.get("title", ""), "hanja": "",
+        # 갈래는 RDF만 쓴다(갈래 사건이면 ekc:사건, D-0020). nodes.csv에는 칸이 없다
+        nodes.append({"id": nid, "class": SUBCLASS["모범 예시"][0], "subclass": "모범 예시", "갈래": ex.get("genre", ""),
+                      "name": m.get("title", ""), "hanja": "",
                       "period": year, "timecode": "", "aks_url": "", "상태": "정식", "근거_상태": "", "승인": state,
                       "다른_이름": "", "note": " · ".join(note)})
 
@@ -557,7 +558,7 @@ def alerts(nodes: list[dict], edges: list[dict], scene_periods: dict[str, str]) 
         out, stack = set(), [i]
         while stack:
             x = stack.pop()
-            for y in NODES.link_targets(cons.get(x) or {}, "skos:broader"):
+            for y in NODES.link_targets(cons.get(x) or {}, SCHEMA.BROADER):
                 if y not in out:
                     out.add(y)
                     stack.append(y)

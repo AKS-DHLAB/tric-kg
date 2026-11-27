@@ -183,12 +183,12 @@ def _run(query: str, c: dict, timeout: float) -> dict:
 # ---------- 물음 단추(결정 44) ----------
 # 화면의 단추 하나가 물음 하나다. template의 {{T}}는 물음의 대상(신분 · 의례 · 요소의 이름)이 들어갈 자리이고,
 # 화면에서 고르면 그 줄만 바뀐다. rels는 그 물음이 건너는 관계(단추에 표지로 보인다):
-#   EKC의 관계(묘사 depicts · 입음 wears · 참여 participatesIn · 다음 차례 isNextInSequence · 함께 놓임 goesWith)와
+#   EKC 2025의 관계(묘사 depicts · 입음 wears · 참여 participatesIn · 다음 차례 isNextInSequenceTo · 함께 놓임 goesWith · 안에 있음 isLocatedIn)와
 #   매체 구조(저작 > 씬 > 프레임의 dcterms:hasPart), 우리 덧칸(입은 신분 · 색 · 누락 · 판정).
 GROUPS = [("exemplar", "사료 기준으로 그릴 때"), ("draw", "장면을 그릴 때"), ("check", "고증을 확인할 때"), ("graph", "그래프 살펴보기")]
 REL_LABEL = {"depicts": "묘사 depicts", "wears": "입음 wears", "participatesIn": "참여 participatesIn",
-             "isNextInSequence": "다음 차례 isNextInSequence", "goesWith": "함께 놓임 goesWith", "hasPart": "부분 hasPart",
-             "reenacts": "재현 reenacts", "within": "안에 있음 within", "happenedAt": "일어난 곳 happenedAt", "type": "유형 type"}
+             "isNextInSequenceTo": "다음 차례 isNextInSequenceTo", "goesWith": "함께 놓임 goesWith", "hasPart": "부분 hasPart",
+             "reenacts": "재현 reenacts", "isLocatedIn": "안에 있음 isLocatedIn", "happenedAt": "일어난 곳 happenedAt", "type": "유형 type"}
 
 QUESTIONS = [
     {"id": "exemplar-draw", "group": "exemplar", "title": "이 사료 기준을 그리려면", "slot": "사료 기준", "sample": "",
@@ -224,12 +224,12 @@ SELECT ?what ?value ?conf ?scene ?judge (SAMPLE(?f) AS ?frame) WHERE {
 GROUP BY ?what ?value ?conf ?scene ?judge
 ORDER BY ?what ?value"""},
     {"id": "place-events", "group": "exemplar", "title": "이 곳(아래 포함)에서 있었던 일과 그 재현", "slot": "장소", "sample": "창경궁",
-     "ask": "{t}(그 안의 전각 포함)에서 있었던 일(사료 기준)과 그 재현 장면은?", "rels": ["within", "happenedAt", "reenacts"], "extra": ["확신도"],
-     "note": "장소 계층(tric:within)을 따라 아래로 내려가며 그 안에서 있었던 사료 기준을 찾고, 이어진 재현 장면을 붙입니다. "
+     "ask": "{t}(그 안의 전각 포함)에서 있었던 일(사료 기준)과 그 재현 장면은?", "rels": ["isLocatedIn", "happenedAt", "reenacts"], "extra": ["확신도"],
+     "note": "장소 계층(ekc:isLocatedIn)을 따라 아래로 내려가며 그 안에서 있었던 사료 기준을 찾고, 이어진 재현 장면을 붙입니다. "
              "확신도가 추정인 장소 후보도 함께 나옵니다.",
      "query": """SELECT ?place ?conf ?exemplar ?scene WHERE {
   ?top rdfs:label "{{T}}"@ko .
-  ?p tric:within* ?top .
+  ?p ekc:isLocatedIn* ?top .
   ?ex edm:happenedAt ?p ; tric:subclass "모범 예시" ; rdfs:label ?exemplar .
   ?p rdfs:label ?place .
   ?st tric:subject ?ex ; tric:predicate edm:happenedAt ; tric:object ?p .
@@ -350,12 +350,12 @@ SELECT ?work ?video ?timecode ?frame ?scene WHERE {
 }
 ORDER BY ?work ?timecode"""},
     {"id": "ritual-order", "group": "draw", "title": "의례의 차례와 참여하는 사람", "slot": "", "sample": "",
-     "ask": "의례는 어떤 차례로 이어지고, 누가 참여하나?", "rels": ["isNextInSequence", "participatesIn"], "extra": [], "norm": True,
+     "ask": "의례는 어떤 차례로 이어지고, 누가 참여하나?", "rels": ["isNextInSequenceTo", "participatesIn"], "extra": [], "norm": True,
      "note": "근거 자료(글, 반차도)에서 읽어 온 규범 관계입니다. 장면에서는 규범 관계를 만들지 않습니다.",
-     "query": """# 다음 차례(edm:isNextInSequence: A가 B 다음) · 참여(ekc:participatesIn)와 그 근거가 된 글귀
+     "query": """# 다음 차례(edm:isNextInSequenceTo: A가 B 다음) · 참여(ekc:participatesIn)와 그 근거가 된 글귀
 SELECT ?a ?relation ?b ?quote ?source WHERE {
   ?st a tric:Statement ; tric:predicate ?relation ; tric:subject ?a ; tric:object ?b .
-  FILTER (?relation IN (edm:isNextInSequence, ekc:participatesIn))
+  FILTER (?relation IN (edm:isNextInSequenceTo, ekc:participatesIn))
   OPTIONAL { ?st tric:observation ?quote }
   OPTIONAL { ?st tric:sourceInput ?source }
 }

@@ -20,7 +20,7 @@ import sys
 from . import llm
 from . import schema as SCHEMA
 from .candidates import dump_candidates, e4_hits, exact_source, sillok_candidates
-from .common import SUBCLASS, cut_dir, norm_name, now, read_json, registry, registry_lock, write_json
+from .common import SUBCLASS, cut_dir, new_node_id, norm_name, now, read_json, registry, registry_lock, write_json
 from .s2_identify import SUBCLASS_ENUM
 from .s4_evidence import Web
 
@@ -148,9 +148,7 @@ def build_prompt(scene_id: str, items: list[tuple[int, dict, list[dict]]], note:
 
 
 def _new_id(cons: dict, subclass: str) -> str:
-    prefix = SUBCLASS[subclass][1]
-    nums = [int(c["id"][1:]) for c in cons.values() if c["id"][0] == prefix and c["id"][1:].isdigit()]
-    return f"{prefix}{(max(nums) + 1) if nums else 1:02d}"
+    return new_node_id(cons, SUBCLASS[subclass][1])
 
 
 def _node_for_candidate(cons: dict, cand: dict, sub: str, e: dict, iid: str) -> str:

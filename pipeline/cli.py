@@ -190,6 +190,10 @@ def v050_cmd(args) -> int:
     import json
 
     from . import exemplar, nodes
+    if args.cmd == "migrate" and args.what == "ekc2025":   # v0.10.0(D-0020): EKC 1.1 -> EKC 2025. 쓰기 전에 전체 백업
+        from . import migrate_ekc2025
+        print("\n".join(migrate_ekc2025.run(dry=args.dry, by=args.by)))
+        return 0
     if args.cmd == "migrate":
         try:
             log = nodes.migrate_v050(dry=args.dry)
@@ -219,7 +223,7 @@ def v050_cmd(args) -> int:
                 print(f"정식으로: {nodes.summary_line(af)} · {af['status_note']}")
             else:  # link <노드> <관계> <끝> [--remove]
                 if len(args.args) != 3:
-                    raise SystemExit("node link <노드 id> <관계: tric:within · dcterms:type · skos:broader · dcterms:hasPart> <끝 id>")
+                    raise SystemExit("node link <노드 id> <관계: ekc:isLocatedIn · dcterms:type · ekc:isKindOf · dcterms:hasPart> <끝 id>")
                 nodes.edit_links(args.args[0], args.args[1], args.args[2], args.by, remove=args.remove)
                 print("고침")
         except nodes.NodeError as e:
@@ -370,8 +374,9 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--no-backup", action="store_true", help="되살리기 전 백업을 뜨지 않는다(견본의 매일 되살리기, v0.9.2: 지금 것은 버림)")
     a.add_argument("--by", default="명령줄")
     a = sub.add_parser("migrate", help="자료를 새 스키마 꼴로 옮기기")
-    a.add_argument("what", choices=["v050"])
+    a.add_argument("what", choices=["v050", "ekc2025"])
     a.add_argument("--dry", action="store_true")
+    a.add_argument("--by", default="명령줄")
     args = ap.parse_args(argv)
 
     if args.cmd == "run":

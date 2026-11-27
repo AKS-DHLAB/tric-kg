@@ -152,6 +152,29 @@ def registry() -> dict:
     return read_json(REGISTRY_FILE) or {"videos": {}, "cuts": {}, "concepts": {}}
 
 
+# 작품 성격 가운데 사람 칸 '저작이 기록한 행사'를 적는 것(D-0020 9): 오늘의 재현 행사 · 시연을 찍은 영상만.
+# 다큐 · 사극이 다룬 옛일은 행사가 아니라 사건(장면의 사건 칸)이다
+EVENT_NATURE = "재현 행사 · 시연"
+
+
+def records_event(nature: str) -> bool:
+    """작품 성격이 재현 행사 · 시연인가(덧붙임이 괄호로 붙은 것 포함: '재현 행사 · 시연(하이라이트 편집본)')."""
+    n = (nature or "").strip()
+    return n == EVENT_NATURE or n.startswith(EVENT_NATURE + "(")
+
+
+def retired_ids() -> set[str]:
+    """다시 쓰지 않을 노드 id(등록부의 retired_ids). v0.10.0에서 건축 요소를 L에서 A로 옮기며 비운 L 번호(D-0020)."""
+    return set((read_json(REGISTRY_FILE) or {}).get("retired_ids") or [])
+
+
+def new_node_id(cons: dict, prefix: str) -> str:
+    """접두어의 다음 번호(가장 큰 번호 + 1). 다시 쓰지 않을 번호도 쓴 것으로 센다(결정 46: id는 다시 쓰지 않음)."""
+    used = [c["id"] for c in cons.values()] + sorted(retired_ids())
+    nums = [int(i[1:]) for i in used if i[:1] == prefix and i[1:].isdigit()]
+    return f"{prefix}{(max(nums) + 1) if nums else 1:02d}"
+
+
 # ---------- 스키마(schema/schema.json, 결정 51) ----------
 # 표는 pipeline/schema.py가 스키마 정본에서 만든다. 여기에는 옛 이름으로 부르는 자리를 위해 같은 이름을 둔다.
 

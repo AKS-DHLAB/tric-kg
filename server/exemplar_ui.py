@@ -776,7 +776,7 @@ def related_rituals(a: str, b: str) -> bool:
         out, stack = set(), [x]
         while stack:
             y = stack.pop()
-            for z in NODES.link_targets(cs.get(y) or {}, "skos:broader"):
+            for z in NODES.link_targets(cs.get(y) or {}, NODES.BROADER):
                 if z not in out:
                     out.add(z)
                     stack.append(z)
@@ -1016,7 +1016,7 @@ def make_nav(on: str) -> str:
 def counts_for_place(nid: str) -> tuple[int, int]:
     """(그 곳과 아래를 포함한 사료 기준 수, 그 곳 · 같은 유형을 보여 주는 재현 장면 수)."""
     cs = cons()
-    under = {nid} | set(NODES.descendants(nid, "tric:within", cs))
+    under = {nid} | set(NODES.descendants(nid, NODES.WITHIN, cs))
     n_ex = sum(1 for m in store().all() if any(p.get("node") in under for p in (m.get("exemplar") or {}).get("places") or []))
     t = NODES.place_type_of(nid, cs)
     scenes = set()
@@ -1028,7 +1028,7 @@ def counts_for_place(nid: str) -> tuple[int, int]:
 
 def view_places() -> bytes:
     cs = cons()
-    roots, kids = NODES.tree(NODES.PLACE_LEVELS, "tric:within", cs)
+    roots, kids = NODES.tree(NODES.PLACE_LEVELS, NODES.WITHIN, cs)
 
     def li(nid: str, depth: int = 0) -> str:
         c = cs[nid]
@@ -1068,7 +1068,7 @@ def _child_level(sub: str) -> str:
 
 def view_rituals() -> bytes:
     cs = cons()
-    roots, kids = NODES.tree([NODES.RITUAL], "skos:broader", cs)
+    roots, kids = NODES.tree([NODES.RITUAL], NODES.BROADER, cs)
     _, parts = NODES.tree([NODES.RITUAL], "dcterms:hasPart", cs)
 
     def li(nid: str, seen: frozenset = frozenset()) -> str:
@@ -1210,7 +1210,7 @@ def node_extra(nid: str, n: dict) -> str:
     b = []
     if sub in NODES.PLACE_SUBS:
         ups = NODES.ancestors(nid, cs)
-        kids = [k for k, v in cs.items() if nid in NODES.link_targets(v, "tric:within") and NODES.active(v)]
+        kids = [k for k, v in cs.items() if nid in NODES.link_targets(v, NODES.WITHIN) and NODES.active(v)]
         t = NODES.place_type_of(nid, cs) if sub != NODES.PLACE_TYPE else None
         b.append("<h2>공간</h2><div class='kv'>")
         if ups:
@@ -1223,9 +1223,9 @@ def node_extra(nid: str, n: dict) -> str:
             users = [k for k, v in cs.items() if nid in NODES.link_targets(v, "dcterms:type") and NODES.active(v)]
             b.append("<div>이 유형의 곳</div><div>" + (" · ".join(nlink(u, True) for u in users) or "없음") + "</div>")
             held = [k for k, v in cs.items() if v.get("subclass") == NODES.RITUAL and any(
-                e_["target"] == nid and e_["relation"] == "tric:heldIn" and e_["source"] == k for e_ in [])]
+                e_["target"] == nid and e_["relation"] == SCHEMA.HELD_IN and e_["source"] == k for e_ in [])]
         b.append("</div>")
-        under = {nid} | set(NODES.descendants(nid, "tric:within", cs))
+        under = {nid} | set(NODES.descendants(nid, NODES.WITHIN, cs))
         exs = [m for m in store().all() if any(p.get("node") in under for p in (m.get("exemplar") or {}).get("places") or [])]
         b.append(f"<h3>여기(아래 포함)에서 있었던 일: 사료 기준 ({len(exs)})</h3>")
         b.append("<ul class='tight'>" + "".join(
@@ -1233,7 +1233,7 @@ def node_extra(nid: str, n: dict) -> str:
             f"{state_badge(store().state(m['id']))}</li>" for m in exs) + "</ul>" if exs else "<p class='muted small'>없음</p>")
         edges_ = edges()
         shown = sorted({e["source"] for e in edges_ if e["relation"] == "ekc:depicts" and (e["target"] in under or (t and e["target"] == t))})
-        held = sorted({e["source"] for e in edges_ if e["relation"] == "tric:heldIn" and e["target"] in ({nid} | ({t} if t else set()))})
+        held = sorted({e["source"] for e in edges_ if e["relation"] == SCHEMA.HELD_IN and e["target"] in ({nid} | ({t} if t else set()))})
         si = A.scene_index()
         b.append(f"<h3>이곳이나 같은 유형을 보여 주는 재현 장면 ({len(shown)})</h3>"
                  + ("<p class='small'>" + " · ".join(f"<a href='{A.U('/input/' + si[x])}'>{E(si[x])}</a>" for x in shown if x in si) + "</p>"
@@ -1241,8 +1241,8 @@ def node_extra(nid: str, n: dict) -> str:
         if held:
             b.append("<h3>이 유형에서 치르는 의례(규범)</h3><p class='small'>" + " · ".join(nlink(x) for x in held) + "</p>")
     if sub == NODES.RITUAL:
-        ups = NODES.link_targets(c, "skos:broader")
-        downs = [k for k, v in cs.items() if nid in NODES.link_targets(v, "skos:broader") and NODES.active(v)]
+        ups = NODES.link_targets(c, NODES.BROADER)
+        downs = [k for k, v in cs.items() if nid in NODES.link_targets(v, NODES.BROADER) and NODES.active(v)]
         parts = [x["to"] for x in sorted(NODES.links(c, "dcterms:hasPart"), key=lambda x: x.get("order") or 99)]
         wholes = [k for k, v in cs.items() if nid in NODES.link_targets(v, "dcterms:hasPart")]
         b.append("<h2>의례 나무</h2><div class='kv'>"
@@ -1259,15 +1259,15 @@ def node_extra(nid: str, n: dict) -> str:
                      f"<div style='grid-column:span 2'><label>근거(문헌 기록인지 현존 유물인지도 함께)</label><input name='basis' value='{E(c.get('period_basis', ''))}'></div>"
                      "<div><button type='submit' class='btn ghost'>저장</button></div></form>")
     if admin() and (sub in NODES.PLACE_SUBS or sub == NODES.RITUAL):
-        rels = (["tric:within", "dcterms:type"] if sub in NODES.PLACE_LEVELS else
-                (["skos:broader", "dcterms:hasPart"] if sub == NODES.RITUAL else []))
+        rels = ([NODES.WITHIN, "dcterms:type"] if sub in NODES.PLACE_LEVELS else
+                ([NODES.BROADER, "dcterms:hasPart"] if sub == NODES.RITUAL else []))
         rank = NODES.LEVEL_RANK.get(sub, -1)
         if sub in NODES.PLACE_LEVELS and rank == 0:
-            rels = [r for r in rels if r != "tric:within"]   # 지역은 맨 위라 안에 있을 곳이 없다
+            rels = [r for r in rels if r != NODES.WITHIN]   # 지역은 맨 위라 안에 있을 곳이 없다
         if rels:
             # v0.8.2: 서버가 받는 곳만 보인다. 안에 있음은 한 단계 위의 곳, 자기 자신과 자기 아래는 빼고
-            subs_for = {"tric:within": NODES.PLACE_LEVELS[rank - 1:rank] if rank > 0 else [], "dcterms:type": [NODES.PLACE_TYPE],
-                        "skos:broader": [NODES.RITUAL], "dcterms:hasPart": [NODES.RITUAL]}
+            subs_for = {NODES.WITHIN: NODES.PLACE_LEVELS[rank - 1:rank] if rank > 0 else [], "dcterms:type": [NODES.PLACE_TYPE],
+                        NODES.BROADER: [NODES.RITUAL], "dcterms:hasPart": [NODES.RITUAL]}
             below = {r: {nid} | (set(NODES.descendants(nid, r, cs)) if r != "dcterms:hasPart" else set())
                      for r in rels if r != "dcterms:type"}
             cur = "".join(f"<li>{E(NODES.LINK_RELS[x['rel']])} {nlink(x['to'])} <span class='small muted'>{E(x.get('검증', ''))} · {E(x.get('by', ''))}</span> "

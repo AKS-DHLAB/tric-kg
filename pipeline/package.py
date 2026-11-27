@@ -42,7 +42,8 @@ DESCRIBE = {
 
 NODE_HELP = {
     "id": "노드 id. 첫 글자가 하위 클래스를 가리킴(스키마.md의 접두어). 저작 W01 > 씬 W01-K01 > 프레임 W01-K01-I01",
-    "class": "상위 클래스: Actor · Place · Object · Event · Concept",
+    "class": "상위 클래스(EKC 2025): " + " · ".join(k for k in SCHEMA.load()["fixed"]["upper_classes"] if k not in ("Scene", "Frame"))
+             + ". 씬 · 프레임은 TRIC 고유 Scene · Frame",
     "subclass": "하위 클래스(스키마.md)",
     "name": "이름(AKS 표제어를 그대로 씀)",
     "hanja": "한자",
@@ -193,6 +194,12 @@ def schema_md() -> str:
     fx = sc.get("fixed") or {}
     L = [f"# 스키마 판 {sc.get('schema_version')}", "",
          "그래프의 규칙입니다. 기계가 읽는 정본은 `스키마.json`이고, 이 글은 그것을 표로 옮긴 것입니다.", ""]
+    L += [x.replace("### ", "## ", 1) if x.startswith("### ") else x for x in ekc_lines(sc)]
+    iri = fx.get("upper_iri") or {}
+    if iri:
+        L += ["## 상위 클래스", "", "| 상위 클래스 | 주소 |", "|---|---|"]
+        L += [f"| {_cell(lab)} | {_cell(iri.get(u, ''))} |" for u, lab in (fx.get("upper_classes") or {}).items()]
+        L.append("")
     ax = sc.get("tric_axes") or {}
     if ax.get("rows"):
         L += ["## TRIC 고유 모형: 고증에 필요한 네 축", "", ax.get("about", ""), "",
@@ -200,11 +207,12 @@ def schema_md() -> str:
         L += [f"| {_cell(r['axis'])} | {_cell(r['ours'])} | {_cell(r['why'])} | {_cell(r['where'])} |" for r in ax["rows"]]
         L.append("")
     L += ["## 하위 클래스", "",
-         "| 하위 클래스 | 상위 | 접두어 | 판정 | 뜻 | 예 |", "|---|---|---|---|---|---|"]
+         "| 하위 클래스 | 상위 | EKC 2025 | 접두어 | 판정 | 뜻 | 예 |", "|---|---|---|---|---|---|---|"]
     for code, s in (sc.get("subclasses") or {}).items():
         if s.get("status", "active") != "active":
             continue
-        L.append(f"| {_cell(s.get('name') or code)} | {_cell(s.get('upper'))} | {_cell(SCHEMA.prefix_text(s.get('prefix', '')))} | "
+        ekc = (s.get("ekc_class") or "") + (f"(갈래 {s['ekc_genre']}일 때)" if s.get("ekc_genre") and s.get("ekc_class") else "")
+        L.append(f"| {_cell(s.get('name') or code)} | {_cell(s.get('upper'))} | {_cell(ekc)} | {_cell(SCHEMA.prefix_text(s.get('prefix', '')))} | "
                  f"{_cell(s.get('judged') or '하지 않음')} | {_cell(s.get('desc'))} | {_cell((s.get('examples') or [])[:6])} |")
     L += ["", "판정 칸: `판정`은 일치 · 차이 · 없어야 함 · 근거 없음 · 요소가 틀림으로, `정체 확인`은 맞는 대상 · 다른 대상 · 근거 없음으로 사람이 판정합니다. "
           "`하지 않음`은 판정하지 않는 하위 클래스입니다.", "", "## 관계", "", "| 관계 | 뜻 | 시작 -> 끝 |", "|---|---|---|"]
@@ -226,6 +234,28 @@ def schema_md() -> str:
     for k, x in (sc.get("extra_fields") or {}).items():
         L.append(f"| {k} | {_cell(x.get('desc'))} |")
     return "\n".join(L) + "\n"
+
+
+def ekc_lines(sc: dict) -> list[str]:
+    """읽어보기 · 스키마.md의 바탕 어휘(EKC 2025)와 세 층(D-0020)."""
+    ekc = (sc.get("fixed") or {}).get("ekc") or {}
+    tl = sc.get("three_layers") or {}
+    L = []
+    if ekc:
+        L += [f"### 바탕 어휘: {ekc.get('release', '')}", "",
+              f"관계와 클래스의 이름은 한국학중앙연구원의 EKC 데이터 모델({ekc.get('release', '')}, DOI {ekc.get('doi', '')})을 따릅니다. "
+              f"`ekc:`는 `{ekc.get('namespace', '')}`입니다. `kg.ttl`의 노드는 타입이 둘입니다. 상위 클래스(예: `ekc:Clothing`)와, "
+              "하위 클래스가 잇는 EKC 클래스(예: 복식은 `ekc:복식`, 의례 개념은 `ekc:의례`)입니다. 씬과 프레임은 EKC에 맞는 클래스가 없어 "
+              "TRIC 고유 `tric:Scene` · `tric:Frame`으로 둡니다. 하위 클래스마다 잇는 EKC 클래스는 `스키마.md`에 있습니다.", ""]
+    if tl.get("rows"):
+        L += ["### 세 층: 의례 유형, 실제 있었던 일, 기록", "",
+              "실제 있었던 일을 가운데 두고, 위로 그 일의 유형을, 아래로 그 일을 적은 기록을 잇습니다.", "",
+              "| 층 | 상위 클래스 | 하위 클래스 | 예 | 잇는 관계 |", "|---|---|---|---|---|"]
+        L += [f"| {_cell(r['layer'])} | {_cell(r['upper'])} | {_cell(r['ours'])} | {_cell(r['example'])} | {_cell(r['links'])} |"
+              for r in tl["rows"]]
+        L += ["", "재현 장면(씬)은 화면에 보이는 의례 유형과 요소를 `ekc:depicts`로, 재현하려 한 실제 일을 `tric:reenacts`(사료 기준)로 잇습니다. "
+              "오늘의 재현 행사를 찍은 영상만 저작에서 `ekc:documents`로 행사를 잇습니다.", ""]
+    return L
 
 
 def site_line() -> str:
@@ -304,6 +334,7 @@ def readme(nodes: list[dict], edges: list[dict], check: dict, n_events: int, n_s
         *[f"| {k} | {_cell(v)} |" for k, v in SCHEMA.prefix_gloss().items()], "",
         "- 하위 클래스마다의 글자는 `스키마.md`의 하위 클래스 표에 있습니다.",
         "- 같은 이름의 요소가 여러 씬에 나오면 노드 하나를 함께 씁니다.", "",
+        *ekc_lines(sc),
         "### 장면별로 보기", "",
         "`장면별/<자료 id>_<씬 id>/`의 `nodes.csv`와 `edges.csv`가 그 장면의 그래프입니다(칸은 아래와 같음). 장면의 그래프에는 다음이 포함됩니다.",
         "- 그 장면에서 나온 관계와 연결된 노드: 씬이 요소를 묘사함(depicts), 사람이 아는 정보에서 온 관계, 사료 기준과의 재현 잇기, 매체 구조.",

@@ -20,4 +20,6 @@ LLM을 부르는 방법은 `config.toml`의 `[llm] route`로 고릅니다. `subs
 
 RDF 이름(IRI)은 `http://localhost:<port>/` 아래에 만듭니다. 다른 주소를 쓰려면 `[server] site`에 적으세요.
 
+클래스와 관계의 이름은 한국학중앙연구원의 EKC 데이터 모델 EKC 2025 [v2025.1.17](DOI 10.5281/zenodo.19737358, `ekc:` = `http://dh.aks.ac.kr/ontologies/ekc#`)을 따릅니다. 앞 판(EKC 1.1)으로 만든 자료는 `uv run tric migrate ekc2025`로 옮깁니다(쓰기 전에 전체 백업을 뜹니다).
+
 입력 자료, AKS 사전 덤프와 검색 색인, 생성된 결과물은 들어 있지 않습니다.

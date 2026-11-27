@@ -1,7 +1,10 @@
 """nodes.csv · edges.csv를 RDF(Turtle)로 옮긴다. 원본은 CSV이고 RDF는 거기서 만든다(설계 명세 5절).
 
 - 관계 이름은 표준 어휘의 접두어 꼴 그대로(dcterms:hasPart, ekc:depicts ...).
-- ekc: 접두어의 주소는 EKC 문서에 선언이 없다(2026-11-18 열람). 임시 주소를 쓰고, 그래프 안에 임시라고 적는다.
+- 바탕 어휘는 EKC 2025 [v2025.1.17](v0.10.0, D-0020): ekc: = http://dh.aks.ac.kr/ontologies/ekc#. 그래프 머리(id 노드)에
+  dcterms:conformsTo로 EKC 판 IRI와 스키마 판을 단다. EKC 파일은 불러오지 않는다(owl:imports 없음).
+- 노드의 타입은 둘: 상위 클래스(ekc:Clothing 등, 씬 · 프레임은 TRIC 고유 tric:Scene · tric:Frame)와, 하위 클래스가 잇는
+  EKC 2025 클래스(ekc:복식 · ekc:의례 등, 스키마의 ekc_class). 한국어 이름은 NFC로 둔다(EKC 파일의 글자와 같게).
 - 관계 속성(관찰 · 확신도 · 근거_이미지 · 판정 · 검증 ...)은 트리플에 바로 붙지 않으므로, 관계 하나마다
   tric:Statement 노드를 세워 속성을 붙인다. depicts의 것은 tric:ReviewItem(검수 단위)이기도 하다.
   `컷 ekc:depicts 요소` 트리플은 EKC 그대로 따로 둔다. 표준 SPARQL만으로 질의할 수 있다(RDF-star를 쓰지 않음).
@@ -17,6 +20,7 @@ from __future__ import annotations
 from rdflib import RDF, RDFS, Graph, Literal, Namespace, URIRef
 import os
 import re
+import unicodedata
 import urllib.parse
 
 from rdflib.namespace import DCTERMS, FOAF, OWL, SKOS, XSD
@@ -33,7 +37,7 @@ def ext_uri(u: str) -> URIRef:
     return URIRef("".join(_BAD_IRI.get(c, c) for c in u))
 
 
-EKC = Namespace("http://example.org/tric-kg/ekc-provisional#")   # 임시 주소
+EKC = Namespace(SCHEMA.ekc_info().get("namespace") or "http://dh.aks.ac.kr/ontologies/ekc#")   # EKC 2025(D-0020)
 EDM = Namespace("http://www.europeana.eu/schemas/edm/")
 # 우리 것의 주소(D-0016): config [server] site가 있으면 그 아래, 비면(원칙) 그 서버 자기 주소 http://localhost:<port> 아래로 짓는다.
 # 영구 주소를 두지 않는다(단기 과제이고, 지은 그래프는 내려받아 로컬에서 열고 쓴다). 웹 화면의 링크는 사이트 안 주소라 이 바탕과 상관없다.
@@ -76,8 +80,9 @@ SPARQL_PREFIXES = "\n".join(f"PREFIX {k}: <{v}>" for k, v in PREFIXES.items())
 
 
 def rel_uri(rel: str) -> URIRef:
+    """접두어 꼴 이름(ekc:depicts · ekc:의례 · tric:Scene)을 주소로. 한국어 이름은 NFC로(NFD면 다른 주소가 된다)."""
     p, local = rel.split(":", 1)
-    return URIRef(str(PREFIXES[p]) + local)
+    return URIRef(str(PREFIXES[p]) + unicodedata.normalize("NFC", local))
 
 
 def node_uri(nid: str) -> URIRef:
@@ -89,15 +94,26 @@ def build(nodes: list[dict], edges: list[dict], per_cut: dict, pictures: dict[st
     g = Graph()
     for k, v in PREFIXES.items():
         g.bind(k, v)
-    ont = URIRef(str(EKC).rstrip("#"))
-    g.add((ont, RDFS.comment, Literal("임시 주소: EKC Data Model-Draft 1.1 문서에 ekc: 접두어의 주소(네임스페이스) 선언이 없어"
-                                      "(2026-11-18 열람) 임시로 둔 것이다. 정해지면 바꾼다.", lang="ko")))
+    info = SCHEMA.ekc_info()
     g.add((URIRef(str(TRIC).rstrip("#")), RDFS.comment,
            Literal("TRIC 지식그래프 파이프라인의 어휘(임시 주소). 노드 속성 · 관계 속성(관계마다 세운 tric:Statement)을 담는다.",
                    lang="ko")))
+    for cls, label, note in ((TRIC.Scene, "씬", "한곳에서 끊김 없이 이어지는 한 동작(저작의 부분). EKC 2025에 맞는 클래스가 없어 TRIC 고유로 둔다."),
+                             (TRIC.Frame, "프레임", "씬에서 뽑은 정지 이미지 한 장. EKC 2025에 맞는 클래스가 없어 TRIC 고유로 둔다.")):
+        g.add((cls, RDF.type, OWL.Class))
+        g.add((cls, RDFS.label, Literal(label, lang="ko")))
+        g.add((cls, RDFS.comment, Literal(note, lang="ko")))
     gid = URIRef(str(ID).rstrip("/"))
     g.add((gid, DCTERMS.created, Literal(now())))
     g.add((gid, DCTERMS.conformsTo, URIRef(f"{BASE}/schema/{SCHEMA.version()}")))
+    if info.get("version_iri"):
+        ver = URIRef(info["version_iri"])
+        g.add((gid, DCTERMS.conformsTo, ver))
+        g.add((ver, RDFS.label, Literal(info.get("release", ""))))
+        if info.get("ontology"):
+            g.add((ver, DCTERMS.isVersionOf, URIRef(info["ontology"])))
+        if info.get("doi"):
+            g.add((ver, RDFS.seeAlso, URIRef("https://doi.org/" + info["doi"])))
 
     cut_info = {}
     for iid, pc in per_cut.items():
@@ -107,7 +123,10 @@ def build(nodes: list[dict], edges: list[dict], per_cut: dict, pictures: dict[st
 
     for n in nodes:
         u = node_uri(n["id"])
-        g.add((u, RDF.type, EKC[n["class"]]))
+        g.add((u, RDF.type, rel_uri(SCHEMA.upper_iri(n["class"]))))
+        sub_cls = SCHEMA.ekc_class(n["subclass"], n.get("갈래", ""))
+        if sub_cls:
+            g.add((u, RDF.type, rel_uri(sub_cls)))
         g.add((u, TRIC.id, Literal(n["id"])))
         g.add((u, TRIC["class"], Literal(n["class"])))
         g.add((u, TRIC.subclass, Literal(n["subclass"])))
