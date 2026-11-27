@@ -16,10 +16,10 @@ function eul(w) {
   var cur = null, value = '', editing = false, seq = 0;
   var HEAD = {
     scene: '씬', status: '신분', item: '요소', kind: '종류', colors: '색', record: 'AKS 레코드', frame: '프레임',
-    seenInScenes: '장면에서 본 씬 수', norm: '규범(근거가 말하는 것)', scenes: '씬 수', work: '저작', wornBy: '입은 · 쓴 신분',
+    seenInScenes: '나온 씬 수', norm: '규범(근거가 말하는 것)', scenes: '씬 수', work: '저작', wornBy: '입은 · 쓴 신분',
     observation: 'LLM이 화면에서 본 것', video: '영상', timecode: '타임코드', a: 'A', relation: '관계', b: 'B', quote: '근거의 글귀',
     source: '근거 자료', how: '어디서', db: 'DB', evidenceStatus: '근거 상태', ritual: '의례', missing: '보이지 않는 것',
-    judgement: '판정', works: '저작 수', topics: '주제', verification: '검증', 'class': '상위클래스', subclass: '하위클래스',
+    judgement: '판정', works: '저작 수', topics: '주제', verification: '검증', 'class': '상위 클래스', subclass: '하위 클래스',
     nodes: '정식 노드', proposed: '제안 노드', records: '레코드 수', reason: '제안 까닭', items: '검수 항목', judged: '판정함',
     match: '일치', differ: '차이', noEvidence: '근거 없음', wrongElement: '요소가 틀림'
   };
@@ -39,7 +39,7 @@ function eul(w) {
   function showQuery(flash) {
     qv.innerHTML = cur.query.split('\n').map(function (ln) {
       var h = esc(ln).split('{{T}}').join('<b>' + esc(lit(value)) + '</b>') || ' ';
-      return ln.indexOf('{{T}}') >= 0 ? '<span class="ln hl' + (flash ? ' flash' : '') + '" title="대상을 바꾸면 이 줄이 바뀐다">' + h + '</span>'
+      return ln.indexOf('{{T}}') >= 0 ? '<span class="ln hl' + (flash ? ' flash' : '') + '" title="대상을 바꾸면 이 줄이 바뀝니다">' + h + '</span>'
         : '<span class="ln">' + h + '</span>';
     }).join('');
     qt.value = build();
@@ -79,7 +79,7 @@ function eul(w) {
     var wrap = document.createElement('span'); wrap.className = 'slotwrap';
     wrap.appendChild(el); ask.appendChild(wrap); tailText(); ask.appendChild(tail);
     var hint = document.createElement('span'); hint.className = 'muted small';
-    hint.textContent = cur.slot === '요소' ? '  이름을 적으면서 고른다' : '  ' + eul(cur.slot) + ' 바꿔 본다(괄호는 결과가 걸리는 수)';
+    hint.textContent = cur.slot === '요소' ? '  이름을 적으면서 고르세요' : '  ' + eul(cur.slot) + ' 바꿔 보세요(괄호 안은 결과 수)';
     ask.appendChild(hint);
   }
 
@@ -144,7 +144,7 @@ function eul(w) {
       var r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'query=' + encodeURIComponent(query) + '&csrf=' + encodeURIComponent(CSRF) });
       d = await r.json();
-    } catch (e) { d = { error: '서버에 닿지 못했다. 로그인이 끝났으면 화면을 새로 고친다' }; }
+    } catch (e) { d = { error: '서버에 연결하지 못했습니다. 세션이 끝났으면 다시 로그인한 뒤 화면을 새로 고치세요.' }; }
     if (my !== seq) return;
     var ms = Math.round(performance.now() - t0);
     if (d.error) { st.textContent = ''; res.innerHTML = '<p class="err">' + esc(d.error) + '</p>'; return; }
@@ -155,7 +155,7 @@ function eul(w) {
     }
     st.textContent = d.rows.length + '행' + (d.truncated ? '(잘림)' : '') + ' · ' + ms + 'ms';
     if (!d.rows.length) {
-      res.innerHTML = '<p class="muted">결과가 없다' + (cur && cur.slot ? '(이 대상으로는 그래프에 해당하는 것이 없다. 대상을 바꿔 본다)' : '') + '.</p>';
+      res.innerHTML = '<p class="muted">결과 없음' + (cur && cur.slot ? '. 이 대상에 해당하는 것이 그래프에 없습니다. 대상을 바꿔 보세요.' : '') + '</p>';
       return;
     }
     var h = '<table class="qres"><tr>' + d.vars.map(function (v) {
@@ -178,7 +178,7 @@ function eul(w) {
   $('free').addEventListener('click', function () {
     cur = null;
     Array.prototype.forEach.call(document.querySelectorAll('.qb'), function (b) { b.classList.remove('on'); });
-    ask.textContent = '질의문을 직접 쓴다.'; note.textContent = '아래 칸에 SELECT · ASK · CONSTRUCT · DESCRIBE 질의를 쓰고 실행을 누른다.';
+    ask.textContent = '질의문을 직접 씁니다.'; note.textContent = '아래 칸에 SELECT, ASK, CONSTRUCT, DESCRIBE 질의를 쓰고 ‘실행’을 누르세요.';
     $('normnote').hidden = true;
     qt.value = '# 이름으로 노드 찾기\nSELECT ?item ?kind WHERE {\n  ?item rdfs:label "활옷"@ko ; tric:subclassName ?kind .\n}';
     setEditing(true); res.innerHTML = ''; st.textContent = ''; qt.focus();

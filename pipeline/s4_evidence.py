@@ -258,12 +258,12 @@ def fetch_record(web: Web, url: str) -> dict:
     url = (url or "").strip()
     db = attach_db(url)
     if not db:
-        return {"url": url, "opened": False, "error": "AKS 사이트의 레코드 주소만 붙일 수 있다(" + " · ".join(DB_NAMES) + ")."}
+        return {"url": url, "opened": False, "error": "AKS 사이트의 레코드 주소만 붙일 수 있습니다(" + ", ".join(DB_NAMES) + ")."}
     st, page = web.get(url)
     rec = {"url": url, "db": db, "http_status": st, "opened": st == 200, "page_title": _title(page) if page else "",
            "headword": "", "hanja": "", "excerpt": "", "checked_at": now()}
     if st != 200:
-        rec["error"] = f"주소가 열리지 않는다(HTTP {st or '응답 없음'})."
+        rec["error"] = f"주소가 열리지 않습니다(HTTP {st or '응답 없음'})."
         return rec
     head = re.split(r"\s+[-|]\s+|\s+::\s+", _meta(page, "og:title") or rec["page_title"])[0].strip()
     m = re.match(r"^(.*?)\s*[\(（](.*?)[\)）]$", head)
@@ -273,7 +273,7 @@ def fetch_record(web: Web, url: str) -> dict:
         excerpt = sillok_excerpt(web, urllib.parse.unquote(url.split("/index.php/", 1)[1]))
     rec["excerpt"] = excerpt[:400]
     if not rec["headword"]:
-        rec["opened"], rec["error"] = False, "열리기는 했으나 표제어를 읽지 못했다(레코드 화면의 주소인지 확인한다)."
+        rec["opened"], rec["error"] = False, "열리기는 했으나 표제어를 읽지 못했습니다(레코드 화면의 주소인지 확인하세요)."
     return rec
 
 
@@ -393,7 +393,7 @@ def run(iid: str) -> dict:
         reg = read_json(d / "01_register.json") or {}
         if not reg.get("graph"):
             return verify_evidence_input(iid, reg)
-        raise SystemExit(f"3단계가 먼저다: {iid}")
+        raise SystemExit(f"3단계가 먼저입니다: {iid}")
     cons = registry()["concepts"]
     node_ids = m.get("node_ids") or sorted({e["node_id"] for e in m["elements"]} |
                                            {r["source"] for r in m["relations"]} | {r["target"] for r in m["relations"]})

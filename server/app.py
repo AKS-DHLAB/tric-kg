@@ -54,7 +54,6 @@ from pipeline import schema as SCHEMA
 from pipeline.common import DATA, OUT, ROOT, config, josa, norm_name, read_csv, read_json, registry
 from pipeline import accept, exemplar, rdf, reviews, scout
 from pipeline.s4_evidence import db_name
-from pipeline.images import REGISTER_NOTE as IMG_REGISTER_NOTE
 
 from . import auth, changes, claims, feedback, inputs, jobs, sparql
 from . import exemplar_ui as XUI
@@ -505,7 +504,7 @@ HEAD_SAFE = ('<meta name="referrer" content="no-referrer">'
              "<script>if(top!==self){try{top.location=self.location.href}catch(e){document.documentElement.style.display='none'}}</script>")
 
 
-VERSION = "0.9.3"
+VERSION = "0.9.4"
 # 쪽(v0.8.0, D-0011 · D-0012): 홈의 카드 넷이 차례로 등록 → 장면 작업 → 검수 → 결과. 쪽마다 주소 앞머리(/reg · /work · /qa · /kg).
 # 화면마다 주인 쪽이 있고(owner), 쪽 안에서는 다른 쪽 주인 화면으로 가는 링크가 없다(page()가 글로 바꾼다). 옆 쪽으로는 홈을 거쳐 간다.
 SIDES = {"reg": "등록", "work": "장면 작업", "qa": "검수", "kg": "결과"}
@@ -667,8 +666,8 @@ def site_note() -> str:
     """맨 아래 줄에 붙는 이 사이트의 꼴(견본, v0.8.4): 키 없이 열림 · LLM을 부르지 않음."""
     from pipeline import llm
     app = getattr(_req, "app", None)
-    return ((" · 견본: 키 없이 누구나 열고 쓴다" if app is not None and app.open_as else "")
-            + (" · LLM을 부르지 않는다" if llm.off() else ""))
+    return ((" · 견본: 키 없이 누구나 쓸 수 있음" if app is not None and app.open_as else "")
+            + (" · LLM을 부르지 않음" if llm.off() else ""))
 
 
 def page(title: str, body: str) -> bytes:
@@ -682,7 +681,7 @@ def page(title: str, body: str) -> bytes:
         run, wait = running_jobs()
         jobs_ = ""
         if run or (wait and is_admin(s.alias)):
-            jobs_ = (f"<a class='jobs' href='{U('/jobs')}'>작업 {run} 도는 중" + (f" · 승인 대기 {wait}" if wait and is_admin(s.alias) else "")
+            jobs_ = (f"<a class='jobs' href='{U('/jobs')}'>작업 {run}개 진행 중" + (f" · 승인 대기 {wait}" if wait and is_admin(s.alias) else "")
                      + "</a>")
         admin = ""
         if sees_admin(s):   # v0.9.2: 열린 사이트의 손님에게도 보인다(화면만, 단추는 화면마다 그대로 관리자만)
@@ -713,7 +712,7 @@ def page(title: str, body: str) -> bytes:
     nav = (f'<header>{links}'
            f'<form class="q" method="get" action="{U("/search")}"><input name="q" placeholder="노드 · 덤프 찾기" aria-label="검색">'
            f'<button type="submit">찾기</button></form>{who}</header>{tabs}')
-    foot = f"<div class='pagefoot'>TRIC 지식그래프 v{VERSION} · 시연판 · 판정은 사람 몫{site_note()}</div>"
+    foot = f"<div class='pagefoot'>TRIC 지식그래프 v{VERSION} · 시연용 · 판정은 사람이 합니다{site_note()}</div>"
     main = strip_cross(flash + body, side)
     return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" '
             f'content="width=device-width,initial-scale=1"><title>{E(title)}</title>{head}{HEAD_SAFE}<style>{CSS}</style></head>'
@@ -729,10 +728,10 @@ def fb_box() -> str:
     s = session()
     return (f"<div class='modal' id='fb-box' role='dialog' aria-label='건의'><div class='mbox'>"
             f"<a class='mx' href='#' data-close>닫기</a><h2>건의</h2>"
-            f"<p class='muted small'>고칠 것 · 바라는 것 · 이상한 것을 적는다. 이 화면의 주소가 함께 간다. 로그인한 사람 모두가 보고, 상태는 관리자가 바꾼다.</p>"
+            f"<p class='muted small'>고칠 것, 바라는 것, 이상한 것을 적어 주세요. 이 화면의 주소가 함께 갑니다. 로그인한 사람 모두가 보고, 상태는 관리자가 바꿉니다.</p>"
             f"<form method='post' action='{U('/feedback')}' class='fbbox'>"
             f"<input type='hidden' name='csrf' value='{E(s.csrf)}'><input type='hidden' name='page' value='{E(_req.page or '/')}'>"
-            "<textarea name='text' maxlength='5000' required placeholder='무엇이 어떻게 이상한가, 무엇을 바라는가'></textarea>"
+            "<textarea name='text' maxlength='5000' required placeholder='무엇이 어떻게 이상한지, 무엇을 바라는지'></textarea>"
             f"<p><button type='submit' class='btn'>보내기</button> <span class='fb-msg small'></span>"
             f"<a class='small' style='float:right' href='{U('/feedback')}'>지난 건의 보기</a></p></form></div></div>")
 
@@ -830,13 +829,13 @@ def help_box(path: str, side: str | None) -> str:
         body += "".join(f"<p>{_inline(x)}</p>" for x in d["lead"])
         if img:
             body += (f"<figure class='hfig'><img src='{U('/static/' + img)}' alt='이 화면의 그림(번호 상자)' loading='lazy'>"
-                     "<figcaption class='muted small'>세종 따라 하기 자료로 찍은 그림이다. 번호는 아래 해설의 번호.</figcaption></figure>")
+                     "<figcaption class='muted small'>세종 따라 하기 자료로 찍은 그림입니다.</figcaption></figure>")
         if d["items"]:
             body += "<ol class='hlist'>" + "".join(f"<li value='{n}'>{_inline(t)}</li>" for n, _, t in d["items"]) + "</ol>"
     else:
-        body += "<h2>도움말</h2><p class='muted'>이 화면의 도움말은 아직 없다. 아래 안내를 본다.</p>"
+        body += "<h2>도움말</h2><p class='muted'>이 화면의 도움말은 아직 없습니다.</p>"
     guide = d["guide"] if d and d["guide"] else "/help"
-    body += (f"<p class='small'>더 자세히: <a href='{U(guide)}'>웹 안내의 그 절</a> · <a href='{U('/help/steps')}'>세부 절차</a> · "
+    body += (f"<p class='small'>더 자세히: <a href='{U(guide)}'>이 화면의 안내</a> · <a href='{U('/help/steps')}'>세부 절차</a> · "
              f"<a href='{U('/help/terms')}'>용어</a></p>")
     return (f"<div class='modal' id='help-box' role='dialog' aria-label='도움말' data-key='{E(key)}'><div class='mbox wide'>"
             f"<a class='mx' href='#' data-close>닫기</a>{body}</div></div>")
@@ -1129,22 +1128,22 @@ def view_home() -> bytes:
     g = graph_counts()
     n_scout = len(app.scout.all()) if hasattr(app.scout, "all") else 0
     cards = [
-        ("reg", "1", "등록", "그래프에 쓸 재료를 넣는다: 노드(장소 · 의례 등), 근거 자료, 영상에서 가져온 장면, 사료 기준.",
+        ("reg", "1", "등록", "노드, 근거 자료, 사료 기준을 만들고 영상에서 장면을 가져옵니다.",
          [f"근거 자료 {len(evid)}", f"사료 기준 {len(ex_all)}", f"영상 찾기 {n_scout}"],
-         "장면을 가져오면 장면 작업에 나타난다."),
-        ("work", "2", "장면 작업", "등록된 것만으로 장면 하나씩 일한다: 사람이 아는 정보를 적고 분석을 돌린 뒤, 검수가 끝나면 잇고 비교한다.",
+         "가져온 장면은 장면 작업에 나타납니다."),
+        ("work", "2", "장면 작업", "장면마다 사람이 아는 정보를 적고 분석합니다. 검수가 끝나면 사료 기준과 연결해 비교합니다.",
          [f"장면 {len(scenes)}", f"분석 전 {n_before}", f"분석 중 {n_run}"] + ([f"승인 대기 {n_wait}"] if n_wait else []),
-         f"분석을 기다리는 장면 {n_before}개." if n_before else "분석을 기다리는 장면이 없다."),
-        ("qa", "3", "검수", "분석이 찾은 요소 하나하나를 프레임과 근거를 보고 판정한다. 사료 기준의 승인도 여기서.",
+         f"분석을 기다리는 장면 {n_before}개" if n_before else "분석을 기다리는 장면 없음"),
+        ("qa", "3", "검수", "분석이 찾은 요소를 프레임, 근거와 비교해 판정합니다. 사료 기준도 여기서 승인합니다.",
          [f"판정 {tj} / {tm}", f"사료 기준 승인 대기 {ex_wait}"] + ([f"다시 판정 {n_redo}"] if n_redo else []),
-         f"남은 판정 {tm - tj}개." if tm - tj else "남은 판정이 없다."),
-        ("kg", "4", "결과", "판정이 반영된 지식그래프를 본다: 한눈에 · 시각화 · 장소 계층 · 의례 나무 · SPARQL · 내려받기.",
-         [f"노드 {g['nodes']}", f"관계 {g['edges']}"] + ([f"{g['at'][5:16].replace('T', ' ')}에 지음"] if g["at"] else []),
-         "판정은 저절로 반영된다(판정 반영 작업)."),
+         f"남은 판정 {tm - tj}개" if tm - tj else "남은 판정 없음"),
+        ("kg", "4", "결과", "판정이 반영된 지식그래프를 보고, 질의하고, 내려받습니다.",
+         [f"노드 {g['nodes']}", f"관계 {g['edges']}"] + ([f"{g['at'][5:16].replace('T', ' ')}에 생성"] if g["at"] else []),
+         "판정은 자동으로 반영됩니다."),
     ]
     b = ["<h1>TRIC 지식그래프</h1>"
-         "<p class='lead'>영상(재현 행사 · 사극 등)의 한 장면에 보이는 전통문화 요소를 한국학중앙연구원(AKS) 자료와 이어 지식그래프로 만드는 곳이다. "
-         "왼쪽부터 차례로 한다. 한 쪽 안에서는 그 일만 보이고, 옆 쪽으로는 이 홈을 거쳐 간다. 화면마다 위의 「도움말」이 그 화면을 설명한다.</p>",
+         "<p class='lead'>사료와 한국학중앙연구원(AKS) 자료에 근거한 전통문화 지식그래프입니다. "
+         "재현 행사나 사극 같은 영상의 장면은 이 근거와 비교해 사람이 검수합니다.</p>",
          "<div class='homecards'>"]
     for i, (side, no, name, what, stats, nxt) in enumerate(cards):
         if i:
@@ -1164,20 +1163,18 @@ def view_graph() -> bytes:
     ids = scene_ids()
     regs = {iid: read_json(DATA / iid / "01_register.json") or {} for iid in ids}
     chk = read_json(OUT / "check.json") or {}
-    b = ["<h1>지식그래프 한눈에</h1><p class='muted'>지금까지 분석한 장면을 모두 모은 그래프다"
-         + (f"({E(chk['at'][:16].replace('T', ' '))}에 지음 · 스키마 판 {E(str(chk.get('schema_version', '')))})" if chk.get("at") else "")
-         + f". 그림으로 보려면 <a href='{U('/graph/view')}'>시각화</a>, 통째로 받으려면 <a href='{U('/download')}'>내려받기</a>, 질의하려면 <a href='{U('/sparql')}'>SPARQL</a>, "
-         "장면마다 나눠 보려면 아래 <a href='#scenes'>장면별 그래프</a>, "
-         f"규칙은 <a href='{U('/schema')}'>스키마</a>를 본다.</p>"]
+    b = ["<h1>지식그래프 한눈에</h1><p class='muted'>지금까지 분석한 장면을 모두 모은 그래프입니다"
+         + (f"({E(chk['at'][:16].replace('T', ' '))}에 생성, 스키마 판 {E(str(chk.get('schema_version', '')))})" if chk.get("at") else "")
+         + ".</p>"]
     n_pend = pending_graph()
-    b.append(f"<p class='note small'>그래프 파일(내려받기 · SPARQL)에 아직 들지 않은 판정 · 근거 <b>{n_pend}건</b>. 판정 반영 작업이 저절로 넣는다"
-             "(시각화에서는 점선).</p>" if n_pend else "<p class='small muted'>판정은 모두 그래프 파일에 들었다.</p>")
+    b.append(f"<p class='note small'>그래프 파일에 아직 반영되지 않은 판정이 <b>{n_pend}건</b> 있습니다. 자동으로 반영되며, "
+             "시각화에서는 점선으로 보입니다.</p>" if n_pend else "<p class='small muted'>판정은 모두 그래프 파일에 반영됐습니다.</p>")
     # 상위클래스별 노드 수(제안 · 그만 씀 · 매체는 뺌)
     hist = [n for n in nodes.values() if counted(n)]
     props = [n for n in nodes.values() if not is_media(n["subclass"]) and n.get("상태") == "제안"]
     b.append("<h2>상위클래스별 노드</h2>"
-             f"<p class='muted small'>정식 노드만 센다. 선택지 없음으로 들어온 <a href='{U('/proposals')}'>제안 노드 {len(props)}개</a>는 "
-             "그래프에서 점선이고 수에서 뺀다.</p><table><tr><th>상위클래스</th><th>하위(접두어)</th>"
+             f"<p class='muted small'>정식 노드만 셉니다. <a href='{U('/proposals')}'>제안 노드 {len(props)}개</a>는 "
+             "그래프에서 점선으로 보이고 수에서 뺍니다.</p><table><tr><th>상위클래스</th><th>하위(접두어)</th>"
              "<th>노드 수</th><th>AKS 주소 있음</th><th>참조한 DB</th><th>예</th><th>제안(수에서 뺌)</th></tr>")
     groups: dict[tuple, list] = {}
     for n in hist + props:
@@ -1208,8 +1205,8 @@ def view_graph() -> bytes:
     for e in edges:
         layers[e.get("층") or "(빈칸)"] = layers.get(e.get("층") or "(빈칸)", 0) + 1
     if layers:
-        b.append("<h2>관계의 층</h2><p class='muted small'>씬 관찰(이 씬에서 보인 것) · 사실(실존 인물 · 단체 · 사건 · 행사의 일) · "
-                 "규범(근거가 말하는 일반 규칙) · 매체 구조(저작 &gt; 씬 &gt; 프레임). 씬에서는 규범 관계를 만들지 않는다.</p>"
+        b.append("<h2>관계의 층</h2><p class='muted small'>‘씬 관찰’은 이 씬에서 보인 것, ‘사실’은 실존 인물, 단체, 사건, 행사에 관한 것입니다. "
+                 "‘규범’은 근거가 말하는 일반 규칙, ‘매체 구조’는 저작 &gt; 씬 &gt; 프레임입니다.</p>"
                  "<table><tr><th>층</th><th>관계 수</th></tr>"
                  + "".join(f"<tr><td>{E(k)}</td><td>{v}</td></tr>" for k, v in sorted(layers.items(), key=lambda kv: -kv[1]))
                  + "</table>")
@@ -1218,9 +1215,9 @@ def view_graph() -> bytes:
     if parts:
         know = lambda p: {x for x in p["nodes"] if not is_media(nodes[x]["subclass"])}  # noqa: E731
         kn = {p["iid"]: know(p) for p in parts}
-        b.append(f"<h2 id='scenes'>장면별 그래프 ({len(parts)})</h2><p class='muted small'>장면마다 그 장면의 덩어리다: 그 장면이 말한 관계"
-                 "(묘사 · 사람이 아는 정보 · 재현 잇기 · 매체 구조)와 그 끝 노드, 그리고 규범 · 장소 계층 · 사료 기준의 관계 가운데 두 끝이 모두 "
-                 "그 장면에 드는 것. 덩어리끼리는 노드를 함께 쓴다(오른쪽에서 둘째 칸). 여러 장면을 함께 보려면 시각화의 장면 거름에서 고른다.</p>"
+        b.append(f"<h2 id='scenes'>장면별 그래프 ({len(parts)})</h2><p class='muted small'>장면마다 그 장면에서 나온 관계와 "
+                 "연결된 노드를 모았습니다. "
+                 "여러 장면을 함께 보려면 시각화에서 장면을 고르세요.</p>"
                  "<table><tr><th>장면</th><th>저작</th><th>지식 노드</th><th>관계</th><th>다른 장면과 함께 쓰는 노드</th><th>보기 · 받기</th></tr>")
         for p in parts:
             others = set().union(*(v for k, v in kn.items() if k != p["iid"])) if len(parts) > 1 else set()
@@ -1242,8 +1239,8 @@ def view_graph() -> bytes:
             use.setdefault(e["target"], set()).add(e["source"])
     reused = [(t, cs) for t, cs in use.items() if len(cs) > 1 and t in nodes and counted(nodes[t])]
     reused.sort(key=lambda x: (-len({st for c in x[1] for st in scene_topic.get(c, [])}), -len(x[1]), nodes[x[0]]["name"]))
-    b.append(f"<h2>여러 씬에 걸쳐 재사용된 노드 ({len(reused)})</h2><p class='muted small'>씬이 늘수록 역사 지식 노드가 "
-             "재사용된다. 주제가 여럿인 것을 앞에 두었다.</p><table><tr><th>노드</th><th>하위 클래스</th>"
+    b.append(f"<h2>여러 장면에 나오는 노드 ({len(reused)})</h2><p class='muted small'>"
+             "여러 주제의 장면에 나오는 노드를 앞에 두었습니다.</p><table><tr><th>노드</th><th>하위 클래스</th>"
              "<th>주제</th><th>씬</th></tr>")
     for t, cs in reused:
         types = sorted({st for c in cs for st in scene_topic.get(c, [])})
@@ -1256,10 +1253,10 @@ def view_graph() -> bytes:
 
 def view_checks() -> bytes:
     chk = read_json(OUT / "check.json")
-    b = ["<h1>점검</h1><p class='muted small'>그래프를 지을 때마다(5단계) 돌리는 점검이다. 오류는 고쳐야 하는 것이고, "
-         "알림은 사람이 볼 것이다.</p>"]
+    b = ["<h1>점검</h1><p class='muted small'>그래프를 만들 때마다 자동으로 확인한 결과입니다. 오류는 고쳐야 하고, "
+         "알림은 살펴보면 됩니다.</p>"]
     if not chk:
-        b.append("<p class='muted'>아직 점검 결과가 없다(분석이 한 번 끝나면 생긴다).</p>")
+        b.append("<p class='muted'>아직 점검 결과가 없습니다. 분석이 한 번 끝나면 생깁니다.</p>")
         return page("점검", "".join(b))
     b.append(f"<p>{E(chk.get('at', '')[:16].replace('T', ' '))} · 스키마 판 {E(str(chk.get('schema_version', '?')))}</p>"
              "<table><tr><th>점검</th><th>결과</th></tr>")
@@ -1335,7 +1332,7 @@ def cut_svg(c: dict) -> str:
                  f'<text x="{lx + 16}" y="22" font-size="11">{cl}</text>')
         lx += 90
     s.append(f'<text x="12" y="{H - 12}" font-size="11" fill="#777">회색 선: 씬 -depicts-> 요소 · 갈색 화살표: 그 밖의 관계(사람이 아는 정보 등) · '
-             f'점선 테두리: 제안 노드(선택지 없음, 수에서 뺌) 또는 depicts 없이 관계로만 닿는 노드</text></svg>')
+             f'점선 테두리: 제안 노드, 또는 depicts 없이 관계로만 닿는 노드</text></svg>')
     return "".join(s)
 
 
@@ -1392,7 +1389,7 @@ def scene_body(iid: str, c: dict, parts: tuple = ("info", "frames", "results")) 
              + f"<div>씬 설명</div><div>{E(sc.get('desc', ''))} <span class='muted small'>(사람이 적은 설명, LLM에는 넣지 않음)</span></div>"
              + human_rows(reg) + "</div>")
     if "frames" in parts:
-        b.append(f"<h2>프레임 ({len(reg.get('images', []))})</h2><p class='muted small'>LLM에는 이 프레임만 보낸다(씬 설명과 사람이 아는 정보는 보내지 않는다).</p><div class='imgs'>")
+        b.append(f"<h2>프레임 ({len(reg.get('images', []))})</h2><p class='muted small'>LLM에는 이 프레임만 보냅니다. 씬 설명과 사람이 아는 정보는 보내지 않습니다.</p><div class='imgs'>")
         for im in reg.get("images", []):
             info = s2img.get(im["index"], {})
             nr = info.get("non_representational", [])
@@ -1403,7 +1400,7 @@ def scene_body(iid: str, c: dict, parts: tuple = ("info", "frames", "results")) 
     if "results" not in parts:
         return "".join(b)
     if c["s3"] and not is_current(c):
-        b.append("<p class='err'>이 장면의 결과는 옛 스키마 판의 것이라 그래프에 싣지 않는다. 위의 '분석 시작'으로 다시 분석하면 결과가 나온다.</p>")
+        b.append("<p class='err'>이 장면의 결과는 옛 스키마 판으로 만든 것이라 그래프에 싣지 않습니다. 위의 ‘분석 시작’으로 다시 분석하세요.</p>")
         return "".join(b)
     if not c["nodes"]:
         return "".join(b)
@@ -1417,7 +1414,7 @@ def scene_body(iid: str, c: dict, parts: tuple = ("info", "frames", "results")) 
         if not ns:
             continue
         b.append(f"<div class='cls' style='border-color:{CLASS_COLOR[cl]}'><h3>{CLASS_KO[cl]} · {sum(1 for n in ns if counted(n))}</h3>"
-                 "<table><tr><th>노드</th><th>하위 클래스</th><th>관찰(LLM)</th><th>확신도</th><th>덧칸</th><th>AKS DB · 레코드</th><th>비고</th></tr>")
+                 "<table><tr><th>노드</th><th>하위 클래스</th><th>관찰(LLM)</th><th>확신도</th><th>추가 칸</th><th>AKS DB · 레코드</th><th>비고</th></tr>")
         for n in ns:
             k, e = dep_by_t.get(n["id"], (None, None))
             obs = e["관찰"] if e else ""
@@ -1427,7 +1424,7 @@ def scene_body(iid: str, c: dict, parts: tuple = ("info", "frames", "results")) 
                 ev = c["s4"].get(n["id"], {})
                 cand = next((x for x in node_candidates(n["id"], ev) if x["url"] == n["aks_url"]), None)
                 if cand:
-                    rec += f" <span class='small'>「{E(cand.get('headword', ''))}」</span>"
+                    rec += f" <span class='small'>‘{E(cand.get('headword', ''))}’</span>"
             row_cls = " class='prop'" if n.get("상태") == "제안" else ""
             conf = conf_badge(e.get("확신도", "")) if e else "<span class=small>depicts 없음</span>"
             if e and (e.get("검증") == "입력 메타" or base.get((e["source"], e["relation"], e["target"])) == "입력 메타"):
@@ -1437,7 +1434,7 @@ def scene_body(iid: str, c: dict, parts: tuple = ("info", "frames", "results")) 
                      f"<td class='small'>{extra_cells(e, c['nodes']) if e else ''}</td>"
                      f"<td>{rec}</td><td class='small muted'>{E(n.get('제안_까닭') or n.get('note', ''))}</td></tr>")
         b.append("</table></div>")
-    b.append(f"<h2>이 씬의 그래프</h2><p class='small'>이 장면에 든 노드와 관계다(장면 덩어리: 이 장면이 말한 관계와, 규범 · 장소 계층 · 사료 기준의 관계 가운데 두 끝이 모두 이 장면에 있는 것). "
+    b.append(f"<h2>이 장면의 그래프</h2><p class='small'>이 장면에 포함된 노드와 관계입니다. "
              f"<a href='{U('/download/tric-kg_' + iid + '.zip')}' download>이 장면만 받기(zip)</a> · "
              f"<a href='{U('/graph/view?scene=' + iid)}'>시각화에서 이 장면만 보기</a></p>" + cut_svg(c))
     nm = lambda i: node_link(i, c["nodes"], show_id=False) if i in c["nodes"] else E(i)
@@ -1451,10 +1448,9 @@ def scene_body(iid: str, c: dict, parts: tuple = ("info", "frames", "results")) 
         b.append("</table>")
     jn, jm = judge_progress(c)
     b.append(f"<h2 id='items'>검수 항목 {len(items)} · 판정 {jn} / {jm}</h2>{progress_bar(iid, c, items, 0)}{LEGEND}"
-             "<p class='muted small'>씬이 요소 하나를 묘사한다는 관계(depicts) "
-             "하나가 검수 항목이다. 판정(일치 · 차이 · 없어야 함 · 근거 없음 · 요소가 틀림, 인물 · 단체 · 사건은 맞는 대상 · 다른 대상 · 근거 없음)은 사람 몫이다. "
-             "항목을 열어 아래쪽 판정 단추로 단다. 선택 = LLM이 닫힌 선택지에서 골랐나(선택지) 아니면 맞는 것이 없어 제안했나(선택지 없음). "
-             "사람이 아는 정보에서 온 것은 검증이 '입력 메타'다.</p><table><tr><th>#</th><th>요소</th><th>확신도</th><th>선택</th><th>근거 이미지</th>"
+             "<p class='muted small'>요소 하나가 검수 항목 하나입니다. "
+             "‘선택지 없음’은 LLM이 맞는 항목을 찾지 못해 새로 제안한 것입니다."
+             "</p><table><tr><th>#</th><th>요소</th><th>확신도</th><th>선택</th><th>근거 이미지</th>"
              "<th>근거 후보</th><th>판정</th><th>검증</th></tr>")
     for k, e in enumerate(items, 1):
         imgs = ", ".join(x.split("-")[-1] for x in (e.get("근거_이미지") or "").split(";") if x)
@@ -1470,7 +1466,7 @@ def scene_body(iid: str, c: dict, parts: tuple = ("info", "frames", "results")) 
     hc = m.get("human_check") or {}
     if hc and not hc.get("same", True):
         b.append(f"<p class='err'>사람이 적은 절차({E(str(hc.get('procedure_name', '')))})와 LLM이 고른 의례"
-                 f"({E(', '.join(hc.get('llm_rituals', [])) or '없음')})가 다르다. 검수에서 본다.</p>")
+                 f"({E(', '.join(hc.get('llm_rituals', [])) or '없음')})가 다릅니다. 검수에서 확인하세요.</p>")
     if m.get("proposals"):
         b.append("<h3>선택지 없음 · 제안</h3><table><tr><th>검수 항목</th><th>제안 노드</th><th>까닭</th><th>새 범주</th><th>다시 찾은 낱말</th></tr>")
         item_of = {}
@@ -1485,7 +1481,7 @@ def scene_body(iid: str, c: dict, parts: tuple = ("info", "frames", "results")) 
                      f"<td class='small'>{E(search_log_text(p.get('search')))}</td></tr>")
         b.append("</table>")
     if m.get("log"):
-        b.append("<h3>매칭에서 알린 것</h3><ul class='small'>" + "".join(f"<li>{E(str(x))}</li>" for x in m["log"]) + "</ul>")
+        b.append("<h3>분석이 남긴 알림</h3><ul class='small'>" + "".join(f"<li>{E(str(x))}</li>" for x in m["log"]) + "</ul>")
     if (DATA / iid / "llm").is_dir():
         b.append(f"<p class='small'><a href='{U(f'/input/{iid}/llm')}'>이 장면에서 LLM에 실제로 보낸 것과 받은 답 보기</a></p>")
     return "".join(b)
@@ -1580,16 +1576,16 @@ def evidence_since(iid: str, e: dict, ev: dict) -> dict | None:
         return None
     a = st.attach_after(e["target"], int(j.get("n") or 0))
     if a:
-        return {"t": a.get("t", ""), "what": f"{josa(a.get('by', ''), '이/가')} AKS 레코드 「{a.get('headword', '')}」"
-                                             f"{particle(a.get('headword', ''), '을/를')} 붙였다"}
+        return {"t": a.get("t", ""), "what": f"{josa(a.get('by', ''), '이/가')} AKS 레코드 ‘{a.get('headword', '')}’"
+                                             f"{particle(a.get('headword', ''), '을/를')} 붙였습니다"}
     added = input_added()
     for x in ev.get("candidates", []):
         m = _VIA_INPUT.match(x.get("via") or "")
         if m and x.get("opened") is True and added.get(m.group(1), "") > j.get("t", ""):
-            return {"t": added[m.group(1)], "what": f"근거 자료 {m.group(1)}의 주소 목록에 이 요소의 레코드가 있다"}
+            return {"t": added[m.group(1)], "what": f"근거 자료 {m.group(1)}의 주소 목록에 이 요소의 레코드가 있습니다"}
     for x in ev.get("texts", []):
         if added.get(x.get("input", ""), "") > j.get("t", ""):
-            return {"t": added[x["input"]], "what": f"근거 자료 {x['input']}의 글에 이 요소의 이름이 나온다"}
+            return {"t": added[x["input"]], "what": f"근거 자료 {x['input']}의 글에 이 요소의 이름이 나옵니다"}
     return None
 
 
@@ -1625,16 +1621,16 @@ def round_candidates(m: dict, el_index) -> list[tuple[int, list]]:
 
 
 JUDGE_HELP = {
-    "판정": [("일치", "이 요소가 맞고, 모습이 근거와 맞는다."),
-             ("차이", "이 요소는 맞는데 근거와 다른 데가 있다. 무엇이 다른지 적는다."),
-             ("없어야 함", "LLM은 맞게 봤으나 이 장면(그 때 · 그 일 · 그 자리)에 있으면 안 된다. 무엇에 비추어서인지 적는다."),
-             ("근거 없음", "이 요소는 맞는데 비교할 근거를 찾지 못했다."),
-             ("요소가 틀림", "화면의 것은 이 요소가 아니다(LLM이 잘못 알아봄). 무엇으로 보이는지 적거나 아래에서 맞는 노드로 바꾼다.")],
-    "정체 확인": [("일치", "화면의 대상이 이 인물 · 단체 · 사건이 맞다."),
-                  ("차이", "다른 대상이다. 누구(무엇)인지 적는다."),
-                  ("근거 없음", "이 대상인지 가릴 근거를 찾지 못했다.")],
+    "판정": [("일치", "이 요소가 맞고, 모습이 근거와 맞습니다."),
+             ("차이", "이 요소는 맞는데 근거와 다른 데가 있습니다. 무엇이 다른지 적어 주세요."),
+             ("없어야 함", "LLM은 맞게 봤지만 이 장면의 시기, 장소, 상황에 맞지 않습니다. 어느 사료나 규범, 시기에 어긋나는지 적어 주세요."),
+             ("근거 없음", "이 요소는 맞는데 비교할 근거를 찾지 못했습니다."),
+             ("요소가 틀림", "화면의 것은 이 요소가 아닙니다(LLM이 잘못 알아봄). 무엇으로 보이는지 적거나 아래에서 맞는 노드로 바꾸세요.")],
+    "정체 확인": [("일치", "화면의 대상이 바로 이 인물(단체, 사건)입니다."),
+                  ("차이", "다른 대상입니다. 누구(무엇)인지 적어 주세요."),
+                  ("근거 없음", "이 대상인지 가릴 근거를 찾지 못했습니다.")],
 }
-MEMO_HINT = {"차이": "무엇이 다른지", "없어야 함": "무엇(사료 · 규범 · 시기)에 비추어 있으면 안 되는지", "요소가 틀림": "화면의 것이 무엇으로 보이는지"}
+MEMO_HINT = {"차이": "무엇이 다른지", "없어야 함": "어느 사료, 규범, 시기에 어긋나는지", "요소가 틀림": "화면의 것이 무엇으로 보이는지"}
 
 
 def particle(word, pair: str) -> str:
@@ -1650,7 +1646,7 @@ def review_key(iid: str, e: dict) -> tuple:
 def judge_history(rows: list[dict], kind: str | None, what: str) -> str:
     if not rows:
         return ""
-    out = [f"<p class='small'>{what} 이력 {len(rows)}건(마지막 것이 그래프에 든다)</p><table>"
+    out = [f"<p class='small'>{what} 이력 {len(rows)}건(마지막 것이 그래프에 반영됨)</p><table>"
            "<tr><th>#</th><th>때</th><th>누가</th><th>값</th><th>메모</th></tr>"]
     for i, r in reversed(list(enumerate(rows, 1))):
         v = r.get("value")
@@ -1667,7 +1663,7 @@ def source_badge(via: str) -> str:
     """AKS 근거가 어디에서 왔나(결정 40의 4): 덤프에서 고름 · 자동 검색 · 사람이 올림."""
     via = via or ""
     if via.startswith("사람이 붙임"):
-        return (f"<span class='badge b-확실' title='{E(via)}. 사람이 AKS에서 찾아 주소를 붙였고, 서버가 그 주소를 열어 표제어를 확인했다'>"
+        return (f"<span class='badge b-확실' title='{E(via)}. 사람이 AKS에서 찾아 주소를 붙였고, 서버가 그 주소를 열어 표제어를 확인했습니다'>"
                 "사람이 붙임</span>")
     m = re.match(r"근거 입력 ([A-Z]\d-\d{2}(?:-\d{1,2})?)", via)
     if m:
@@ -1676,7 +1672,7 @@ def source_badge(via: str) -> str:
     if via.startswith("3단계 선택") and "조선왕조실록사전" not in via:
         return "<span class='badge' title='받아 둔 AKS 덤프의 표제어 가운데서 분석이 고른 사전 항목'>덤프에서 고름</span>"
     if via:
-        return f"<span class='badge' title='분석이 민백 검색 · 실록사전에 이름으로 물어 찾은 항목. {E(via)}'>자동 검색</span>"
+        return f"<span class='badge' title='분석이 민백 검색이나 실록사전에 이름으로 물어 찾은 항목. {E(via)}'>자동 검색</span>"
     return ""
 
 
@@ -1702,7 +1698,7 @@ def clean_excerpt(x: str, n: int = 150) -> str:
     return x[:n] + ("…" if len(x) > n else "")
 
 
-LEGEND = ("<div class='plegend'><span>칸 하나가 검수 항목 하나다. 누르면 그 항목으로 간다.</span>"
+LEGEND = ("<div class='plegend'><span>칸 하나가 검수 항목 하나입니다.</span>"
           "<span><i style='background:#7dbb88'></i>일치</span><span><i style='background:#dc8b82'></i>차이</span>"
           "<span><i style='background:#e3a35c'></i>없어야 함</span>"
           "<span><i style='background:#b3b3b3'></i>근거 없음</span><span><i style='background:#9a72b8'></i>요소가 틀림</span>"
@@ -1721,7 +1717,7 @@ def progress_bar(iid: str, c: dict, items: list[dict], now: int) -> str:
         elif v:
             cls, txt = "v-" + v.replace(" ", ""), reviews.label(kind, v)
             if v == "근거 없음" and evidence_since(iid, e, c["s4"].get(e["target"], {})):
-                cls, txt = cls + " redo", "근거 없음으로 판정한 뒤에 근거가 생겼다. 다시 판정한다"
+                cls, txt = cls + " redo", "근거 없음으로 판정한 뒤에 근거가 생겼습니다. 다시 판정하세요."
         else:
             cls, txt = "todo", "아직 판정하지 않음"
         tip = E(f"{i}. {t.get('name', e['target'])}: {txt}")
@@ -1734,11 +1730,11 @@ def claim_form(iid: str, who: str, back: str) -> str:
     """장면 맡기 · 놓기(결정 40의 5). 잠금이 아니라 표시다."""
     s = session()
     if s and who == s.alias:
-        txt, btn, val = "이 장면의 검수는 내가 맡았다", "놓기", "0"
+        txt, btn, val = "내가 검수를 맡은 장면", "놓기", "0"
     elif who:
-        txt, btn, val = f"이 장면의 검수는 {josa(who, '이/가')} 맡았다", "내가 가져오기", "1"
+        txt, btn, val = f"{josa(who, '이/가')} 검수를 맡은 장면", "내가 가져오기", "1"
     else:
-        txt, btn, val = "이 장면의 검수는 아직 아무도 맡지 않았다", "내가 맡기", "1"
+        txt, btn, val = "아직 아무도 검수를 맡지 않은 장면", "내가 맡기", "1"
     return (f"<form method='post' action='{U('/input/' + iid + '/claim')}' class='inline who-claim'>{csrf_field()}"
             f"<input type='hidden' name='take' value='{val}'><input type='hidden' name='back' value='{E(back)}'>"
             f"<span class='muted'>{E(txt)}</span> <button type='submit' class='quiet'>{btn}</button></form>")
@@ -1782,9 +1778,9 @@ def evidence_pane(e: dict, t: dict, ev: dict, pickable: bool) -> str:
                 else f"<b>{head}</b> <span class='badge b-none'>주소가 열리지 않아 고를 수 없음</span>")
         marks = " ".join(vias.get(u, []))
         if x.get("hanja_differs") in (True, "True"):
-            marks += " <span class='badge b-none' title='사전 항목의 한자가 분석이 적은 한자와 다르다. 소리만 같은 다른 낱말일 수 있다'>한자 다름</span>"
+            marks += " <span class='badge b-none' title='사전 항목의 한자가 분석이 적은 한자와 다릅니다. 소리만 같은 다른 낱말일 수 있습니다'>한자 다름</span>"
         if x.get("headword_differs"):
-            marks += " <span class='badge b-none' title='붙인 레코드의 표제어가 이 요소의 이름과 다르다. 사람이 같은 대상이라고 보고 붙였다'>표제어 다름</span>"
+            marks += " <span class='badge b-none' title='붙인 레코드의 표제어가 이 요소의 이름과 다릅니다. 사람이 같은 대상이라고 보고 붙였습니다'>표제어 다름</span>"
         if u == machine:
             marks += " <span class='badge' title='사람이 고르기 전에 분석이 근거로 삼은 것'>자동으로 고른 것</span>"
         if p is not None and p["value"] == u:
@@ -1797,25 +1793,25 @@ def evidence_pane(e: dict, t: dict, ev: dict, pickable: bool) -> str:
     b = ["<div class='pane' id='evidence'><h3>비교할 근거: AKS 사전 항목</h3>"]
     if rows:
         if pickable:
-            b.append("<p class='small muted'>제목을 눌러 원문을 열어 본다. 이 요소에 맞는 항목 하나를 골라 둔다(판정과 함께 저장된다).</p>")
+            b.append("<p class='small muted'>이 요소에 맞는 항목 하나를 고르세요. 판정과 함께 저장됩니다.</p>")
             on = p is not None and p["value"] == ""
             rows.append(f"<label class='cand'><input type='radio' name='pick' value='none' form='judge-form'{' checked' if on else ''}> "
-                        "이 가운데 맞는 것이 없다</label>")
+                        "이 가운데 맞는 것 없음</label>")
         b.append("".join(rows))
         if pickable:
-            b.append("<p class='small muted'>고른 근거는 이 요소가 나오는 다른 장면에도 함께 쓰인다.</p>")
+            b.append("<p class='small muted'>고른 근거는 이 요소가 나오는 다른 장면에도 함께 쓰입니다.</p>")
     else:
-        b.append("<p><span class='badge b-none'>근거 후보 없음</span> 사전에서 이름이 같은 항목을 찾지 못했다. "
-                 "아래 글이나 사진으로도 가릴 수 없으면 '근거 없음'으로 판정한다.</p>")
+        b.append("<p><span class='badge b-none'>근거 후보 없음</span> 사전에서 이름이 같은 항목을 찾지 못했습니다. "
+                 "아래 글이나 사진으로도 가릴 수 없으면 ‘근거 없음’으로 판정하세요.</p>")
     if pickable:
-        b.append(f"<p class='small'>맞는 항목이 여기에 없으면 <a href='{U('/review/evidence/' + nid)}'>이 요소의 근거를 찾아 붙인다</a>"
-                 "(AKS 레코드 주소를 붙이거나 글 · 사진을 근거 자료로 올린다). 지금은 '근거 없음'으로 판정하고 넘어가도 된다. "
-                 "근거 찾기 목록에 남는다.</p>")
+        b.append(f"<p class='small'>맞는 항목이 없으면 <a href='{U('/review/evidence/' + nid)}'>이 요소의 근거 찾기</a>에서 "
+                 "AKS 레코드 주소를 붙이거나 글, 사진을 근거 자료로 올리세요. 지금은 ‘근거 없음’으로 판정하고 넘어가도 됩니다. "
+                 "이 요소는 근거 찾기 목록에 남습니다.</p>")
     b.append("</div>")
     if ev.get("texts"):
         b.append("<div class='pane'><h3>근거 자료의 글에 이 이름이 나온 곳</h3>")
         for x in ev["texts"]:
-            name = f"{E(x['db'])} 「{E(x['title'])}」"
+            name = f"{E(x['db'])} ‘{E(x['title'])}’"
             link = (f"<a href='{H(x['url'])}' target='_blank' rel='noopener noreferrer'>{name} 열어 보기</a>" if x.get("opened")
                     else f"{name} <span class='badge b-none'>주소가 열리지 않음</span>")
             b.append(f"<p>{link} <a class='badge b-meta' href='{U('/input/' + x['input'])}' title='사람이 올린 근거 자료 {E(x['input'])}의 글'>"
@@ -1845,20 +1841,20 @@ def judge_panel(iid: str, k: int, e: dict, t: dict, kind: str, c: dict, items: l
                    + (f" <span class='small'>메모: {E(cur['memo'])}</span>" if cur.get("memo") else "")
                    + " <button type='submit' name='value' value='지우기' class='quiet' form='judge-form'>판정 지우기</button></p>")
     nxt = next_item(c, items, k)
-    after = "저장하면 다음 항목으로 넘어간다." if nxt else "이 장면의 마지막 미판정 항목이다."
+    after = "저장하면 다음 항목으로 넘어갑니다." if nxt else "이 장면의 마지막 미판정 항목입니다."
     hint = "차이" if kind == "판정" else "다른 대상"
     return (f"<form method='post' action='{U(f'/input/{iid}/item/{k}/judge')}' class='judge judge-form' id='judge-form'>"
             f"<input type='hidden' name='csrf' value='{E(s.csrf) if s else ''}'>"
             f"<input type='hidden' name='source' value='{E(e['source'])}'><input type='hidden' name='relation' value='{E(e['relation'])}'>"
             f"<input type='hidden' name='target' value='{E(e['target'])}'>"
             f"<input type='hidden' name='seen' value='{st.last_n(key) if st else 0}'>"
-            f"<h2 id='judge'>{'정체 확인' if kind == '정체 확인' else '판정'} <span class='small muted'>하나를 누르면 저장된다(키보드 1~{len(btns)}). "
-            f"{after} 누가 판정했는지 남고, 언제든 고칠 수 있다.</span></h2>"
+            f"<h2 id='judge'>{'정체 확인' if kind == '정체 확인' else '판정'} <span class='small muted'>누르면 바로 저장됩니다(키보드 1~{len(btns)}). "
+            f"{after} 누가 판정했는지 남고, 언제든 고칠 수 있습니다.</span></h2>"
             f"{now_txt}<div class='jbtns'>{''.join(btns)}</div>"
             f"<details class='memo' id='memo'><summary>메모 적기({E(hint)}"
-            + (" · 없어야 함 · 요소가 틀림" if kind == "판정" else "") + "에는 꼭 적는다)</summary>"
+            + (", 없어야 함, 요소가 틀림" if kind == "판정" else "") + "에는 꼭 적어 주세요)</summary>"
             f"<textarea name='memo' maxlength='{reviews.MEMO_MAX}' placeholder='이 판정에 붙는 메모. 근거가 경향만 말하면(예: 많이 입었다) "
-            "차이로 적되 오류라고 단정하지 않는다'></textarea><div id='memo-go'></div></details></form>")
+            "차이로 적되 오류라고 단정하지 마세요'></textarea><div id='memo-go'></div></details></form>")
 
 
 def view_conflict(iid: str, k: int, name: str, kind: str, other: dict, form: dict) -> bytes:
@@ -1869,9 +1865,9 @@ def view_conflict(iid: str, k: int, name: str, kind: str, other: dict, form: dic
     keep = "".join(f"<input type='hidden' name='{E(n)}' value='{E(form.get(n, ''))}'>"
                    for n in ("source", "relation", "target", "value", "memo", "pick") if form.get(n))
     back = f"/input/{iid}/item/{k}"
-    body = (f"<h1>저장하지 않았다: 그사이 다른 사람이 판정했다</h1>"
-            f"<p>항목 {k} 「{E(name)}」{particle(name, '을/를')} 내가 화면을 연 뒤에 <b>{E(other.get('by', ''))}</b>{particle(other.get('by', ''), '이/가')} "
-            "판정했다. 내 판정으로 덮지 않고 멈췄다.</p>"
+    body = (f"<h1>저장하지 않았습니다: 그사이 다른 사람이 판정했습니다</h1>"
+            f"<p>항목 {k} ‘{E(name)}’{particle(name, '을/를')} 내가 화면을 연 뒤에 <b>{E(other.get('by', ''))}</b>{particle(other.get('by', ''), '이/가')} "
+            "판정했습니다. 내 판정으로 덮어쓰지 않았습니다.</p>"
             "<div class='kv'>"
             f"<div>{E(other.get('by', ''))}의 판정</div><div><b>{E(theirs)}</b> <span class='small muted'>{E(other.get('t', '')[:16].replace('T', ' '))}</span>"
             + (f"<br><span class='small'>메모: {E(other['memo'])}</span>" if other.get("memo") else "") + "</div>"
@@ -1881,8 +1877,8 @@ def view_conflict(iid: str, k: int, name: str, kind: str, other: dict, form: dic
             f"<input type='hidden' name='seen' value='{int(other.get('n') or 0)}'>{keep}"
             "<button type='submit' class='btn'>그래도 내 판정으로 저장</button> "
             f"<a class='btn ghost' href='{U(back)}'>저장하지 않고 항목으로 돌아가기</a></form>"
-            "<p class='muted small'>둘 다 기록에는 남고, 마지막 것이 그래프에 든다.</p>")
-    return page("판정이 겹쳤다", body)
+            "<p class='muted small'>두 판정 모두 기록에 남고, 나중에 저장한 것이 그래프에 반영됩니다.</p>")
+    return page("판정 겹침", body)
 
 
 def view_item(iid: str, k: int) -> bytes | None:
@@ -1912,31 +1908,31 @@ def view_item(iid: str, k: int) -> bytes | None:
          f"<div class='inav'>{prev}<b>항목 {k} / {n}</b>{nxt}<span class='muted small'>이 장면의 판정 {jn} / {jm}</span>"
          f"<span class='sp'></span>{claim_form(iid, _req.app.claims.who(iid), here)}</div>"]
     # 물음 한 줄
-    nm = f"<b>「{E(name)}」</b>" + (f" {E(t['hanja'])}" if t.get("hanja") else "") + f" <span class='muted'>({E(subn)})</span>"
+    nm = f"<b>‘{E(name)}’</b>" + (f" {E(t['hanja'])}" if t.get("hanja") else "") + f" <span class='muted'>({E(subn)})</span>"
     if kind == "정체 확인":
         b.append(f"<h1 class='ask'>이 장면에 나온 대상은 {nm}입니까?</h1>")
     elif kind:
         linked = XUI.linked_exemplars(iid)
         b.append(f"<h1 class='ask'>이 장면에 나온 것은 {nm}입니까? 그렇다면 아래 "
-                 + ("사료 기준 · 근거와" if linked else "근거와") + " 맞습니까?</h1>")
+                 + ("사료 기준과 근거에" if linked else "근거에") + " 맞습니까?</h1>")
     else:
-        b.append(f"<h1 class='ask'>분석이 이 장면에서 찾은 것: {nm}</h1><p class='def'>{E(josa(subn, '은/는'))} 판정하지 않는 종류다. 보기만 한다.</p>")
+        b.append(f"<h1 class='ask'>분석이 이 장면에서 찾은 것: {nm}</h1><p class='def'>{E(josa(subn, '은/는'))} 판정하지 않는 종류입니다.</p>")
     b.append(RUI.item_note(iid, e, c, items))  # v0.6.0: 맞는 노드로 바꿨다 · 바꿔 고른 항목이다
     eff = t.get("aks_url", "") or ""
     cand = next((x for x in node_candidates(e["target"], ev) if x.get("url") == eff), None) if eff else None
     notes = []
     since = evidence_since(iid, e, ev) if kind else None
     if since:
-        b.append(f"<p class='note'><b>근거가 생겼다: 다시 판정한다.</b> 이 항목을 근거 없음으로 판정한 뒤에 {E(since['what'])}"
-                 f"({E(since['t'][5:16].replace('T', ' '))}). 아래 근거를 열어 보고 판정 단추를 다시 누른다. "
-                 "그래도 비교할 근거가 못 되면 다시 근거 없음을 누른다(그러면 이 표시는 없어진다).</p>")
+        b.append(f"<p class='note'><b>근거가 생겼습니다.</b> 이 항목을 근거 없음으로 판정한 뒤에 {E(since['what'])}"
+                 f"({E(since['t'][5:16].replace('T', ' '))}). 아래 근거를 열어 보고 다시 판정하세요. "
+                 "그래도 비교할 근거가 못 되면 근거 없음을 다시 누르세요. 그러면 이 표시가 없어집니다.</p>")
     gloss = clean_excerpt((cand.get("excerpt") or dump_gloss(cand.get("headword", ""), eff)) if cand else "", 160)
     if gloss:
         notes.append(f"사전의 뜻({E(cand.get('db', ''))}): {E(gloss)}")
     if t.get("상태") == "제안":
-        notes.append("<span class='badge b-prop'>제안</span> 사전에서 맞는 항목을 찾지 못해 분석이 새로 제안한 이름이다"
+        notes.append("<span class='badge b-prop'>제안</span> 사전에서 맞는 항목을 찾지 못해 분석이 새로 제안한 이름입니다"
                      + (f"(까닭: {E(t['제안_까닭'])})" if t.get("제안_까닭") else "")
-                     + f". <a href='{U('/proposals/' + e['target'])}'>이 제안을 처리하기(합치기 · 정식으로 · 버리기)</a>")
+                     + f". <a href='{U('/proposals/' + e['target'])}'>이 제안 처리하기</a>")
     if notes:
         b.append("<p class='def'>" + "<br>".join(notes) + "</p>")
     # 재료를 나란히: 왼쪽 장면의 프레임(과 유물 사진), 오른쪽 LLM이 본 것과 근거
@@ -1944,11 +1940,11 @@ def view_item(iid: str, k: int) -> bytes | None:
     from_human = e.get("검증") == "입력 메타" or base_verify(c["s3"]).get((e["source"], e["relation"], e["target"])) == "입력 메타"
     left = ["<div><h2>장면의 프레임</h2>"]
     if shown:
-        left.append(f"<p class='small muted'>분석이 이 요소를 봤다고 가리킨 프레임 {len(shown)}장이다. 누르면 크게 열린다.</p>")
+        left.append(f"<p class='small muted'>분석이 이 요소를 찾은 프레임 {len(shown)}장</p>")
     else:
         shown = list(imgs.values())
-        left.append("<p class='small muted'>" + ("사람이 자료를 올릴 때 적은 정보라 가리킨 프레임이 없다. " if from_human else "")
-                    + f"이 장면의 프레임 {len(shown)}장이다. 누르면 크게 열린다.</p>")
+        left.append("<p class='small muted'>" + ("사람이 자료를 올릴 때 적은 정보라 가리킨 프레임이 없습니다. " if from_human else "")
+                    + f"이 장면의 프레임 {len(shown)}장</p>")
     left.append(f"<div class='imgs big{' one' if len(shown) == 1 else ''}'>")
     for im in shown:
         left.append(f"<figure><a href='{img_url(iid, im['file'])}' target='_blank'><img src='{img_url(iid, im['file'])}'></a>"
@@ -1956,20 +1952,19 @@ def view_item(iid: str, k: int) -> bytes | None:
     left.append("</div>")
     photos = IUI.item_photos(e["target"], name)  # v0.6.0: 이 노드에 이은 그림이 먼저, 이름이 같은 유물 사진이 뒤에
     if photos:
-        left.append("<h2>비교할 그림</h2><p class='small muted'>사람이 올린 근거 자료의 그림이다(이 노드에 이은 것, 이름이 같은 유물 사진). "
-                    "프레임과 나란히 본다. 누르면 크게 열린다.</p><div class='imgs big photos'>")
+        left.append("<h2>비교할 그림</h2><p class='small muted'>사람이 올린 근거 자료의 그림입니다.</p><div class='imgs big photos'>")
         for x in photos:
             src = x.get("page") or x.get("url")
-            cap = (f"<a href='{U('/input/' + x['input'])}'>{E(x['input'])}</a> 「{E(x['title'])}」"
+            cap = (f"<a href='{U('/input/' + x['input'])}'>{E(x['input'])}</a> ‘{E(x['title'])}’"
                    + (f" · <a href='{H(src)}' target='_blank' rel='noopener noreferrer'>출처</a>" if src else "")
-                   + (" <span class='small muted'>(이름이 같은 사진)</span>" if x.get("by_name") else " <span class='small muted'>(이 노드에 이은 그림)</span>"))
+                   + (" <span class='small muted'>(이름이 같은 사진)</span>" if x.get("by_name") else " <span class='small muted'>(이 노드에 연결한 그림)</span>"))
             u_ = img_url(x['input'], 'input/' + x['file'])
             left.append(f"<figure><a href='{u_}' target='_blank'><img src='{u_}' loading='lazy'></a><figcaption>{cap}</figcaption></figure>")
         left.append("</div>")
     left.append("</div>")
     obs = ["<div class='pane'><h3>" + ("사람이 적은 정보" if from_human else "LLM이 본 것") + "</h3>"]
     if from_human:
-        obs.append("<p>자료를 올린 사람이 '사람이 아는 정보'에 적은 것이다. LLM이 화면에서 찾은 것이 아니다.</p>")
+        obs.append("<p>자료를 올린 사람이 ‘사람이 아는 정보’에 적은 내용입니다. LLM이 화면에서 찾은 것이 아닙니다.</p>")
     if e.get("관찰"):
         obs.append(f"<p class='obs'>{E(e['관찰'])}</p>")
     extra = [("LLM의 확신도", conf_badge(e.get("확신도", ""))), ("색", E((e.get("색") or "").replace(";", " · "))),
@@ -1999,18 +1994,18 @@ def view_item(iid: str, k: int) -> bytes | None:
                  if pk is not None else "")
         b.append(f"<details class='fold'><summary>자세히: 이 항목의 판정 · 근거 이력 ({len(jh) + len(eh)})</summary>"
                  f"{judge_history(jh, kind, '판정')}{judge_history(eh, None, '근거 고르기')}{reset}</details>")
-    d = ["<details class='fold'><summary>자세히: 분석 기록(관계의 칸 · 요소 식별 · 닫힌 선택지 · 근거 후보)</summary>"]
+    d = ["<details class='fold'><summary>자세히: 분석 기록</summary>"]
     rows = [("관계", f"씬 {E(sc.get('id', ''))} · ekc:depicts → {node_link(e['target'], c['nodes'])} ({E(subn)})"),
             ("선택", E(e.get("선택", "")) + (" <span class='muted small'>(닫힌 선택지에서 고름)</span>" if e.get("선택") == "선택지" else "")),
             ("판정", E(reviews.label(kind, e.get("판정", ""))) if e.get("판정") else "<span class=muted>미판정</span>"),
             ("검증", E(e.get("검증", ""))), ("근거", aks_link(e["근거"]) if (e.get("근거") or "").startswith("http") else E(e.get("근거", ""))),
             ("근거 상태", E(e.get("근거_상태", ""))), ("층", E(e.get("층", ""))), ("출처(자료)", E(e.get("출처", "")))]
     if t.get("상태") == "제안":
-        rows += [("노드 상태", "<span class='badge b-prop'>제안</span> 선택지 없음으로 들어옴(점선, 수에서 뺌)"),
+        rows += [("노드 상태", "<span class='badge b-prop'>제안</span> 선택지에 맞는 것이 없어 제안한 노드(점선, 수에서 뺌)"),
                  ("제안 까닭", E(t.get("제안_까닭", ""))), ("새 범주", E(t.get("제안_범주", ""))), ("다시 찾은 낱말", E(t.get("찾은_낱말", "")))]
-    d.append("<h3>관계의 칸(그래프에 드는 값)</h3><div class='kv'>" + "".join(f"<div>{a}</div><div>{v}</div>" for a, v in rows if v) + "</div>")
+    d.append("<h3>그래프에 들어가는 값</h3><div class='kv'>" + "".join(f"<div>{a}</div><div>{v}</div>" for a, v in rows if v) + "</div>")
     if els:
-        d.append("<h3>요소 식별(2단계)에서 받은 것</h3><table><tr><th>LLM이 적은 이름</th><th>다른 후보 명칭</th><th>누가 입거나 씀</th>"
+        d.append("<h3>요소 식별에서 받은 것</h3><table><tr><th>LLM이 적은 이름</th><th>다른 후보 명칭</th><th>누가 입거나 씀</th>"
                  "<th>매칭</th><th>선택</th><th>LLM 메모</th></tr>")
         for x in els:
             d.append(f"<tr><td>{E(x['name'])}{' ' + E(x['hanja']) if x.get('hanja') else ''}</td><td>{E(', '.join(x.get('alternatives', [])))}</td>"
@@ -2019,7 +2014,7 @@ def view_item(iid: str, k: int) -> bytes | None:
         d.append("</table>")
         for x in els:
             for rnd, cands in round_candidates(c["s3"], x.get("index")):
-                d.append(f"<h3>개념 매칭(3단계) {rnd}차에 보인 닫힌 선택지 ({len(cands)}) · 요소 「{E(x['name'])}」</h3>"
+                d.append(f"<h3>개념 매칭 {rnd}차에 보인 닫힌 선택지 ({len(cands)}) · 요소 ‘{E(x['name'])}’</h3>"
                          "<table><tr><th>출처</th><th>이름</th><th>범주</th><th>정의 한 줄</th></tr>")
                 for cd in cands:
                     nmh = E(cd.get("name", "")) + (f"({E(cd['hanja'])})" if cd.get("hanja") else "")
@@ -2029,8 +2024,8 @@ def view_item(iid: str, k: int) -> bytes | None:
                 d.append("</table>")
     cands = node_candidates(e["target"], ev)
     if cands:
-        d.append("<h3>근거 후보(4단계)가 찾은 것과 사람이 붙인 것</h3><p class='muted small'>주소를 실제로 열어(HTTP 200) 표제어가 이름과 같은 것만 둔다. "
-                 "3단계가 고른 사전 항목이 있으면 그것을 먼저 연다. 사람이 붙인 것은 표제어가 달라도 둔다.</p>"
+        d.append("<h3>근거 후보 단계에서 찾은 것과 사람이 붙인 것</h3><p class='muted small'>주소가 열리고 표제어가 이름과 같은 항목만 보여 줍니다. "
+                 "사람이 붙인 것은 표제어가 달라도 보여 줍니다.</p>"
                  "<table><tr><th>DB</th><th>표제어</th><th>정의 · 앞부분</th><th>열림</th><th>찾은 길</th></tr>")
         for x in cands:
             d.append(f"<tr><td>{E(x.get('db', ''))}</td><td><a href='{H(x['url'])}' target='_blank' rel='noopener noreferrer'>{E(x.get('headword', ''))}"
@@ -2039,7 +2034,7 @@ def view_item(iid: str, k: int) -> bytes | None:
         d.append("</table>")
     if (DATA / iid / "llm").is_dir():
         d.append(f"<p><a href='{U(f'/input/{iid}/llm')}'>이 장면에서 LLM에 실제로 보낸 것과 받은 답 보기</a> "
-                 f"<span class='muted small'>(지시문의 틀은 <a href='{U('/help/steps')}'>안내 &gt; 세부 절차</a>에 있다)</span></p>")
+                 f"<span class='muted small'>(지시문의 틀은 <a href='{U('/help/steps')}'>안내 &gt; 세부 절차</a>에 있습니다)</span></p>")
     d.append("</details>")
     b.append("".join(d))
     return page(f"{iid} 항목 {k}: {name}", "".join(b))
@@ -2084,8 +2079,8 @@ def view_node(nid: str) -> bytes | None:
         n = {"id": nid, "class": cn.get("class", ""), "subclass": cn.get("subclass", ""), "name": cn.get("name", ""),
              "hanja": cn.get("hanja", ""), "aks_url": "", "상태": cn.get("status", ""),
              # 사람이 만든 노드는 쓰이지 않아도 그래프에 든다(v0.7.0). 방금 만들어 판정 반영 작업이 아직 넣지 않은 때만 여기에 온다
-             "note": ("그래프에 아직 넣지 않음(판정 반영 작업이 곧 넣는다. 새로 고쳐 본다)" if cn.get("made")
-                      else "등록부에만 있음(이번 출력의 씬에는 쓰이지 않음)")}
+             "note": ("그래프에 아직 반영되지 않음(곧 자동으로 반영되니 새로 고침해 보세요)" if cn.get("made")
+                      else "지금 그래프의 어느 장면에도 쓰이지 않음")}
     scenes = scene_index()
     if n["subclass"] in ("scene", "컷") and nid in scenes:
         return None  # 씬은 씬 화면으로(라우터가 돌린다)
@@ -2145,7 +2140,7 @@ def view_node(nid: str) -> bytes | None:
         for e in other[:300]:
             b.append(f"<tr><td>{node_link(e['source'], nodes, False)}</td><td>{E(e['relation'])}</td><td>{node_link(e['target'], nodes, False)}</td>"
                      f"<td class='small'>{E(e.get('층', ''))}</td><td class='small'>{E(e.get('검증', ''))}</td></tr>")
-        b.append("</table>" + ("<p class='muted small'>300행까지만 보인다.</p>" if len(other) > 300 else ""))
+        b.append("</table>" + ("<p class='muted small'>300행까지만 보입니다.</p>" if len(other) > 300 else ""))
     b.append(XUI.node_extra(nid, n))
     b.append(f"<p class='small'><a href='{U('/sparql')}?node={E(urllib.parse.quote(nid))}'>이 노드를 SPARQL로</a></p>")
     return page(f"{nid} {n['name']}", "".join(b))
@@ -2169,14 +2164,14 @@ def use_links(uses: list[tuple]) -> str:
 def registry_blocked() -> str:
     """등록부를 지금 고칠 수 없으면 그 까닭(분석이 등록부를 쓰는 중일 수 있다)."""
     if any(j["state"] == "도는 중" for j in _req.app.jobs.all()):
-        return "지금 도는 작업이 있다. 분석이 노드 목록을 쓰는 중일 수 있어, 그 작업이 끝난 뒤에 한다(보통 몇 초에서 몇 분)."
+        return "지금 진행 중인 작업이 있습니다. 끝난 뒤에 다시 하세요(보통 몇 초에서 몇 분)."
     return ""
 
 
-LLM_FILES = [("02_identify", "2단계 요소 식별", "프레임을 보고 요소를 찾는다"), ("02_ocr", "2단계 글 읽기(문헌 쪽)", "문헌 쪽의 글을 옮긴다"),
-             ("03_match", "3단계 개념 매칭(1차)", "요소마다 닫힌 선택지에서 같은 대상을 고른다"),
-             ("03_match_2", "3단계 개념 매칭(한 번 더)", "1차에서 못 찾은 요소를 다시 찾은 선택지로 한 번 더 묻는다"),
-             ("06_norm", "6단계 규범 관계", "근거 글에서 일반 규칙을 읽는다")]
+LLM_FILES = [("02_identify", "요소 식별", "프레임을 보고 요소를 찾습니다"), ("02_ocr", "글 읽기(문헌 쪽 이미지)", "문헌 쪽 이미지의 글을 옮깁니다"),
+             ("03_match", "개념 매칭(1차)", "요소마다 닫힌 선택지에서 같은 대상을 고릅니다"),
+             ("03_match_2", "개념 매칭(한 번 더)", "1차에서 못 찾은 요소를 다시 찾은 선택지로 한 번 더 묻습니다"),
+             ("06_norm", "규범 관계", "근거 글에서 일반 규칙을 읽습니다")]
 
 
 def view_llm(iid: str) -> bytes | None:
@@ -2186,9 +2181,8 @@ def view_llm(iid: str) -> bytes | None:
         return None
     reg = read_json(DATA / iid / "01_register.json") or {}
     b = [f"<p class='small'><a href='{U('/input/' + iid)}'>{E(iid)} {E(reg.get('title', ''))}</a> › LLM에 보낸 것과 받은 답</p>"
-         f"<h1>{E(iid)}: LLM에 실제로 보낸 것과 받은 답</h1><p class='muted'>이 자료를 분석할 때 LLM을 부른 기록이다. 부를 때마다 "
-         "맡은 일(시스템 지시) · 요청 글 · 함께 보낸 이미지 · 답의 꼴을 보내고, 그 꼴에 맞춘 답을 받는다. 지시문의 틀과 단계마다 하는 일은 "
-         f"<a href='{U('/help/steps')}'>안내 &gt; 세부 절차</a>에 있다. 사람이 적은 씬 설명 · 사람이 아는 정보는 LLM에 보내지 않는다.</p>"]
+         f"<h1>{E(iid)}: LLM에 실제로 보낸 것과 받은 답</h1><p class='muted'>이 자료를 분석할 때 LLM을 부른 기록입니다. 지시문의 틀과 단계마다 하는 일은 "
+         f"<a href='{U('/help/steps')}'>안내 &gt; 세부 절차</a>에 있습니다. 사람이 적은 씬 설명과 사람이 아는 정보는 LLM에 보내지 않습니다.</p>"]
     shown = 0
     for stem, title, what in LLM_FILES:
         r = read_json(d / f"{stem}.json")
@@ -2201,18 +2195,18 @@ def view_llm(iid: str) -> bytes | None:
         b.append(f"<h2>{E(title)}</h2><p class='small muted'>{E(what)}.</p><div class='kv'>"
                  f"<div>때</div><div>{E(str(r.get('at', ''))[:16].replace('T', ' '))}</div>"
                  f"<div>모델</div><div><code>{E(str(r.get('model_used', '')))}</code>"
-                 + (f" · 생각의 깊이 {E(str(r['effort']))}" if r.get("effort") else "") + "</div>"
+                 + (f" · 추론 수준 {E(str(r['effort']))}" if r.get("effort") else "") + "</div>"
                  f"<div>크기 · 비용</div><div>입력 {us.get('input_tokens', '?')} · 출력 {us.get('output_tokens', '?')} 토큰 · "
                  f"{usd_text(r.get('cost_usd'), 4)} · {r.get('seconds', '?')}초</div></div>"
-                 f"<details class='fold'><summary>보낸 것 1: 맡은 일(시스템 지시)</summary>{pre(r.get('system', ''))}</details>"
+                 f"<details class='fold'><summary>보낸 것 1: 시스템 지시문</summary>{pre(r.get('system', ''))}</details>"
                  f"<details class='fold' open><summary>보낸 것 2: 요청 글</summary>{pre(r.get('prompt', ''))}</details>"
                  + (f"<details class='fold'><summary>보낸 것 3: 이미지 {len(imgs)}장</summary><p class='small'>{E(' · '.join(imgs))}</p>"
                     + "<div class='imgs'>" + "".join(f"<figure><img src='{img_url(iid, 'input/images/' + x)}' loading='lazy'><figcaption>{k}번</figcaption></figure>"
                                                      for k, x in enumerate(imgs, 1)) + "</div></details>" if imgs else "")
-                 + f"<details class='fold'><summary>보낸 것 {4 if imgs else 3}: 답의 꼴(JSON 스키마)</summary>{pre(r.get('schema', {}))}</details>"
+                 + f"<details class='fold'><summary>보낸 것 {4 if imgs else 3}: 응답 형식(JSON 스키마)</summary>{pre(r.get('schema', {}))}</details>"
                  f"<details class='fold' open><summary>받은 답</summary>{pre(r.get('result', {}))}</details>")
     if not shown:
-        b.append("<p class='muted'>이 자료에는 LLM을 부른 기록이 없다.</p>")
+        b.append("<p class='muted'>이 자료에는 LLM을 부른 기록이 없습니다.</p>")
     return page(f"{iid} LLM 기록", "".join(b))
 
 
@@ -2248,13 +2242,12 @@ def asked_table(asked: list[dict]) -> str:
 def view_proposals() -> bytes:
     rows = proposal_rows()
     top = max((r["count"] for r in rows), default=0)
-    b = [f"<h1>제안 모음 ({len(rows)})</h1><p class='muted'>3단계에서 LLM이 닫힌 선택지(덤프 표제어 · 근거 자료 본문의 낱말 · "
-         "실록사전 · 정식 노드)에 맞는 것이 없다고 한 요소다(선택지 없음). 그래프에서 점선이고 노드 수에서 뺀다. "
-         "사람이 하나씩 처리한다: 같은 대상인 노드에 합치기 · 사전 항목을 찾아 정식으로 · 근거를 가리켜 정식으로(근거 자료 · 사료 기준의 사료) · 버리기.</p>"
-         "<p class='note small'><b>따로 제안한 장면</b>: 제안 노드는 LLM의 선택지에 넣지 않는다. 그래서 장면마다 LLM이 서로의 답을 "
-         "모르는 채 같은 이름을 다시 내놓은 것이고, 그 수가 많을수록 받아들일 근거가 세다. 이름이 글자 그대로 같은 것만 세므로, "
-         "이름이 조금 다른 것(교명 전달 · 교명 전달례)은 합치기로 묶어야 수가 맞는다. 정식이 되면 뒤 장면은 이름이 같다는 것만으로 "
-         "LLM 없이 그 노드에 이어진다.</p>"]
+    b = [f"<h1>제안 모음 ({len(rows)})</h1><p class='muted'>LLM이 닫힌 선택지에서 맞는 것을 찾지 못해 새로 제안한 요소입니다. "
+         "그래프에서 점선으로 보이고 노드 수에서 뺍니다. "
+         "하나씩 열어 기존 노드에 합치거나, 사전 항목을 찾거나 근거를 가리켜 정식으로 올리거나, 버리세요.</p>"
+         "<p class='note small'><b>따로 제안한 장면</b>은 여러 장면에서 같은 이름이 따로 제안된 수로, "
+         "많을수록 받아들일 만합니다. 이름이 조금 다르면 따로 셉니다(교명 전달, 교명 전달례). "
+         "정식으로 올리면 뒤 장면에서 이름이 같은 요소는 LLM 없이 그 노드에 연결됩니다.</p>"]
     if rows:
         b.append("<table><tr><th>제안 노드</th><th>종류</th><th>따로 제안한 장면</th><th>나온 씬(검수 항목)</th><th>LLM이 적은 까닭</th><th></th></tr>")
         for r in rows:
@@ -2273,11 +2266,11 @@ def view_proposals() -> bytes:
                      f"<td><a class='btn ghost' href='{U('/proposals/' + n['id'])}'>처리</a></td></tr>")
         b.append("</table>")
     else:
-        b.append("<p class='muted'>처리할 제안 노드가 없다.</p>")
+        b.append("<p class='muted'>처리할 제안 노드 없음</p>")
     cons = registry().get("concepts", {})
     done = sorted((c for c in cons.values() if c.get("handled")), key=lambda c: c["handled"].get("at", ""), reverse=True)
     if done:
-        b.append(f"<h2>사람이 처리한 제안 ({len(done)})</h2><p class='muted small'>되돌리면 처리하기 전의 제안 노드로 돌아간다.</p>"
+        b.append(f"<h2>사람이 처리한 제안 ({len(done)})</h2><p class='muted small'>되돌리면 처리하기 전의 제안 노드로 돌아갑니다.</p>"
                  "<table><tr><th>노드</th><th>종류</th><th>처리</th><th>누가</th><th>때</th><th></th></tr>")
         for c in done:
             h = c["handled"]
@@ -2320,18 +2313,18 @@ def view_proposal(nid: str) -> bytes | None:
     uses = node_uses(nid)
     count = len({x["input"] for x in asked})
     b = [f"<p class='small'><a href='{U('/proposals')}'>제안 모음</a> › {E(n['name'])}</p>"
-         f"<h1>제안 「{E(n['name'])}」 <span class='muted' style='font-size:16px'>{E(sub_name(n['subclass']))} · {E(nid)}</span></h1>"]
+         f"<h1>제안 ‘{E(n['name'])}’ <span class='muted' style='font-size:16px'>{E(sub_name(n['subclass']))} · {E(nid)}</span></h1>"]
     h = c.get("handled")
     if h:
         t = cons.get(h.get("into") or "", {})
-        b.append(f"<p class='note'>이미 처리했다: <b>{E(HANDLED_TEXT.get(h.get('action'), ''))}</b>"
+        b.append(f"<p class='note'>이미 처리했습니다: <b>{E(HANDLED_TEXT.get(h.get('action'), ''))}</b>"
                  + (f" → {E(t.get('name', ''))}({E(h.get('into', ''))})" if h.get("action") == accept.MERGED else "")
                  + (f"({E(h.get('how', ''))})" if h.get("how") else "")
                  + f" · {E(h.get('by', ''))} · {E((h.get('at') or '')[:16].replace('T', ' '))}</p>"
                  f"<form method='post' action='{U('/proposals/' + nid + '/revert')}' class='btns'>{csrf_field()}"
                  "<button type='submit' class='btn ghost'>되돌리기(처리하기 전의 제안으로)</button></form>")
         return page(f"제안 {n['name']}", "".join(b))
-    b.append(f"<p><b>{count}장면</b>이 따로 이 이름을 제안했다. 지금 그래프에서 이 노드를 가리키는 씬: {use_links(uses) or '없음'}</p>")
+    b.append(f"<p><b>{count}장면</b>이 따로 이 이름을 제안했습니다. 지금 그래프에서 이 노드를 가리키는 씬: {use_links(uses) or '없음'}</p>")
     if asked:
         b.append("<h2>장면마다 LLM이 적은 것</h2>" + asked_table(asked))
     near, rest = similar_nodes(n, cons)
@@ -2341,25 +2334,25 @@ def view_proposal(nid: str) -> bytes | None:
             + f"<optgroup label='종류가 같은 다른 노드'>{''.join(opt(x) for x in rest)}</optgroup>")
     busy = registry_blocked()
     act = lambda what: U(f"/proposals/{nid}/{what}")  # noqa: E731
-    b.append("<h2>처리</h2><p class='muted small'>넷 가운데 하나를 고른다. 누가 했는지 바뀐 기록에 남고, 제안 모음에서 되돌릴 수 있다. "
-             "처리하면 돈 들지 않는 작업이 그래프를 다시 짓는다. 정식 노드는 바른 출처(사전 · 근거 자료 · 사료 기준)에서만 생긴다.</p>")
+    b.append("<h2>처리</h2><p class='muted small'>누가 했는지 바뀐 기록에 남고, 제안 모음에서 되돌릴 수 있습니다. "
+             "처리하면 그래프를 다시 만들며, 돈은 들지 않습니다.</p>")
     if busy:
         b.append(f"<p class='warnline'>{E(busy)}</p>")
     b.append("<div class='acts'>")
     b.append(f"<form method='post' action='{act('merge')}' class='act'>{csrf_field()}<h3>① 기존 노드에 합치기</h3>"
-             "<p class='small'>같은 대상을 가리키는 노드가 이미 있을 때. 이 이름은 합친 곳의 '다른 이름'이 되고, 이 노드를 가리키던 "
-             "검수 항목은 합친 곳을 가리킨다. 종류가 같은 노드에만 합친다.</p>"
+             "<p class='small'>같은 대상을 가리키는 노드가 이미 있을 때 씁니다. 이 이름은 합친 곳의 ‘다른 이름’이 되고, 이 노드를 가리키던 "
+             "검수 항목은 합친 곳을 가리킵니다. 종류가 같은 노드에만 합칠 수 있습니다.</p>"
              + (f"<p><select name='into' required><option value=''>합칠 곳 고르기…</option>{opts}</select></p>"
                 "<button type='submit' class='btn'>합치기</button>" if near or rest
-                else "<p class='muted small'>종류가 같은 다른 노드가 없다.</p>") + "</form>")
-    b.append(f"<div class='act'><h3>② 사전 항목을 찾아 정식으로</h3><p class='small'>AKS 사전에 이 대상의 항목이 있을 때. "
-             "레코드 주소를 붙이면 서버가 열어 표제어 · 정의를 보여 주고, 확인하면 근거가 붙으면서 정식 노드가 된다.</p>"
+                else "<p class='muted small'>종류가 같은 다른 노드 없음</p>") + "</form>")
+    b.append(f"<div class='act'><h3>② 사전 항목을 찾아 정식으로</h3><p class='small'>AKS 사전에 이 대상의 항목이 있을 때 씁니다. "
+             "레코드 주소를 붙이면 표제어와 정의를 보여 주고, 확인하면 근거가 붙으면서 정식 노드가 됩니다.</p>"
              f"<a class='btn' href='{U('/review/evidence/' + nid)}?promote=1'>사전 항목 찾아 붙이기</a></div>")
     if n["subclass"] != "미분류":
         b.append(XUI.proposal_basis_box(nid, n["name"]))
     b.append(f"<form method='post' action='{act('discard')}' class='act'>{csrf_field()}<h3>④ 버리기</h3>"
-             "<p class='small'>노드로 둘 것이 아닐 때(LLM이 잘못 본 것 · 너무 막연한 이름). 이 노드와 이 노드를 가리키는 검수 항목이 "
-             "그래프에서 빠진다. 같은 이름이 뒤 장면에서 다시 제안되어도 새 노드를 만들지 않는다.</p>"
+             "<p class='small'>LLM이 잘못 봤거나 이름이 너무 막연해 노드로 둘 것이 아닐 때 씁니다. 이 노드와 이 노드를 가리키는 검수 항목이 "
+             "그래프에서 빠집니다. 같은 이름이 뒤 장면에서 다시 제안되어도 새 노드를 만들지 않습니다.</p>"
              "<button type='submit' class='btn ghost'>버리기</button></form>")
     b.append("</div>")
     return page(f"제안 {n['name']}", "".join(b))
@@ -2367,7 +2360,7 @@ def view_proposal(nid: str) -> bytes | None:
 
 # ---------- 근거 찾기: 근거 없는 요소에 근거를 채운다(결정 41) ----------
 
-EV_STATE = {"redo": "근거 붙임: 다시 판정", "todo": "찾기 전", "closed": "찾아봤으나 없음", "filled": "근거 붙임"}
+EV_STATE = {"redo": "근거가 생김: 다시 판정", "todo": "찾기 전", "closed": "찾아봤으나 없음", "filled": "근거 붙임"}
 
 
 def evidence_rows() -> list[dict]:
@@ -2419,11 +2412,10 @@ def evidence_rows() -> list[dict]:
 def view_evidence_list() -> bytes:
     rows = evidence_rows()
     cnt = {k: sum(1 for r in rows if r["state"] == k) for k in EV_STATE}
-    b = ["<h1>근거 찾기</h1><p class='muted'>비교할 근거가 아직 없는 요소를 모은 곳이다. 검수하다가 근거가 없으면 '근거 없음'으로 판정하고 "
-         "넘어가고, 근거는 여기서 따로 채운다. 요소 하나에 붙인 근거는 그 요소가 나오는 모든 장면에 함께 쓰인다.</p>"
-         "<p class='note small'><b>채우는 길</b>: 요소를 열어 ① AKS 레코드의 주소를 붙이거나(서버가 주소를 열어 표제어 · 정의를 보여 주고, "
-         "확인하면 저장된다. LLM은 쓰지 않는다) ② AKS에 없으면 글 · 사진을 근거 자료로 올린다. 근거가 붙으면 그 요소의 '근거 없음' 판정은 "
-         "<b>다시 판정</b>으로 표시되고 '이어서 검수'가 먼저 연다. 찾아봤는데 없으면 '찾아봤으나 없음'으로 닫는다.</p>"
+    b = ["<h1>근거 찾기</h1><p class='muted'>비교할 근거가 아직 없는 요소입니다. "
+         "요소 하나에 붙인 근거는 그 요소가 나오는 모든 장면에 쓰입니다.</p>"
+         "<p class='note small'>근거가 붙으면 그 요소의 ‘근거 없음’ 판정은 "
+         "<b>다시 판정</b>으로 표시되고, ‘이어서 검수’가 그 항목을 먼저 엽니다. 찾아봤는데 없으면 ‘찾아봤으나 없음’으로 닫으세요.</p>"
          f"<p><b>찾을 것 {cnt['todo']}</b> · 근거를 붙였고 다시 판정할 것 {cnt['redo']} · 근거를 붙인 것 {cnt['filled']} · 찾아봤으나 없음 {cnt['closed']}</p>"]
 
     def table(title: str, states: tuple, note: str = "", fold: bool = False) -> None:
@@ -2460,14 +2452,14 @@ def view_evidence_list() -> bytes:
         else:
             b.append(f"<h2>{head}</h2>{note}{''.join(t)}")
 
-    table("근거를 붙였다: 다시 판정할 것", ("redo",),
-          "<p class='muted small'>근거 없음으로 판정한 뒤에 근거가 생긴 요소다. '다시 판정'을 눌러 그 항목을 열고 판정 단추를 다시 누른다.</p>")
-    table("찾을 것", ("todo",), "<p class='muted small'>사람이 표시한 것(근거 없음 판정 · 맞는 것이 없다)을 앞에, 여러 장면에 나오는 것을 앞에 두었다. "
-                              "점선 줄은 제안 노드다(제안 모음에서 처리할 수도 있다).</p>")
+    table("근거를 붙임: 다시 판정할 것", ("redo",),
+          "<p class='muted small'>근거 없음으로 판정한 뒤에 근거가 생긴 요소입니다. ‘다시 판정’을 눌러 다시 판정하세요.</p>")
+    table("찾을 것", ("todo",), "<p class='muted small'>사람이 표시한 것과 여러 장면에 나오는 것을 앞에 두었습니다. "
+                              "점선 줄은 제안 노드입니다.</p>")
     table("근거를 붙인 것", ("filled",), fold=True)
-    table("찾아봤으나 없음", ("closed",), "<p class='muted small'>목록에서 내린 것이다. 그래프의 판정은 근거 없음 그대로다. 열어서 다시 열 수 있다.</p>", fold=True)
+    table("찾아봤으나 없음", ("closed",), "<p class='muted small'>목록에서 뺀 요소입니다. 그래프의 판정은 근거 없음 그대로이고, 요소 화면에서 다시 열 수 있습니다.</p>", fold=True)
     if not rows:
-        b.append("<p class='muted'>근거를 찾을 요소가 없다.</p>")
+        b.append("<p class='muted'>근거를 찾을 요소 없음</p>")
     return page("근거 찾기", "".join(b))
 
 
@@ -2477,8 +2469,8 @@ def record_card(rec: dict, name: str) -> str:
     return ("<div class='pane'>"
             f"<p><b style='font-size:17px'>{E(rec.get('headword', ''))}</b>{' ' + E(rec['hanja']) if rec.get('hanja') else ''} "
             f"<span class='badge'>{E(rec.get('db', ''))}</span>"
-            + ("" if same else " <span class='badge b-none' title='레코드의 표제어가 요소 이름과 다르다'>표제어 다름</span>")
-            + f"</p><p class='small'>{E(rec.get('excerpt', '')) or '<span class=muted>정의를 읽지 못했다. 링크를 열어 내용을 확인한다.</span>'}</p>"
+            + ("" if same else " <span class='badge b-none' title='레코드의 표제어가 요소 이름과 다릅니다'>표제어 다름</span>")
+            + f"</p><p class='small'>{E(rec.get('excerpt', '')) or '<span class=muted>정의를 읽지 못했습니다. 링크를 열어 내용을 확인하세요.</span>'}</p>"
             f"<p class='small'><a href='{H(rec.get('url', ''))}' target='_blank' rel='noopener noreferrer'>원문 열어 보기</a> "
             f"<span class='muted'>{E(rec.get('url', ''))}</span></p></div>")
 
@@ -2497,27 +2489,27 @@ def view_evidence_node(nid: str, rec: dict | None = None, err: str = "") -> byte
     promote = _req.query.get("promote") == "1" and n.get("상태") == "제안"
     here = f"/review/evidence/{nid}"
     b = [f"<p class='small'><a href='{U('/review/evidence')}'>근거 찾기</a> › {E(n['name'])}</p>"
-         f"<h1>「{E(n['name'])}」{' ' + E(n['hanja']) if n.get('hanja') else ''}의 근거 찾기 "
+         f"<h1>‘{E(n['name'])}’{' ' + E(n['hanja']) if n.get('hanja') else ''}의 근거 찾기 "
          f"<span class='muted' style='font-size:16px'>{E(sub_name(n['subclass']))} · {E(nid)}</span>{status_badge_node(n)}</h1>"
          f"<p>이 요소가 나오는 장면({len(uses)}): {use_links(uses) or '없음'} "
-         f"<span class='muted small'>여기서 붙인 근거는 이 장면 모두에 함께 쓰인다.</span></p>"]
+         f"<span class='muted small'>여기서 붙인 근거는 이 장면 모두에 함께 쓰입니다.</span></p>"]
     if n.get("상태") == "제안":
-        b.append(f"<p class='note small'>이 요소는 <b>제안 노드</b>다(사전에서 맞는 항목을 못 찾아 분석이 새로 제안한 이름). "
-                 f"사전 항목을 찾아 붙이면서 정식 노드로 올릴 수 있다. 다른 처리는 <a href='{U('/proposals/' + nid)}'>제안 처리</a>에서 한다.</p>")
+        b.append(f"<p class='note small'>이 요소는 분석이 새로 제안한 <b>제안 노드</b>입니다. "
+                 f"사전 항목을 찾아 붙이면서 정식 노드로 올릴 수 있습니다. 다른 처리는 <a href='{U('/proposals/' + nid)}'>제안 처리</a>에서 하세요.</p>")
     if err:
         b.append(f"<p class='err'>{E(err)}</p>")
     # 확인 화면: 서버가 방금 열어 본 레코드
     if rec:
         same = norm_name(rec.get("headword", "")) == norm_name(n["name"])
-        b.append("<h2>이 레코드를 근거로 붙입니까?</h2><p class='muted small'>서버가 방금 이 주소를 열어 읽은 것이다. 내용이 이 요소와 "
-                 "같은 대상인지는 사람이 본다.</p>" + record_card(rec, n["name"]))
+        b.append("<h2>이 레코드를 근거로 붙입니까?</h2><p class='muted small'>방금 이 주소를 열어 읽은 내용입니다. 이 요소와 "
+                 "같은 대상인지 확인하세요.</p>" + record_card(rec, n["name"]))
         if not same:
-            b.append(f"<p class='warnline small'>표제어 「{E(rec.get('headword', ''))}」가 요소 이름 「{E(n['name'])}」와 다르다. 같은 대상을 달리 부르는 "
-                     "이름이면 붙여도 된다('표제어 다름' 표지가 남는다). 소리만 같은 다른 낱말이면 붙이지 않는다.</p>")
+            b.append(f"<p class='warnline small'>표제어 ‘{E(rec.get('headword', ''))}’가 요소 이름 ‘{E(n['name'])}’와 다릅니다. 같은 대상을 달리 부르는 "
+                     "이름이면 붙여도 됩니다(‘표제어 다름’ 표지가 남음). 소리만 같은 다른 낱말이면 붙이지 마세요.</p>")
         b.append(f"<form method='post' action='{U(here + '/attach')}' class='btns'>{csrf_field()}"
                  f"<input type='hidden' name='url' value='{E(rec['url'])}'>"
                  + (f"<p><label><input type='checkbox' name='promote' value='1'{' checked' if promote else ''}> "
-                    "이 제안 노드를 정식 노드로 올린다</label></p>" if n.get("상태") == "제안" else "")
+                    "이 제안 노드를 정식 노드로 올리기</label></p>" if n.get("상태") == "제안" else "")
                  + "<p><input name='memo' size='60' maxlength='300' placeholder='메모(선택): 왜 이 레코드인지'></p>"
                  "<button type='submit' class='btn'>이 레코드를 근거로 붙이기</button> "
                  f"<a class='btn ghost' href='{U(here)}'>붙이지 않고 돌아가기</a></form>")
@@ -2541,7 +2533,7 @@ def view_evidence_node(nid: str, rec: dict | None = None, err: str = "") -> byte
     b.append("<div class='kv'>" + "".join(f"<div>{'상태' if i == 0 else ''}</div><div>{x}</div>" for i, x in enumerate(state)) + "</div>")
     redo = [(sid, iid, k) for sid, iid, k, e in uses if k and evidence_since(iid, e, ev)]
     if redo:
-        b.append("<p class='note'><b>근거가 생겼다.</b> 근거 없음으로 판정했던 항목을 다시 판정한다: "
+        b.append("<p class='note'><b>근거가 생겼습니다.</b> 근거 없음으로 판정했던 항목을 다시 판정하세요. "
                  + " ".join(f"<a class='btn' href='{U(f'/input/{iid}/item/{k}')}'>{E(sid)} 다시 판정</a>" for sid, iid, k in redo) + "</p>")
     if att:
         b.append(f"<h2>사람이 붙인 레코드 ({len(att)})</h2>")
@@ -2557,9 +2549,9 @@ def view_evidence_node(nid: str, rec: dict | None = None, err: str = "") -> byte
                  "<button type='submit' class='btn ghost'>다시 열기(찾을 것으로 되돌림)</button></form>")
     # 1) 주소로 붙이기
     q_pro = "?promote=1" if promote else ""
-    b.append("<h2>① AKS 레코드 주소로 붙이기</h2><p class='muted small'>AKS에서 찾은 레코드(사전 항목)의 주소를 붙여 넣는다. 서버가 그 주소를 "
-             "실제로 열어 표제어와 정의를 보여 주고, 확인하면 저장된다. LLM은 쓰지 않는다. 받는 곳: "
-             "민백 · 실록사전 · 디지털장서각 · 한국학자료센터 · 장서각기록유산DB · 향토문화전자대전 · 한국학자료통합플랫폼.</p>"
+    b.append("<h2>① AKS 레코드 주소로 붙이기</h2><p class='muted small'>AKS에서 찾은 레코드(사전 항목)의 주소를 붙여 넣으세요. 그 주소를 "
+             "열어 표제어와 정의를 보여 주고, 확인하면 저장됩니다. LLM은 쓰지 않습니다. 붙일 수 있는 사이트는 "
+             "한국민족문화대백과사전, 조선왕조실록사전, 디지털장서각, 한국학자료센터, 장서각기록유산DB, 향토문화전자대전, 한국학자료통합플랫폼입니다.</p>"
              f"<form method='post' action='{U(here + '/check')}{q_pro}'>{csrf_field()}"
              "<input name='url' size='70' required placeholder='https://encykorea.aks.ac.kr/Article/E00…' style='font:inherit;padding:5px 8px'> "
              "<button type='submit' class='btn'>열어 보기</button></form>")
@@ -2568,9 +2560,9 @@ def view_evidence_node(nid: str, rec: dict | None = None, err: str = "") -> byte
     alts = [x for x in dict.fromkeys([n["name"], n.get("hanja", "")] + [a for a in (n.get("다른_이름") or "").split(";")]) if x]
     chips = " ".join(f"<b>{E(x)}</b>" if x == q else f"<a href='{U(here)}?{urllib.parse.urlencode({'q': x, **({'promote': '1'} if promote else {})})}#dump'>{E(x)}</a>"
                      for x in alts)
-    b.append("<h2 id='dump'>② 받아 둔 사전에서 찾기</h2><p class='muted small'>공공데이터포털에서 받아 둔 AKS 덤프(민백 · 반차도 복식 · 주제어 · 관직명)의 "
-             "표제어를 이름 · 한자 · 다른 이름으로 찾는다. 분석이 쓰는 것과 같은 검색기다. 낱말을 바꿔 보면 분석이 놓친 항목이 나오기도 한다"
-             "(상위어 · 옛 이름 · 한자).</p>"
+    b.append("<h2 id='dump'>② 받아 둔 사전에서 찾기</h2><p class='muted small'>한국민족문화대백과사전, 반차도 복식, 주제어 사전, 관직명의 "
+             "표제어를 이름, 한자, 다른 이름으로 찾습니다. 상위어나 옛 이름으로 바꿔 찾으면 분석이 놓친 항목이 나오기도 합니다."
+             "</p>"
              f"<form method='get' action='{U(here)}#dump'>" + ("<input type='hidden' name='promote' value='1'>" if promote else "")
              + f"<input name='q' value='{E(q)}' style='font:inherit;padding:5px 8px;width:260px'> <button>찾기</button> "
              f"<span class='small'>이 요소의 이름들: {chips}</span></form>")
@@ -2593,24 +2585,24 @@ def view_evidence_node(nid: str, rec: dict | None = None, err: str = "") -> byte
                      f"<td class='small'>{E(r.get('category', ''))}</td><td class='small'>{E((r.get('gloss') or '')[:200])}</td><td>{go}</td></tr>")
         b.append("</table>")
     else:
-        b.append(f"<p class='muted'>받아 둔 사전에 {E(josa('「' + q + '」', '으로/로'))} 찾은 항목이 없다.</p>")
+        b.append(f"<p class='muted'>받아 둔 사전에서 {E(josa('‘' + q + '’', '으로/로'))} 찾은 항목 없음</p>")
     # 3) 바깥에서 찾기
-    links = " · ".join(f"<a href='{H(t.format(q=urllib.parse.quote(q or n['name'])))}' target='_blank' rel='noopener noreferrer'>{E(lab)}에서 「{E(q or n['name'])}」 찾기</a>"
+    links = " · ".join(f"<a href='{H(t.format(q=urllib.parse.quote(q or n['name'])))}' target='_blank' rel='noopener noreferrer'>{E(lab)}에서 ‘{E(q or n['name'])}’ 찾기</a>"
                        for lab, t in OUTSIDE_SEARCH)
-    b.append(f"<h2>③ AKS 사이트에서 직접 찾기</h2><p>{links}</p><p class='muted small'>새 창에서 찾아 맞는 항목을 열고, 그 항목의 주소를 "
-             "복사해 ①에 붙여 넣는다.</p>")
+    b.append(f"<h2>③ AKS 사이트에서 직접 찾기</h2><p>{links}</p><p class='muted small'>맞는 항목을 찾으면 그 주소를 "
+             "복사해 ①에 붙여 넣으세요.</p>")
     # 4) 근거 자료 올리기
     up = "/upload?" + urllib.parse.urlencode({"grp": "evidence", "related": n["name"]})
-    b.append(f"<h2>④ AKS에 없으면: 글 · 사진을 근거 자료로 올리기</h2><p>AKS 레코드가 없고 다른 곳의 글 · 유물 사진 · 문헌 쪽이 근거라면 "
-             f"<a class='btn ghost' href='{U(up)}'>이 요소의 근거 자료 올리기</a></p><p class='muted small'>올리기 화면에 '다루는 요소'가 "
-             f"{E(josa('「' + n['name'] + '」', '으로/로'))} 채워져 있다. 올린 뒤 그 자료의 화면에서 등록하면, 이 요소가 나온 장면의 근거를 다시 붙이는 일까지 "
-             "한 작업으로 돈다(그 부분은 돈이 들지 않는다).</p>")
+    b.append(f"<h2>④ AKS에 없으면: 글 · 사진을 근거 자료로 올리기</h2><p>AKS 레코드가 없고 다른 곳의 글, 유물 사진, 문헌 쪽이 근거라면 "
+             f"<a class='btn ghost' href='{U(up)}'>이 요소의 근거 자료 올리기</a></p><p class='muted small'>올리기 화면의 ‘다루는 요소’ 칸이 "
+             "미리 채워져 있습니다. 올린 자료를 등록하면 이 요소가 나온 장면에도 근거가 함께 붙습니다. "
+             "근거를 다시 붙이는 데는 돈이 들지 않습니다.</p>")
     # 5) 닫기
     if not closed:
         b.append(f"<h2>⑤ 찾아봤는데 없으면</h2><form method='post' action='{U(here + '/close')}'>{csrf_field()}<input type='hidden' name='value' value='1'>"
                  "<input name='memo' size='60' maxlength='300' placeholder='어디를 찾아봤는지(선택)' style='font:inherit;padding:5px 8px'> "
                  "<button type='submit' class='btn ghost'>찾아봤으나 없음으로 닫기</button></form>"
-                 "<p class='muted small'>근거 찾기 목록에서 내린다. 그래프의 판정은 근거 없음 그대로이고, 언제든 다시 열 수 있다.</p>")
+                 "<p class='muted small'>근거 찾기 목록에서 뺍니다. 그래프의 판정은 근거 없음 그대로이고, 언제든 다시 열 수 있습니다.</p>")
     return page(f"근거 찾기: {n['name']}", "".join(b))
 
 
@@ -2625,30 +2617,30 @@ def view_search(qs: dict) -> bytes:
     if db not in {k for k, _ in SEARCH_DBS}:
         db = ""
     opts = "".join(f"<option value='{E(k)}'{' selected' if k == db else ''}>{E(v)}</option>" for k, v in SEARCH_DBS)
-    b = ["<h1>검색</h1><p class='muted small'>3단계가 닫힌 선택지를 만들 때 쓰는 덤프 색인(공공데이터포털에서 받은 AKS 덤프 표제어)과 "
-         "지식그래프 노드에서 찾는다. 이름 · 한자 · 다른 이름이 맞는 것을 먼저 둔다.</p>"
+    b = ["<h1>검색</h1><p class='muted small'>내려받아 둔 AKS 사전의 표제어와 "
+         "지식그래프 노드에서 찾습니다. 이름, 한자, 다른 이름이 맞는 것을 먼저 보여 줍니다.</p>"
          f"<form method='get' action='{U('/search')}'><input name='q' value='{E(q)}' placeholder='예: 활옷, 교배례, 翟衣' "
          f"style='font:inherit;padding:5px 8px;width:300px' autofocus> <select name='db'>{opts}</select> <button>찾기</button></form>"]
     if q:
         try:
             from pipeline.search import INDEX_FILE, search
             if not Path(INDEX_FILE).exists():
-                raise FileNotFoundError("색인(index/search.sqlite)이 이 서버에 아직 없다")
+                raise FileNotFoundError("검색 색인이 이 서버에 아직 없습니다")
             rows = search(q, db=db or None, limit=50, **({"per_name": 0} if every else {}))
         except FileNotFoundError as ex:
-            b.append(f"<p class='err'>검색할 수 없다: {E(str(ex))}</p>")
+            b.append(f"<p class='err'>검색할 수 없습니다: {E(str(ex))}</p>")
             return page(f"검색 {q}", "".join(b))
         except Exception as ex:  # noqa: BLE001 - 예외 글(서버 경로가 들 수 있음)은 로그에만
             sys.stderr.write(f"검색 오류: {type(ex).__name__}: {ex}\n")
-            b.append(f"<p class='err'>검색할 수 없다({E(type(ex).__name__)}). 되풀이되면 건의에 적는다.</p>")
+            b.append(f"<p class='err'>검색할 수 없습니다({E(type(ex).__name__)}). 되풀이되면 건의에 적어 주세요.</p>")
             return page(f"검색 {q}", "".join(b))
         skipped = sum(r.get("same_name_skipped", 0) for r in rows)
         more = ""
         if skipped and not every:
-            more = (f" · 같은 DB의 같은 이름은 3건까지만 보였다(더 있음 {skipped}건 남짓) "
+            more = (f" · 같은 DB의 같은 이름은 3건까지만 보임(약 {skipped}건 더 있음) "
                     f"<a href='{U('/search?' + urllib.parse.urlencode({'q': q, 'db': db, 'all': '1'}))}'>모두 보기</a>")
-        cut = " · 50건에서 잘랐다(낱말을 더 좁힌다)" if len(rows) >= 50 else ""
-        b.append(f"<p class='small'>{len(rows)}건{more}{cut}</p><table><tr><th>DB</th><th>이름</th><th>범주</th><th>정의 한 줄</th><th>맞은 길</th></tr>")
+        cut = " · 50건까지만 보임(낱말을 더 좁혀 보세요)" if len(rows) >= 50 else ""
+        b.append(f"<p class='small'>{len(rows)}건{more}{cut}</p><table><tr><th>DB</th><th>이름</th><th>범주</th><th>정의 한 줄</th><th>일치 방식</th></tr>")
         cons = registry().get("concepts", {})
         for r in rows:
             name = E(r.get("name", "")) + (f"({E(r['hanja'])})" if r.get("hanja") else "")
@@ -2674,8 +2666,8 @@ def _pair_text(v) -> str:
 def view_schema(sc: dict | None = None) -> bytes:
     sc = sc or SCHEMA.load()
     b = [f"<h1>스키마 판 {sc['schema_version']}</h1><p class='muted'>{E(sc.get('about', ''))}</p>"
-         f"<p class='small'>정본 <a href='{U('/files/out/schema.json')}'>schema.json</a>(출력에 함께 복사된 것). "
-         "고정 칸은 코드와 함께만 바꾸고, 확장 칸은 더함 · 그만 씀 · 막음으로 고친다.</p>"]
+         f"<p class='small'>기계가 읽는 정본은 <a href='{U('/files/out/schema.json')}'>schema.json</a>입니다. "
+         "고정 칸은 화면에서 바꿀 수 없고, 확장 칸은 더하거나 그만 쓰거나 막을 수 있습니다.</p>"]
     ax = sc.get("tric_axes")
     if ax:
         b.append(f"<h2>TRIC 고유 모형: 고증에 필요한 네 축</h2><p class='small muted'>{E(ax.get('about', ''))}</p>"
@@ -2708,7 +2700,7 @@ def view_schema(sc: dict | None = None) -> bytes:
                      f"<td>{'<span class=err>막음</span>' if st == 'blocked' else E(st)}</td>"
                      + (f"<td rowspan='{len(pairs)}' class='small'>{E(v.get('desc', ''))}</td>" if i == 0 else "")
                      + "</tr>")
-    b.append("</table><h2>덧칸</h2><table><tr><th>칸</th><th>붙는 곳</th><th>채우는 것</th><th>뜻</th></tr>")
+    b.append("</table><h2>추가 칸</h2><table><tr><th>칸</th><th>붙는 곳</th><th>채우는 것</th><th>뜻</th></tr>")
     for k, v in sc.get("extra_fields", {}).items():
         b.append(f"<tr><td>{E(k)}</td><td class='small'>{E(_pair_text(v.get('applies_to', [])))}</td>"
                  f"<td class='small'>{E(', '.join(v.get('filled_by', [])))}</td><td class='small'>{E(v.get('desc', ''))}</td></tr>")
@@ -2773,8 +2765,8 @@ def lock_why(path: str, s) -> str:
     if s is None or is_admin(s.alias):
         return ""
     k = lock_target(path)
-    return (f"{josa(k, '은/는')} 견본에서 보기만 하게 잠가 두었다(끝난 예시가 그대로 보이게). 판정 · 고치기는 잠기지 않은 장면에서 "
-            "눌러 본다(홈의 안내). 견본은 매일 새벽 처음 상태로 돌아간다." if k else "")
+    return (f"{josa(k, '은/는')} 견본에서 보기만 하게 잠가 두었습니다. 판정이나 고치기는 홈의 안내에 적은, 잠기지 않은 장면에서 "
+            "해 보세요. 견본은 매일 새벽 처음 상태로 돌아갑니다." if k else "")
 
 
 def lock_band(path: str) -> str:
@@ -2783,8 +2775,8 @@ def lock_band(path: str) -> str:
     if s is None or is_admin(s.alias) or not locked_ids():
         return ""
     k = lock_target(path if path.endswith("/") else path + "/")
-    return (f"<div class='lockband'>보기만: {E(josa(k, '은/는'))} 견본에서 잠가 둔 끝난 예시다. "
-            "판정 · 고치기를 눌러도 받지 않는다. 눌러 보는 것은 홈의 안내에 적은 장면에서.</div>" if k else "")
+    return (f"<div class='lockband'>보기만: {E(josa(k, '은/는'))} 견본에서 잠가 둔 끝난 예시입니다. "
+            "판정이나 고치기를 눌러도 저장되지 않습니다. 직접 해 보려면 홈의 안내에 적은 장면을 여세요.</div>" if k else "")
 
 
 def can_start_llm(alias: str) -> bool:
@@ -2824,8 +2816,8 @@ def estimate_box(est: dict) -> str:
                    f"<td>{x['usd_min']:.2f}~{x['usd_max']:.2f}달러</td>"
                    f"<td class='small'>{E(', '.join(f'{k} {v[0]}~{v[1]}' for k, v in x['detail'].items()) or '부르지 않음(캐시)')}</td></tr>"
                    for x in est["inputs"])
-    warn = f"<p class='err'>분석하지 않는다: {E(est['why'])}</p>" if not est["allowed"] else ""
-    return (f"<div class='kv'><div>길 · 모델</div><div>{E(est['route'])} · {E(est['model'])}</div>"
+    warn = f"<p class='err'>분석하지 않습니다: {E(est['why'])}</p>" if not est["allowed"] else ""
+    return (f"<div class='kv'><div>호출 방식 · 모델</div><div>{E(est['route'])} · {E(est['model'])}</div>"
             f"<div>예상 비용</div><div>{E(cost_text(est))}"
             + ((" <span class='muted small'>(회당: " + " · ".join(f"{E(k)} {v:.3f}" for k, v in est["unit_usd"].items())
                 + ", 지난 기록의 평균)</span>") if est.get("calls_max") else "") + "</div>"
@@ -2904,8 +2896,8 @@ def view_inputs() -> bytes:
     sts = input_states()
     scenes = {iid: st for iid, st in sts.items() if st["target"]}
     tj, tm = sum(st["judged"] for st in scenes.values()), sum(st["to_judge"] for st in scenes.values())
-    b = [f"<h1>장면 목록 ({len(scenes)})</h1><p class='muted'>등록된 장면을 하나씩 일한다. 카드마다 지금 단계와 다음 할 일이 보인다. "
-         f"카드를 누르면 그 장면의 단계 화면이 열린다. 검수 판정 <b>{tj} / {tm}</b>. "
+    b = [f"<h1>장면 목록 ({len(scenes)})</h1><p class='muted'>등록된 장면을 하나씩 작업합니다. "
+         f"검수 판정 <b>{tj} / {tm}</b>. "
          + cross_note("reg", "새 장면 가져오기") + "</p>"]
     by_work: dict[tuple, list[str]] = {}
     for iid, st in scenes.items():
@@ -2923,7 +2915,7 @@ def view_inputs() -> bytes:
         b.extend(scene_card(i, scenes[i], work + scene_todo(i, scenes[i])) for i in sorted(iids, key=order))
     b.append("</div>")
     if not scenes:
-        b.append("<p class='muted'>아직 장면이 없다. 장면은 등록 쪽의 장면 가져오기(영상에서 찾기 · 프레임 올리기)로 들어온다.</p>")
+        b.append("<p class='muted'>아직 장면이 없습니다. 장면은 등록 쪽의 ‘장면 가져오기’에서 가져옵니다.</p>")
     return page("장면 작업: 장면 목록", "".join(b))
 
 
@@ -2932,14 +2924,14 @@ def scene_todo(iid: str, st: dict) -> str:
     marks = scene_marks(iid, st)
     now = scene_now(marks)
     if all(marks):
-        nxt = "모두 끝남(판정 · 잇기는 언제든 고친다)"
+        nxt = "모두 끝남"
     elif now == 1:
-        nxt = {"분석 중": "분석이 도는 중", "승인 대기": "분석의 시작(승인)을 기다림", "분석 실패": "분석이 실패함: 다시 분석"}.get(
+        nxt = {"분석 중": "분석하는 중", "승인 대기": "분석 시작 승인을 기다림", "분석 실패": "분석 실패, 다시 분석 필요"}.get(
             st["phase"], "사람이 아는 정보를 적고 분석 시작")
     elif now == 2:
         nxt = f"검수 쪽에서 판정 {st['judged']} / {st['to_judge']}"
     else:
-        nxt = "사료 기준에 잇고 비교"
+        nxt = "사료 기준과 연결해 비교"
     return f"<div class='small scene-step'><b>{now} {E(SCENE_STEPS[now - 1])}</b> · {E(nxt)}</div>"
 
 
@@ -2952,7 +2944,7 @@ def evidence_result(iid: str, reg: dict) -> tuple[str, str]:
         if o:
             cmpr = o.get("compare_pdftotext", {})
             res = (f"<a href='{U('/files/data/' + iid + '/02_ocr.json')}'>OCR 결과</a> · {len(o.get('text', ''))}자"
-                   + (f" · pdftotext와 일치율 {cmpr.get('ratio')}" if cmpr else ""))
+                   + (f" · PDF에서 뽑은 글과 일치율 {cmpr.get('ratio')}" if cmpr else ""))
     elif reg["kind"] == "E4":
         res = f"글 {sum(len(t['body']) for t in reg.get('texts', []))}자 · 관련 요소 {E(', '.join(reg.get('related_elements', [])))}"
     elif reg["kind"] == "E5":
@@ -3008,10 +3000,9 @@ def evidence_content(iid: str, reg: dict) -> str:
 
 
 def evidence_note(kind: str, note: str) -> str:
-    """근거 자료 목록의 비고. v0.6.0 전에 등록한 그림(E1 · E2)의 '등록만 한다'는 지금 맞지 않아 지금 것으로 보인다."""
-    if kind in ("E1", "E2") and note.startswith("이번 판은 등록만 한다"):
-        return IMG_REGISTER_NOTE
-    return note
+    """근거 자료 목록의 비고. 등록 기록에 적힌 글은 그때의 글이라(v0.6.0 전의 '등록만 한다', v0.9.4 전의 해라체), 종류마다 지금 글로 보인다."""
+    from pipeline.s1_register import REGISTER_NOTES
+    return REGISTER_NOTES.get(kind, note) if note else note
 
 
 def evidence_usage() -> dict[str, set[str]]:
@@ -3054,7 +3045,7 @@ def used_text(iid: str, kind: str, reg: dict | None, use: dict[str, set[str]], n
             parts.append(f"노드 {n}개에 그림으로")
     if parts:
         return " · ".join(parts)
-    return "<span class='muted'>아직 쓰이지 않음" + ("(노드 화면에서 그림으로 이을 수 있다)" if kind in ("E1", "E2", "E3") else "") + "</span>"
+    return "<span class='muted'>아직 쓰이지 않음</span>"
 
 
 def view_inputs_evidence() -> bytes:
@@ -3067,11 +3058,10 @@ def view_inputs_evidence() -> bytes:
     n_human = sum(1 for n in know if n.get("근거_상태") == "사람 확인")
     use = evidence_usage()
     b = [f"<h1>근거 자료 ({len(ev)})</h1>"
-         "<p class='muted'>요소의 근거는 두 길로 붙는다.</p>"
-         "<ul class='muted'><li><b>자동으로</b>: 분석이 받아 둔 AKS 덤프(한국민족문화대백과사전 · 반차도 복식 · 주제어 사전 · 관직명)의 표제어에서 고른 "
-         "사전 항목과, 한국민족문화대백과사전 검색 · 조선왕조실록사전에 이름으로 물어 찾은 레코드를 요소마다 붙인다. 사람이 올리지 않아도 된다.</li>"
-         "<li><b>사람이 올려서</b>: 아래 목록이다(그림 · 유물 사진 · 문헌 쪽 · 글 · AKS 레코드 주소). 분석 대상을 올린다고 늘지 않고, "
-         "누가 근거 자료를 올릴 때만 는다. 등록하고 주소를 확인해 두면, 분석할 때 이름으로 찾아 근거로 쓴다.</li></ul>"
+         "<p class='muted'>요소의 근거는 두 가지로 붙습니다.</p>"
+         "<ul class='muted'><li><b>자동으로</b>: 분석이 AKS 사전(한국민족문화대백과사전, 반차도 복식, 주제어 사전, 관직명, 조선왕조실록사전)에서 "
+         "요소 이름으로 찾은 항목을 요소마다 붙입니다. 사람이 올리지 않아도 됩니다.</li>"
+         "<li><b>사람이 올려서</b>: 아래 목록입니다. 분석할 때 이름으로 찾아 근거로 씁니다.</li></ul>"
          f"<p>지금 자동으로 붙은 AKS 근거: <a href='{U('/graph')}'>요소(노드) <b>{n_auto}</b>개</a>"
          + (f" · 사람이 검수에서 근거를 확인한 요소 {n_human}개" if n_human else "")
          + f" · 사람이 올린 근거 자료 <b>{len(ev)}</b>개 <a class='btn' href='{U('/upload')}'>자료 올리기</a></p>"
@@ -3085,9 +3075,9 @@ def view_inputs_evidence() -> bytes:
                  f"<td>{E(m.get('title', ''))}" + (f" · {src_html}" if src_html else "") + f"</td><td>{phase_badge(st)}{failed_badge(iid)}</td>"
                  f"<td class='small'>{used_text(iid, m.get('kind', ''), reg, use, nodes)}</td><td class='small'>{res}</td>"
                  f"<td class='small'>{E(evidence_note(m.get('kind', ''), (reg or {}).get('note', '') or m.get('note', '')))}</td></tr>")
-    b.append("</table><p class='muted small'>쓰인 곳은 지금 분석 결과에서 센 것이다. 글로 된 근거(글 · 주소)는 분석이 근거 후보로 쓰고, "
-             "유물 사진은 이름이 같은 요소의 검수 화면에 나온다. 그림 · 유물 사진 · 문헌 쪽 이미지는 분석하지 않으며, 관리자가 노드 화면에서 "
-             "노드에 그림으로 이을 수 있다. 바깥 링크는 실제로 열어 본 주소만 싣는다.</p>")
+    b.append("</table><p class='muted small'>글과 주소는 분석이 근거 후보로 쓰고, "
+             "유물 사진은 이름이 같은 요소의 검수 화면에 나옵니다. 그림, 유물 사진, 문헌 쪽 이미지는 분석하지 않으며, 관리자가 노드 화면에서 "
+             "그림을 노드에 연결할 수 있습니다.</p>")
     return page("자료: 근거 자료", "".join(b))
 
 
@@ -3095,13 +3085,12 @@ def view_inputs_all() -> bytes:
     """자료 > 모두(표): 모든 자료의 쓰임과 단계."""
     sts = input_states()
     pick = [iid for iid, st in sts.items() if can_delete(st["x"])]
-    btn = (f"<p class='btns'><button type='submit' class='bad'>고른 것 지우기</button> <span class='muted small'>체크한 자료를 보관으로 옮긴다"
-           f"(다음 화면에서 한 번 더 확인). 지울 수 있는 것(관리자는 모두, 그 밖에는 내가 올린 것)에만 체크 칸이 있다.</span></p>")
-    b = [f"<h1>모든 자료 ({len(sts)})</h1><p class='muted small'>분석 대상은 등록 → 요소 식별 → 개념 매칭 → 근거 후보 → 점검 · 출력의 다섯 단계를 거쳐 "
-         "그래프에 들고, 근거 자료는 등록하고 주소를 확인해 둔다. 쓰임(분석 대상 · 근거)은 자료 화면의 설정에서 바꾼다.</p>"
+    btn = (f"<p class='btns'><button type='submit' class='bad'>고른 것 지우기</button> <span class='muted small'>체크한 자료를 보관으로 옮깁니다"
+           f"(다음 화면에서 한 번 더 확인). 관리자는 모든 자료를, 그 밖의 사람은 자기가 올린 자료만 지울 수 있습니다.</span></p>")
+    b = [f"<h1>모든 자료 ({len(sts)})</h1><p class='muted small'>쓰임은 자료 화면의 설정에서 바꿉니다.</p>"
          + (f"<form method='get' action='{U('/inputs/delete')}' class='pickform'>{btn}" if pick else "")
          + "<table><tr><th>" + ("<input type='checkbox' data-check-all title='모두 고르기'>" if pick else "") + "</th>"
-         "<th>자료</th><th>종류</th><th>제목</th><th>쓰임</th><th>상태</th><th>단계</th><th>자리</th><th>올린 사람</th></tr>"]
+         "<th>자료</th><th>종류</th><th>제목</th><th>쓰임</th><th>상태</th><th>단계</th><th>저장 위치</th><th>올린 사람</th></tr>"]
     for iid, st in sts.items():
         x = st["x"]
         m = x["meta"]
@@ -3113,7 +3102,7 @@ def view_inputs_all() -> bytes:
                  f"<td class='small'>{E(x['where'])}</td><td class='small'>{E(m.get('added_by', ''))}</td></tr>")
     b.append("</table>" + (f"{btn}</form>" if pick else ""))
     if not sts:
-        b.append(f"<p class='muted'>아직 자료가 없다. <a href='{U('/upload')}'>올리기</a></p>")
+        b.append(f"<p class='muted'>아직 자료 없음. <a href='{U('/upload')}'>올리기</a></p>")
     return page("자료: 모두", "".join(b))
 
 
@@ -3127,15 +3116,15 @@ def human_form(iid: str, meta: dict, label: str = "고치고 다시 짓기", dis
             "<div>단체</div><div><input name='groups' value='" + v("groups") + "' size=50></div>"
             "<div>사건</div><div><input name='events' value='" + v("events") + "' size=50 placeholder='예: 1866년 고종 가례'></div>"
             "<div>고유 장소</div><div><input name='places' value='" + v("places") + "' size=50 placeholder='예: 창경궁 · 문정전'> "
-            f"<span class='muted small'><a href='{U('/graph/places')}'>장소 계층</a>에 있는 이름만 받는다</span></div>"
+            f"<span class='muted small'><a href='{U('/graph/places')}'>장소 계층</a>에 있는 이름만 받습니다</span></div>"
             f"<div>절차</div><div><input name='procedure' value='{E(sc.get('procedure', ''))}' size=24 placeholder='예: 교배례'> "
             f"근거 <input name='procedure_basis' value='{E(sc.get('procedure_basis', ''))}' size=24 placeholder='예: 화면 자막 · 추정'></div>"
             f"<div>저작이 기록한 행사</div><div><input name='work_event' value='{E(w.get('event', ''))}' size=50 placeholder='예: 2025 운현궁 가례 재현'></div>"
             f"<div></div><div><button type='submit' class='{'btn' if label != '고치고 다시 짓기' else ''}'{' disabled' if disabled else ''}>{E(label)}</button> "
-            "<span class='muted small'>모두 선택(아는 만큼). "
-            "여럿이면 ' · '나 쉼표로 나눈다. LLM에는 가지 않고 그래프에 '입력 메타'로 든다. "
-            "이미 분석한 자료면 화면에서 찾은 요소는 그대로 두고 사람이 아는 정보만 다시 짓는다(돈이 들지 않는다). "
-            "아직 분석하지 않은 자료면 처음 분석과 같다.</span></div></form>")
+            "<span class='muted small'>모두 선택 사항이니 아는 만큼 적으세요. "
+            "여럿이면 ‘ · ’나 쉼표로 나누세요. LLM에는 가지 않고 그래프에 바로 반영됩니다. "
+            "이미 분석한 자료면 화면에서 찾은 요소는 그대로 두고 사람이 아는 정보만 다시 반영합니다(돈이 들지 않음). "
+            "아직 분석하지 않은 자료면 분석을 처음부터 합니다(돈이 듭니다).</span></div></form>")
 
 
 def add_target_note(iid: str, kind: str, target: bool) -> str:
@@ -3144,7 +3133,7 @@ def add_target_note(iid: str, kind: str, target: bool) -> str:
         return ""
     from pipeline import estimate as est_mod
     est = est_mod.estimate([(iid, True, kind)], reserved_usd())
-    who = "관리자라 누르면 곧바로 분석한다" if can_start_llm(session().alias if session() else "") else "누르면 관리자의 시작(승인)을 기다린다"
+    who = "관리자라 누르면 바로 분석합니다" if can_start_llm(session().alias if session() else "") else "누르면 관리자의 승인을 기다립니다"
     return (f"<p class='small warnline'>대상을 더하면 예상 비용: {E(cost_text(est))}({E(est['route'])} · {E(est['model'])}). {who}.</p>")
 
 
@@ -3155,8 +3144,8 @@ def est_line(est: dict) -> str:
 
 def run_form(iid: str, est: dict, label: str, primary: bool = True) -> str:
     s = session()
-    who = "" if can_start_llm(s.alias) or est["calls_max"] == 0 else " <span class='muted small'>관리자가 아니라서, 누르면 관리자의 시작(승인)을 기다린다.</span>"
-    return (f"<p>{E(est_line(est))}</p>" + ("" if est["allowed"] else f"<p class='err'>지금은 분석하지 않는다: {E(est['why'])}</p>")
+    who = "" if can_start_llm(s.alias) or est["calls_max"] == 0 else " <span class='muted small'>관리자가 아니어서 누르면 관리자의 승인을 기다립니다.</span>"
+    return (f"<p>{E(est_line(est))}</p>" + ("" if est["allowed"] else f"<p class='err'>지금은 분석할 수 없습니다: {E(est['why'])}</p>")
             + f"<form method='post' action='{U('/input/' + iid + '/run')}'>{csrf_field()}"
             f"<button type='submit' class='{'btn' if primary else ''}'{'' if est['allowed'] else ' disabled'}>{E(label)}</button>{who}</form>"
             f"<details class='small'><summary>예상 비용 자세히</summary>{estimate_box(est)}</details>")
@@ -3180,36 +3169,36 @@ def progress_band(iid: str, st: dict) -> str:
     nx = []
     if st["failed"]:
         fj = st["failed"]
-        nx.append(f"<p class='err'>마지막 작업 <a href='{U(f'/job/{fj['id']}')}'>{fj['id']}</a>이 실패했다"
-                  + (": " + E(scrub(fj.get("note", ""))) if fj.get("note") else "") + ". 아래에 보이는 것은 그 전의 결과다.</p>")
+        nx.append(f"<p class='err'>마지막 작업 <a href='{U(f'/job/{fj['id']}')}'>{fj['id']}</a>이 실패했습니다"
+                  + (": " + E(scrub(fj.get("note", ""))) if fj.get("note") else "") + ". 아래는 그 전의 결과입니다.</p>")
     if j:
         jid = j["id"]
         nx.append(f"<p><b>작업 {jid}({E(j['title'])})</b>: {job_state_badge(j['state'])} "
-                  + ("관리자의 시작(승인)을 기다린다. " if j["state"] == "승인 대기" else
-                     "하나씩 차례로 돈다. 장면 하나에 몇 분쯤 걸린다. " if target else "하나씩 차례로 돈다. 근거 자료 하나는 보통 1분 안에 끝난다. ")
-                  + f"<a href='{U(f'/job/{jid}')}'>작업 기록</a></p><p class='muted small'>{REFRESH_NOTE} 끝나면 결과가 여기에 나온다.</p>")
+                  + ("관리자의 승인을 기다립니다. " if j["state"] == "승인 대기" else
+                     "장면 하나에 몇 분쯤 걸립니다. " if target else "근거 자료 하나는 보통 1분 안에 끝납니다. ")
+                  + f"<a href='{U(f'/job/{jid}')}'>작업 기록</a></p><p class='muted small'>{REFRESH_NOTE} 끝나면 결과가 여기에 나옵니다.</p>")
         if j["state"] == "승인 대기" and can_start_llm(s.alias):
             nx.append(f"<form method='post' action='{U(f'/job/{jid}/approve')}' class='inline'>{csrf_field()}"
                       f"<input type='hidden' name='back' value='/input/{E(iid)}'><button type='submit' class='btn'>시작(승인)</button></form>")
     elif not done2:
         est = input_estimate(x)
         if target:
-            nx.append("<p><b>다음: 분석.</b> LLM이 프레임에서 요소를 찾고, 개념을 고르고, AKS 근거 후보를 붙인다. 누르는 것이 시작이다.</p>"
+            nx.append("<p><b>다음: 분석.</b> LLM이 프레임에서 요소를 찾고 개념을 고르면, 검색으로 AKS 근거 후보를 붙입니다.</p>"
                       + run_form(iid, est, "분석 시작"))
         else:
-            nx.append("<p><b>다음: 등록.</b> 근거 자료로 등록하고 주소가 열리는지 확인한다.</p>" + run_form(iid, est, "등록 시작"))
+            nx.append("<p><b>다음: 등록.</b> 근거 자료로 등록하고 주소가 열리는지 확인합니다.</p>" + run_form(iid, est, "등록 시작"))
     elif not target:
-        nx.append("<p>근거 자료로 등록되어 있다. 장면을 분석할 때 이름으로 찾아 근거로 쓴다.</p>")
+        nx.append("<p>근거 자료로 등록되어 있습니다. 장면을 분석할 때 이름으로 찾아 근거로 씁니다.</p>")
     elif st["next"]:
         k = st["next"]
-        nx.append(f"<p><b>다음: 검수.</b> 검수 항목 {st['items']}개 가운데 판정할 것은 {st['to_judge']}개이고, {st['judged']}개를 판정했다.</p>"
+        nx.append(f"<p><b>다음: 검수.</b> 검수 항목 {st['items']}개 가운데 판정할 것은 {st['to_judge']}개이고, {st['judged']}개를 판정했습니다.</p>"
                   f"<p><a class='btn' href='{U(f'/input/{iid}/item/{k}')}'>{'이어서 검수' if st['judged'] else '검수 시작'}</a> "
                   f"<a href='#items'>검수 항목 목록</a></p><p>{claim_form(iid, st.get('claim') or '', '/input/' + iid)}</p>")
     elif st["to_judge"]:
-        nx.append(f"<p><b>검수를 마쳤다</b>(판정 {st['judged']} / {st['to_judge']}). 판정은 그래프와 "
-                  f"<a href='{U('/download')}'>내려받기 꾸러미</a>에 들어간다. 판정은 언제든 고칠 수 있다. <a href='#items'>검수 항목 목록</a></p>")
+        nx.append(f"<p><b>검수를 마쳤습니다</b>(판정 {st['judged']} / {st['to_judge']}). 판정은 그래프와 "
+                  f"<a href='{U('/download')}'>내려받기 꾸러미</a>에 반영되며, 언제든 고칠 수 있습니다. <a href='#items'>검수 항목 목록</a></p>")
     else:
-        nx.append("<p>분석이 끝났다. 사람이 판정할 항목은 없다.</p>")
+        nx.append("<p>분석이 끝났습니다. 판정할 항목은 없습니다.</p>")
     return f"<div class='band'>{''.join(steps)}</div><div class='next'>{''.join(nx)}</div>"
 
 
@@ -3260,23 +3249,22 @@ def settings_fold(iid: str, st: dict) -> str:
     names = "다시 분석 · 쓰임 바꾸기" + (" · 사람이 아는 정보 고치기" if kind in ("S1", "S2") and not target else "") + " · 원본과 중간 파일 · 지우기"
     b = [f"<details class='fold' id='settings'><summary>설정: {names}</summary>"]
     if busy:
-        b.append("<p class='muted'>이 자료의 작업이 기다리거나 도는 중이라 지금은 바꿀 수 없다.</p>")
+        b.append("<p class='muted'>이 자료의 작업이 대기 중이거나 진행 중이라 지금은 바꿀 수 없습니다.</p>")
     done2 = st["analyzed"] if st["target"] else bool(x["stages"].get(1))
     if done2 and not busy:
-        b.append("<h3>다시 분석</h3><p class='muted small'>같은 요청의 LLM 응답은 다시 부르지 않는다(캐시). 그사이 노드가 늘어 요청이 달라졌으면 다시 부른다.</p>"
+        b.append("<h3>다시 분석</h3><p class='muted small'>요청이 같으면 저장해 둔 LLM 응답을 다시 써서 돈이 들지 않습니다. 그사이 노드가 늘어 요청이 달라졌으면 LLM을 다시 부릅니다.</p>"
                  + run_form(iid, input_estimate(x), "이 예상 비용으로 다시 분석", primary=False))
     b.append("<h3 id='roles'>쓰임 바꾸기</h3>"
              f"<p>지금: {roles_badges(roles)}"
-             + (" <span class='muted small'>(이번 판은 영상 씬 · 캡처 묶음만 분석 대상으로 그래프에 든다)</span>" if "대상" in roles and not target else "")
+             + (" <span class='muted small'>(영상 씬, 캡처 묶음, 회화 · 도설 이미지만 분석 대상으로 그래프에 반영됩니다)</span>" if "대상" in roles and not target else "")
              + f"</p><form method='post' action='{U('/input/' + iid + '/roles')}'>{csrf_field()}"
              + "".join(f"<label><input type='checkbox' name='role' value='{r}'{' checked' if r in roles else ''}> "
                        f"{'분석 대상' if r == '대상' else '근거'}</label> " for r in inputs.ROLES)
              + f"<button type='submit'{' disabled' if busy else ''}>바꾸기</button></form>"
              + add_target_note(iid, kind, target) +
-             "<p class='muted small'>바꾸기를 누르면 곧바로 작업이 들어간다. 대상을 더하면 그 자료를 분석해 그래프에 넣는다(돈이 드는 작업은 관리자가 "
-             "넣으면 곧바로, 다른 사람이 넣으면 관리자의 시작을 기다린다). 대상을 빼면 그래프에서 그 자료의 결과만 뺀다(돈이 들지 않음). "
-             "중간 파일은 지우지 않으므로 앞서 분석한 자료를 대상으로 되돌리면 그때 찾은 요소를 그대로 쓴다(돈이 들지 않음). "
-             "누가 언제 바꿨는지 바뀐 기록에 남는다.</p>")
+             "<p class='muted small'>‘바꾸기’를 누르면 바로 작업이 시작됩니다. 분석 대상을 더하면 그 자료를 분석해 그래프에 넣으며, 돈이 드는 작업이라 "
+             "관리자가 아니면 관리자의 승인을 기다립니다. 대상을 빼면 그래프에서 그 자료의 결과만 빠집니다(돈이 들지 않음). "
+             "앞서 분석한 자료를 다시 대상으로 되돌리면 그때 찾은 요소를 그대로 씁니다(돈이 들지 않음).</p>")
     if kind in ("S1", "S2") and not target:
         b.append("<h3>사람이 아는 정보</h3>" + human_form(iid, m))
     b.append("<h3>원본과 중간 파일</h3><ul class='small'>"
@@ -3285,9 +3273,9 @@ def settings_fold(iid: str, st: dict) -> str:
                 "(요소 식별 · 개념 매칭 · 근거 후보 · 이 자료의 nodes · edges)</li>" if (DATA / iid).exists() else "")
              + f"<li>단계: {stage_marks(x['stages'], st['target'], kind)}</li></ul>")
     b.append("<h3 id='delete'>자료 지우기</h3>"
-             + (f"<p><a href='{U('/input/' + iid + '/delete')}'>이 자료 지우기</a> <span class='muted small'>누르면 무엇이 지워지는지 보이고 "
-                "한 번 더 확인한다. 지우는 것이 아니라 보관으로 옮기므로 관리자가 되살릴 수 있다.</span></p>" if can_delete(x)
-                else "<p class='muted small'>자료는 관리자와 올린 사람만 지운다.</p>") + "</details>")
+             + (f"<p><a href='{U('/input/' + iid + '/delete')}'>이 자료 지우기</a> <span class='muted small'>"
+                "보관으로 옮기므로 관리자가 되살릴 수 있습니다.</span></p>" if can_delete(x)
+                else "<p class='muted small'>자료는 관리자와 올린 사람만 지울 수 있습니다.</p>") + "</details>")
     return "".join(b)
 
 
@@ -3301,12 +3289,12 @@ def can_delete(x: dict) -> bool:
 def delete_blocked(x: dict) -> str:
     """지금 지울 수 없으면 그 까닭, 지울 수 있으면 빈 글."""
     if not can_delete(x):
-        return "자료는 관리자와 올린 사람만 지운다."
+        return "자료는 관리자와 올린 사람만 지울 수 있습니다."
     js = _req.app.jobs.all()
     if any(j["state"] in ACTIVE and x["id"] in (j.get("inputs") or []) for j in js):
-        return "이 자료의 작업이 기다리거나 도는 중이다. 끝난 뒤에 지운다."
+        return "이 자료의 작업이 대기 중이거나 진행 중입니다. 끝난 뒤에 지우세요."
     if any(j["state"] == "도는 중" for j in js):
-        return "지금 도는 작업이 있다. 그래프를 짓는 중에 자료를 옮기면 결과가 어긋나므로, 그 작업이 끝난 뒤에 지운다(보통 몇 초에서 몇 분)."
+        return "지금 진행 중인 작업이 있습니다. 그 작업이 끝난 뒤에 지우세요(보통 몇 초에서 몇 분)."
     return ""
 
 
@@ -3323,7 +3311,7 @@ def view_delete(iid: str) -> bytes | None:
     rs = review_state()
     n_judge = sum(1 for j in rs.current() if j.get("input") == iid) if rs else 0
     b = [f"<p class='small'><a href='{U('/inputs')}'>자료</a> › <a href='{U('/input/' + iid)}'>{E(iid)}</a> › 지우기</p>"
-         f"<h1>자료 지우기: {E(iid)} 「{E(title)}」</h1><div class='kv'>"
+         f"<h1>자료 지우기: {E(iid)} ‘{E(title)}’</h1><div class='kv'>"
          f"<div>종류 · 쓰임</div><div>{E(kn)} {roles_badges(m.get('roles') or [])}</div>"
          f"<div>올린 사람</div><div>{E(m.get('added_by', '') or x['where'])} {E((m.get('added_at') or '')[:16].replace('T', ' '))}</div>"
          f"<div>담긴 것</div><div>이미지 {len(m.get('files') or [])}장"
@@ -3331,13 +3319,13 @@ def view_delete(iid: str) -> bytes | None:
     if why:
         b.append(f"<p class='err'>{E(why)}</p><p><a href='{U('/input/' + iid)}'>자료로 돌아가기</a></p>")
         return page(f"{iid} 지우기", "".join(b))
-    li = ["지우는 것이 아니라 <b>보관으로 옮긴다</b>. 화면과 그래프에서 사라지지만 파일은 남아 있어, 관리자가 명령줄로 되살릴 수 있다.",
-          "이 자료에서 나온 결과(씬 · 프레임 · 관계)는 그래프에서 빠진다. 다른 자료에도 나오는 요소는 남는다. "
-          "그래프는 돈이 들지 않는 작업(5단계)이 곧바로 다시 짓는다.",
-          f"판정 기록{f' {n_judge}건' if n_judge else ''}과 LLM 비용 기록은 지우지 않는다. 판정은 검수 > 판정 모음에 '지금 그래프에 없는 항목'으로 남는다.",
-          f"번호 {E(josa(iid, '은/는'))} 다시 쓰지 않는다. 누가 언제 지웠는지 바뀐 기록에 남는다."]
+    li = ["지우지 않고 <b>보관으로 옮깁니다</b>. 화면과 그래프에서 사라지지만 관리자가 되살릴 수 있습니다.",
+          "이 자료에서 나온 씬, 프레임, 관계는 그래프에서 빠집니다. 다른 자료에도 나오는 요소는 남습니다. "
+          "그래프는 바로 다시 만들며 돈이 들지 않습니다.",
+          f"판정 기록{f' {n_judge}건' if n_judge else ''}과 LLM 비용 기록은 지우지 않습니다. 판정은 검수 > 판정 모음에 ‘지금 그래프에 없는 항목’으로 남습니다.",
+          f"번호 {E(josa(iid, '은/는'))} 다시 쓰지 않습니다. 누가 언제 지웠는지 바뀐 기록에 남습니다."]
     if not st["target"]:
-        li.append("이미 분석한 장면에 붙어 있는 이 자료의 근거(글 · 주소)는 그 장면을 다시 분석할 때까지 남는다.")
+        li.append("이미 분석한 장면에 붙은 이 자료의 근거(글과 주소)는 그 장면을 다시 분석할 때까지 남습니다.")
     b.append("<div class='danger'><ul>" + "".join(f"<li>{x_}</li>" for x_ in li) + "</ul>"
              f"<form method='post' action='{U('/input/' + iid + '/delete')}' class='btns'>{csrf_field()}"
              f"<input type='hidden' name='confirm' value='{E(iid)}'>"
@@ -3387,32 +3375,32 @@ def scene_step1(iid: str, st: dict) -> str:
     b = []
     if st["failed"]:
         fj = st["failed"]
-        b.append(f"<p class='err'>마지막 작업 <a href='{U(f'/job/{fj['id']}')}'>{fj['id']}</a>이 실패했다"
-                 + (": " + E(scrub(fj.get("note", ""))) if fj.get("note") else "") + ". 아래에 보이는 것은 그 전의 결과다.</p>")
+        b.append(f"<p class='err'>마지막 작업 <a href='{U(f'/job/{fj['id']}')}'>{fj['id']}</a>이 실패했습니다"
+                 + (": " + E(scrub(fj.get("note", ""))) if fj.get("note") else "") + ". 아래는 그 전의 결과입니다.</p>")
     if j:
         jid = j["id"]
         b.append(f"<div class='next'><p><b>작업 {jid}({E(j['title'])})</b>: {job_state_badge(j['state'])} "
-                 + ("관리자의 시작(승인)을 기다린다. " if j["state"] == "승인 대기" else "하나씩 차례로 돈다. 장면 하나에 몇 분쯤 걸린다. ")
+                 + ("관리자의 승인을 기다립니다. " if j["state"] == "승인 대기" else "장면 하나에 몇 분쯤 걸립니다. ")
                  + f"<a href='{U(f'/job/{jid}')}'>작업 기록</a></p><p class='muted small'>{REFRESH_NOTE} "
-                 "끝나면 2 검수 기다림으로 넘어간다.</p>")
+                 "끝나면 ‘검수 기다림’ 단계로 넘어갑니다.</p>")
         if j["state"] == "승인 대기" and can_start_llm(s.alias):
             b.append(f"<form method='post' action='{U(f'/job/{jid}/approve')}' class='inline'>{csrf_field()}"
                      f"<input type='hidden' name='back' value='/input/{E(iid)}'><button type='submit' class='btn'>시작(승인)</button></form>")
         b.append("</div>")
     elif not st["analyzed"] and m.get("kind") in ("S1", "S2"):
         est = input_estimate(x)
-        who = "" if can_start_llm(s.alias) or est["calls_max"] == 0 else " 관리자가 아니라서, 누르면 관리자의 시작(승인)을 기다린다."
-        b.append("<div class='next'><p><b>지금 할 일: 사람이 아는 정보를 적고 분석.</b> 아는 만큼 아래 칸에 적고(비워도 된다) "
-                 "맨 아래 「적은 것으로 분석 시작」을 누른다. 누르는 것이 시작이다. 분석은 LLM이 프레임에서 요소를 찾고, 개념을 고르고, AKS 근거 후보를 붙인다."
-                 f"{E(who)}</p><p>{E(est_line(est))}</p>" + ("" if est["allowed"] else f"<p class='err'>지금은 분석하지 않는다: {E(est['why'])}</p>")
+        who = "" if can_start_llm(s.alias) or est["calls_max"] == 0 else " 관리자가 아니어서 누르면 관리자의 승인을 기다립니다."
+        b.append("<div class='next'><p><b>지금 할 일: 사람이 아는 정보를 적고 분석.</b> 아래 칸에 아는 만큼 적고 "
+                 "‘적은 것으로 분석 시작’을 누르세요. LLM이 프레임에서 요소를 찾고 개념을 고르면, 검색으로 AKS 근거 후보를 붙입니다."
+                 f"{E(who)}</p><p>{E(est_line(est))}</p>" + ("" if est["allowed"] else f"<p class='err'>지금은 분석할 수 없습니다: {E(est['why'])}</p>")
                  + f"<details class='small'><summary>예상 비용 자세히</summary>{estimate_box(est)}</details></div>"
                  "<h2>사람이 아는 정보</h2>" + human_form(iid, m, "적은 것으로 분석 시작", not est["allowed"]))
     elif not st["analyzed"]:
-        b.append("<div class='next'><p><b>지금 할 일: 분석.</b> LLM이 프레임에서 요소를 찾고, 개념을 고르고, AKS 근거 후보를 붙인다. 누르는 것이 시작이다.</p>"
+        b.append("<div class='next'><p><b>지금 할 일: 분석.</b> LLM이 프레임에서 요소를 찾고 개념을 고르면, 검색으로 AKS 근거 후보를 붙입니다.</p>"
                  + run_form(iid, input_estimate(x), "분석 시작") + "</div>")
     else:
-        b.append(f"<div class='next'><p><b>분석이 끝났다.</b> 검수 항목 {st['items']}개(판정할 것 {st['to_judge']}개). "
-                 "사람이 아는 정보를 고치면 그 정보만 다시 짓는다(돈이 들지 않는다).</p></div>")
+        b.append(f"<div class='next'><p><b>분석이 끝났습니다.</b> 검수 항목 {st['items']}개(판정할 것 {st['to_judge']}개). "
+                 "사람이 아는 정보를 고치면 그 정보만 다시 반영합니다(돈이 들지 않음).</p></div>")
         if m.get("kind") in ("S1", "S2"):
             b.append("<h2>사람이 아는 정보</h2>" + human_form(iid, m))
     b.append(scene_body(iid, c, ("info", "frames")) if c is not None else input_body(iid, x))
@@ -3423,17 +3411,17 @@ def scene_step2(iid: str, st: dict) -> str:
     """2 검수 기다림: 판정이 얼마나 됐나(판정은 검수 쪽에서) · 분석이 찾은 것."""
     c = st["cut"]
     if not st["analyzed"] or c is None:
-        return "<p class='muted'>분석이 끝나면 여기에 검수 항목과 분석이 찾은 노드가 보인다. 1 사람이 아는 정보 · 분석에서 시작한다.</p>"
+        return "<p class='muted'>분석이 끝나면 검수 항목과 분석이 찾은 노드가 여기에 보입니다. ‘사람이 아는 정보 · 분석’ 단계에서 시작하세요.</p>"
     left = st["to_judge"] - st["judged"]
     if not st["to_judge"]:
-        head = "<p><b>사람이 판정할 항목이 없다.</b> 3 잇기 · 비교로 간다.</p>"
+        head = "<p><b>판정할 항목이 없습니다.</b> ‘잇기 · 비교’로 넘어가세요.</p>"
     elif left or st["redo"]:
         head = (f"<p><b>판정 {st['judged']} / {st['to_judge']}.</b> 남은 판정 {left}개"
                 + (f" · 근거가 새로 붙어 다시 판정할 것 {len(st['redo'])}개" if st["redo"] else "") + ". "
                 + cross_note("qa", "판정") + "</p>"
                 + (f"<p class='small muted'>{E(claim_text(st))}.</p>" if st.get("claim") else ""))
     else:
-        head = f"<p><b>검수를 마쳤다</b>(판정 {st['judged']} / {st['to_judge']}). 판정은 그래프에 저절로 든다. 3 잇기 · 비교로 간다.</p>"
+        head = f"<p><b>검수를 마쳤습니다</b>(판정 {st['judged']} / {st['to_judge']}). 판정은 그래프에 자동으로 반영됩니다. ‘잇기 · 비교’로 넘어가세요.</p>"
     return f"<div class='next'>{head}</div>" + scene_body(iid, c, ("results",))
 
 
@@ -3441,7 +3429,7 @@ def scene_step3(iid: str, st: dict) -> str:
     """3 잇기 · 비교: 사료 기준에 잇고 비교 화면에서 판정 · 극 중 시기 · 신분과 역할."""
     m = st["x"]["meta"]
     sec = XUI.input_section(iid, m)
-    return sec or "<p class='muted'>이 자료는 사료 기준에 잇지 않는다.</p>"
+    return sec or "<p class='muted'>이 자료는 사료 기준과 연결할 수 없는 종류입니다.</p>"
 
 
 def view_input(iid: str) -> bytes | None:
@@ -3524,25 +3512,24 @@ def view_upload() -> bytes:
                      ensure_ascii=False).replace("</", "<\\/")
     done = _req.query.get("done", "")
     st_done = input_states().get(done) if re.fullmatch(r"[A-Z]\d-\d{2}(-\d+)?", done) else None
-    done_html = (f"<p class='flash'>{E(done)} 「{E(st_done['x']['meta'].get('title', ''))}」를 올렸다. 분석은 "
+    done_html = (f"<p class='flash'>{E(done)} ‘{E(st_done['x']['meta'].get('title', ''))}’를 올렸습니다. 분석은 "
                  + cross_note("work", f"장면 목록의 {E(done)}") + ".</p>") if st_done else ""
     body = f"""{done_html}<h1>자료 올리기</h1>
-<p class="muted">자료 하나를 올린다. 근거 자료는 올리면 그 자료의 화면이 열린다. 장면(분석 대상)은 장면 작업 쪽의 장면 목록에 나타나고,
-분석은 거기서 예상 비용(LLM 호출 수 · 비용)을 보고 시작한다. * 표시가 꼭 적는 칸이다.</p>
-<p class="note small">유튜브 영상이면 캡처를 손으로 뜨지 않아도 된다. <a href="{U('/scout')}">영상에서 찾기</a>에 주소를 넣으면
-씬과 프레임을 제안해 주고, 확인한 뒤 바로 올릴 수 있다.</p>
+<p class="muted">장면(분석 대상)은 올리면 장면 작업 쪽의 장면 목록에 나타나고,
+분석은 거기서 예상 비용을 보고 시작합니다. * 표시는 꼭 적는 칸입니다.</p>
+<p class="note small">유튜브 영상이면 캡처를 직접 하지 않아도 됩니다. <a href="{U('/scout')}">영상에서 찾기</a>에 주소를 넣으면
+씬과 프레임을 제안해 주고, 확인한 뒤 바로 올릴 수 있습니다.</p>
 <form id="up" onsubmit="return false">
 <h2>1. 무엇을 올리나</h2>
-<p>먼저 둘 중 하나를 고른다. <b>분석 대상</b>은 LLM이 요소를 찾아 그래프에 넣는 자료이고, <b>근거 자료</b>는 그 요소를 뒷받침하는 자료다.</p>
+<p>둘 중 하나를 고르세요. <b>분석 대상</b>은 LLM이 요소를 찾아 그래프에 넣는 자료이고, <b>근거 자료</b>는 그 요소를 뒷받침하는 자료입니다.</p>
 <div class="bigpick">
-<label><input type="radio" name="grp" value="scene" checked> <b>분석 대상</b><small>영상의 한 장면에서 뽑은 프레임 이미지와 영상 주소 · 타임코드
-(영상 파일은 받지 않는다), 또는 회화 · 도설 이미지.</small></label>
-<label><input type="radio" name="grp" value="evidence"> <b>근거 자료</b><small>그림 · 유물 사진 · 문헌 쪽 · 글 · AKS 레코드 주소.</small></label>
+<label><input type="radio" name="grp" value="scene" checked> <b>분석 대상</b><small>영상의 한 장면에서 뽑은 프레임 이미지와 영상 주소, 타임코드
+(영상 파일은 받지 않음). 또는 회화 · 도설 이미지.</small></label>
+<label><input type="radio" name="grp" value="evidence"> <b>근거 자료</b><small>그림, 유물 사진, 문헌 쪽, 글, AKS 레코드 주소.</small></label>
 </div>
 <div class="kv">
 <div>종류 *</div><div><select id="kind">{kinds}</select>
- <div id="kindnote" class="small warnline" style="display:none;margin-top:6px">회화 · 도설 이미지는 이번 판에서 아직 분석하지 않는다(등록만 한다).
- 쓰임에 '분석 대상'으로 적어 두면 뒤 판에서 분석할 자료로 남는다.</div></div>
+ <div id="kindnote" class="small warnline" style="display:none;margin-top:6px">분석 대상으로 올린 회화 · 도설 이미지는 영상 씬처럼 분석할 수 있고, 근거로도 쓰입니다.</div></div>
 </div>
 <h2>2. 꼭 적는 것</h2>
 <div class="kv">
@@ -3552,15 +3539,15 @@ def view_upload() -> bytes:
 <div class="g-scene">장면의 시작 · 끝</div><div class="g-scene"><input id="s_start" size=8 placeholder="01:27"> ~ <input id="s_end" size=8 placeholder="01:36">
  <span class="muted small">영상 안의 시각(분:초)</span></div>
 <div class="g-text">글(본문) *</div><div class="g-text"><textarea id="body" style="min-height:200px;font:inherit"></textarea></div>
-<div class="g-urls">AKS 레코드 주소 *</div><div class="g-urls"><textarea id="urls" style="min-height:120px" placeholder="한 줄에 하나. '이름, 주소' 꼴도 된다"></textarea></div>
+<div class="g-urls">AKS 레코드 주소 *</div><div class="g-urls"><textarea id="urls" style="min-height:120px" placeholder="한 줄에 하나. ‘이름, 주소’ 형식도 됩니다"></textarea></div>
 <div class="g-img">이미지 *</div><div class="g-img"><input type="file" id="files" multiple accept="image/jpeg,image/png,image/webp">
  <div class="muted small">jpg · png · webp, 한 장에 {inputs.MAX_FILE // 1024 // 1024} MiB · 4,000만 화소, 모두 {inputs.MAX_FILES}장까지.
- <span class="g-scene">이미지마다 타임코드(분:초)를 꼭 적는다. 파일 이름에 시각 숫자가 있으면(I01_0128.jpg) 짐작해 채운다.</span></div>
+ <span class="g-scene">이미지마다 타임코드(분:초)를 꼭 적으세요. 파일 이름에 시각 숫자가 있으면(I01_0128.jpg) 짐작해 채웁니다.</span></div>
  <div id="tclist" class="small"></div></div>
 <div class="g-src">출처 기관 · DB</div><div class="g-src"><input id="r_org" size=24 placeholder="한국민족문화대백과사전"> <input id="r_db" size=10 placeholder="민백"></div>
 <div class="g-src">출처 주소</div><div class="g-src"><input id="r_url" size=60></div>
 <div class="g-src">다루는 요소</div><div class="g-src"><input id="related" size=60 placeholder="화관 · 활옷 (쉼표로)">
- <span class="muted small">이 자료가 설명하는 요소의 이름. 장면을 분석할 때 이 이름으로 찾아 근거로 쓴다.</span></div>
+ <span class="muted small">이 자료가 설명하는 요소의 이름입니다. 장면을 분석할 때 이 이름으로 찾아 근거로 씁니다.</span></div>
 </div>
 <details class="fold"><summary>3. 더 적기(선택): 주제 · 작품 성격 · 사람이 아는 정보 · 쓰임 등</summary>
 <div class="kv" style="border:0;padding:8px 0">
@@ -3569,18 +3556,18 @@ def view_upload() -> bytes:
 <div class="g-scene">작품 성격</div><div class="g-scene"><select id="w_nature">{natures}</select> <input id="w_nature_more" size=20 placeholder="덧붙임(예: 하이라이트 편집본)"></div>
 <div class="g-scene">채널 · 날짜 · 회차</div><div class="g-scene"><input id="w_channel" size=16 placeholder="채널"> <input id="w_date" size=10 placeholder="20250601"> <input id="w_episode" size=10 placeholder="회차"></div>
 <div class="g-scene">장면 설명</div><div class="g-scene"><textarea id="s_desc" style="min-height:60px;font:inherit"></textarea>
- <span class="muted small">사람이 보는 설명. LLM에는 가지 않는다.</span></div>
+ <span class="muted small">사람이 보는 설명입니다. LLM에는 가지 않습니다.</span></div>
 <div class="g-scene">시퀀스</div><div class="g-scene"><input id="q_name" size=40 placeholder="이어진 장면 묶음의 이름"> 차례 <input id="q_order" size=3></div>
 <div class="g-scene">사람이 아는 정보</div><div class="g-scene small">
  인물 <input id="h_people" size=24 placeholder="고종 · 명성후"> 단체 <input id="h_groups" size=16><br>
  사건 <input id="h_events" size=24 placeholder="1866년 고종 가례"> 고유 장소 <input id="h_places" size=16 placeholder="서울 운현궁"><br>
  절차 <input id="h_procedure" size=12 placeholder="교배례"> 근거 <input id="h_procedure_basis" size=16 placeholder="화면 자막 · 추정"><br>
  저작이 기록한 행사 <input id="h_work_event" size=30 placeholder="2025 운현궁 가례 재현"><br>
- <span class="muted">아는 만큼만. LLM에는 가지 않고 그래프에 '입력 메타'로 바로 든다.</span></div>
+ <span class="muted">아는 만큼만 적으세요. LLM에는 가지 않고 그래프에 바로 반영됩니다.</span></div>
 <div class="g-item">설명 · 소장처 · 시기</div><div class="g-item"><input id="i_caption" size=40 placeholder="그림 · 사진 설명"> <input id="i_holder" size=14 placeholder="소장처"> <input id="i_period" size=10 placeholder="시기"></div>
 <div class="g-item">서지</div><div class="g-item"><input id="i_biblio" size=60></div>
 <div>쓰임</div><div><label><input type="checkbox" name="role" value="대상"> 분석 대상</label> <label><input type="checkbox" name="role" value="근거"> 근거</label>
- <span class="muted small">위에서 고른 갈래와 종류에 맞게 미리 골라 둔다. 이번 판에서 분석해 그래프에 넣는 것은 영상 씬 · 캡처 묶음뿐이다.</span></div>
+ <span class="muted small">위에서 고른 갈래와 종류에 맞게 미리 골라 둡니다. 분석해 그래프에 넣는 것은 영상 씬과 캡처 묶음뿐입니다.</span></div>
 <div>이용 조건</div><div><input id="license" size=60 placeholder="비우면 종류의 기본값"></div>
 <div>비고</div><div><input id="note" size=60></div>
 </div></details>
@@ -3656,20 +3643,20 @@ def view_scout() -> bytes:
     app = _req.app
     app.scout.sweep()
     b = ["<h1>영상에서 씬 찾기</h1>"
-         "<p class='lead'>유튜브 주소를 넣으면 분석할 만한 씬과 프레임을 찾아 준다. 캡처를 손으로 뜨는 일을 덜어 주는 보조 장치다.</p>"
-         "<ol><li><b>살펴보기</b>: 주소를 넣으면 제목 · 길이 · 챕터를 읽어 온다. 돈이 들지 않는다.</li>"
-         "<li><b>찾기</b>: 주제와 볼 구간을 적고 시작하면, 서버가 영상을 받아 프레임을 뽑고 LLM이 씬과 프레임을 제안한다"
+         "<p class='lead'>유튜브 주소를 넣으면 분석할 만한 씬과 프레임을 찾아 줍니다.</p>"
+         "<ol><li><b>살펴보기</b>: 주소를 넣으면 제목, 길이, 챕터를 읽어 옵니다. 돈이 들지 않습니다.</li>"
+         "<li><b>찾기</b>: 주제와 볼 구간을 적고 시작하면 LLM이 씬과 프레임을 제안합니다"
          f"(LLM 1~{1 + scout.MAX_SPANS}번, 1~3분).</li>"
-         "<li><b>확인하고 올리기</b>: 제안을 보고 프레임을 빼거나 앞뒤로 옮긴 뒤, 씬마다 올린다. 올린 것은 손으로 올린 자료와 똑같이 분석한다.</li></ol>"
+         "<li><b>확인하고 올리기</b>: 제안을 보고 프레임을 빼거나 앞뒤로 옮긴 뒤 씬마다 올립니다. 올린 것은 직접 올린 자료와 똑같이 분석합니다.</li></ol>"
          f"<form method='post' action='{U('/scout/look')}' class='pane'>{csrf_field()}"
          "<label>유튜브 주소 <input name='url' size='60' required placeholder='https://www.youtube.com/watch?v=...'></label> "
-         "<button type='submit' class='btn'>살펴보기</button> <span class='muted small'>몇 초 걸린다.</span></form>"
-         "<p class='muted small'>받은 영상은 서버에만 두고 하루 뒤 지운다. 자료로 남는 것은 프레임 이미지 · 영상 주소 · 타임코드뿐이다. "
-         f"유튜브 영상만 되고, 한 번에 보는 범위는 {scout.MAX_SPAN // 60}분까지다. 제안은 사람이 확인하기 전의 것이다.</p>" + upload_way()]
+         "<button type='submit' class='btn'>살펴보기</button> <span class='muted small'>몇 초 걸립니다.</span></form>"
+         "<p class='muted small'>받은 영상은 서버에만 두고 하루 뒤 지웁니다. 자료로 남는 것은 프레임 이미지, 영상 주소, 타임코드뿐입니다. "
+         f"유튜브 영상만 쓸 수 있고, 한 번에 보는 범위는 {scout.MAX_SPAN // 60}분까지입니다.</p>" + upload_way()]
     rows = app.scout.all()
     b.append("<h2>지금까지 찾은 것</h2>")
     if not rows:
-        b.append("<p class='muted'>아직 없다.</p>")
+        b.append("<p class='muted'>아직 없음</p>")
         return page("영상에서 씬 찾기", "".join(b))
     b.append("<table><tr><th>번호</th><th>영상</th><th>볼 구간 · 주제</th><th>상태</th><th>씬</th><th>올린 자료</th><th>누가 · 언제</th></tr>")
     for st in rows[:200]:
@@ -3698,24 +3685,24 @@ def scout_start_form(st: dict, again: bool = False) -> str:
     known = SCHEMA.topics()
     more = " · ".join(t for t in st.get("topic") or [] if t not in known)
     ch = m.get("chapters") or []
-    chap = ("<details class='fold'" + (" open" if long_ else "") + f"><summary>이 영상의 챕터 {len(ch)}개(구간을 정할 때 본다)</summary><table>"
+    chap = ("<details class='fold'" + (" open" if long_ else "") + f"><summary>이 영상의 챕터 {len(ch)}개</summary><table>"
             + "".join(f"<tr><td>{E(scout.tc(c['start']))} ~ {E(scout.tc(c['end']))}</td><td>{E(c['title'])}</td></tr>" for c in ch)
             + "</table></details>") if ch else ""
-    who = "" if can_start_llm(s.alias) else " <span class='muted small'>관리자가 아니라서, 누르면 관리자의 시작(승인)을 기다린다.</span>"
+    who = "" if can_start_llm(s.alias) else " <span class='muted small'>관리자가 아니어서 누르면 관리자의 승인을 기다립니다.</span>"
     return (f"<form method='post' action='{U(f'/scout/{n}/start')}'>{csrf_field()}<div class='kv'>"
             "<div>주제</div><div>"
             + "".join(f"<label><input type='checkbox' name='topic' value='{E(t)}'{' checked' if t in tsel else ''}> {E(t)}</label> " for t in known)
             + f"<input name='topic_more' size='16' placeholder='그 밖에(쉼표로)' value='{E(more)}'>"
-            "<div class='muted small'>어떤 장면을 찾는지. LLM이 이 주제에 맞는 씬을 먼저 고른다.</div></div>"
+            "<div class='muted small'>찾을 장면의 주제. LLM이 이 주제에 맞는 씬을 먼저 고릅니다.</div></div>"
             f"<div>볼 구간{' *' if long_ else ''}</div><div><input name='start' size='8' placeholder='00:00' value='{E(scout.tc(span[0])) if span else ''}'> ~ "
             f"<input name='end' size='8' placeholder='{E(scout.tc(min(m['duration'], scout.MAX_SPAN) if long_ else m['duration']))}' value='{E(scout.tc(span[1])) if span else ''}'> "
-            + (f"<span class='warnline small'>영상이 {E(scout.tc(m['duration']))}로 길다. 볼 구간을 {scout.MAX_SPAN // 60}분 안으로 꼭 적는다.</span>" if long_
-               else f"<span class='muted small'>비우면 영상 전체({E(scout.tc(m['duration']))})를 본다.</span>")
+            + (f"<span class='warnline small'>영상이 {E(scout.tc(m['duration']))}로 깁니다. 볼 구간을 {scout.MAX_SPAN // 60}분 안으로 꼭 적으세요.</span>" if long_
+               else f"<span class='muted small'>비우면 영상 전체({E(scout.tc(m['duration']))})를 봅니다.</span>")
             + timeline_bar(m["duration"], ch, scout.MAX_SPAN) + f"{chap}</div>"
             f"<div>짚을 지점 · 메모</div><div><input name='hint' size='60' maxlength='300' value='{E(st.get('hint') or '')}' "
             "placeholder='예: 3:35쯤 왕과 신하들이 마주 앉은 장면'>"
-            "<div class='muted small'>적으면 그 지점을 포함하는 씬을 맨 앞에 둔다. 주제 · 메모와 영상의 제목 · 설명 · 챕터는 LLM에 간다.</div></div>"
-            f"</div><p>{E(est_line(est))}</p>" + ("" if est["allowed"] else f"<p class='err'>지금은 찾지 않는다: {E(est['why'])}</p>")
+            "<div class='muted small'>적으면 그 지점을 포함하는 씬을 맨 앞에 둡니다. 주제, 메모, 영상의 제목과 설명, 챕터는 LLM에 갑니다.</div></div>"
+            f"</div><p>{E(est_line(est))}</p>" + ("" if est["allowed"] else f"<p class='err'>지금은 찾을 수 없습니다: {E(est['why'])}</p>")
             + f"<button type='submit' class='btn'{'' if est['allowed'] else ' disabled'}>{'다시 찾기' if again else '찾기 시작'}</button>{who}"
             f"<details class='small'><summary>예상 비용 자세히</summary>{estimate_box(est)}</details></form>")
 
@@ -3732,7 +3719,7 @@ def timeline_bar(dur: float, chapters: list[dict], max_span: int) -> str:
     return (f"<div class='tl' id='tl' data-dur='{int(dur)}' data-max='{int(max_span)}'>"
             f"<div class='tl-bar'>{chs}<div class='tl-sel'></div><span class='tl-h' data-h='start' tabindex='0' aria-label='시작'></span>"
             f"<span class='tl-h' data-h='end' tabindex='0' aria-label='끝'></span></div><div class='tl-ticks'>{ticks}</div>"
-            "<div class='muted small'>막대의 두 점을 끌어 볼 구간을 고른다" + ("" if not chs else ". 챕터(막대 위의 칸)를 누르면 그 챕터가 구간이 된다")
+            "<div class='muted small'>막대의 두 점을 끌어 볼 구간을 고르세요" + ("" if not chs else ". 챕터(막대 위의 칸)를 누르면 그 챕터가 구간이 됩니다")
             + (f"(한 번에 {max_span // 60}분까지)" if dur > max_span else "") + ".</div></div>")
 
 
@@ -3752,8 +3739,8 @@ def scout_scene_card(st: dict, sc: dict, has_video: bool) -> str:
     figs = []
     for i, f in enumerate(frames, 1):
         moved = " <span class='badge'>사람이 옮김</span>" if f.get("by") == "사람" else ""
-        nud = (f"<div><button type='submit' class='quiet' formnovalidate formaction='{U(base + '/nudge')}' name='mv' value='{i}:-1' title='1초 앞의 프레임으로 바꾼다'>◀ 1초</button> "
-               f"<button type='submit' class='quiet' formnovalidate formaction='{U(base + '/nudge')}' name='mv' value='{i}:1' title='1초 뒤의 프레임으로 바꾼다'>1초 ▶</button></div>"
+        nud = (f"<div><button type='submit' class='quiet' formnovalidate formaction='{U(base + '/nudge')}' name='mv' value='{i}:-1' title='1초 앞의 프레임으로 바꾸기'>◀ 1초</button> "
+               f"<button type='submit' class='quiet' formnovalidate formaction='{U(base + '/nudge')}' name='mv' value='{i}:1' title='1초 뒤의 프레임으로 바꾸기'>1초 ▶</button></div>"
                if has_video else "")
         figs.append(f"<figure><a href='{scout_img(n, f['file'])}' target='_blank'><img src='{scout_img(n, f['file'])}' loading='lazy' alt='{E(scout.tc(f['t']))}'></a>"
                     f"<figcaption><label><input type='checkbox' name='f' value='{i}'{'' if f.get('off') else ' checked'}> <b>{E(scout.tc(f['t']))}</b></label>{moved} "
@@ -3761,21 +3748,21 @@ def scout_scene_card(st: dict, sc: dict, has_video: bool) -> str:
                     f"<div>{E(f.get('shows', ''))}</div>{nud}</figcaption></figure>")
     proc = (f"<p class='small'>LLM이 짐작한 절차 이름: <b>{E(sc['procedure'])}</b>"
             + (f"({E(sc.get('procedure_basis', ''))})" if sc.get("procedure_basis") else "")
-            + ". 올릴 때 채워지지 않는다. 맞으면 올린 뒤 자료 화면의 '사람이 아는 정보'에 적는다.</p>") if sc.get("procedure") else ""
-    add = (f"<p class='small'>프레임 더하기: <input name='add_tc' size='7' placeholder='{E(scout.tc(sc['start']))}'> "
+            + ". 올릴 때 채워지지 않으니, 맞으면 올린 뒤 자료 화면의 ‘사람이 아는 정보’에 적으세요.</p>") if sc.get("procedure") else ""
+    add = (f"<p class='small'><input name='add_tc' size='7' placeholder='{E(scout.tc(sc['start']))}'> "
            f"<button type='submit' class='quiet' formnovalidate formaction='{U(base + '/add')}'>이 시각의 프레임 더하기</button> "
            f"<span class='muted'>영상 안의 시각(분:초). 씬 하나에 {scout.MAX_FRAMES}장까지.</span></p>") if has_video else ""
     body = (f"<div class='pane' id='K{k:02d}'><h2 style='margin-top:4px'>씬 {k}: {E(scout.tc(sc['start']))} ~ {E(scout.tc(sc['end']))} · {E(sc.get('title', ''))} "
             f"<a class='small' href='{H(scout.watch_url(vid, sc['start']))}' target='_blank' rel='noopener noreferrer'>영상에서 보기</a></h2>"
-            f"<p>{E(sc.get('what', ''))}</p><p class='small muted'>이 씬이 든 구간을 고른 까닭: {E(sc.get('why', ''))}</p>{proc}"
+            f"<p>{E(sc.get('what', ''))}</p><p class='small muted'>이 씬이 포함된 구간을 고른 까닭: {E(sc.get('why', ''))}</p>{proc}"
             + ("".join(f"<p class='note small'>이 씬에서 올린 자료: <b>{E(u['input'])}</b> "
                        f"({E(u.get('by', ''))} · {E(str(u.get('at', ''))[:16].replace('T', ' '))}). 분석은 "
                        + cross_note("work", f"장면 목록의 {E(u['input'])}") + "</p>" for u in ups)))
     if not frames:
-        return body + "<p class='muted'>이 씬에서는 프레임을 고르지 못했다.</p></div>"
+        return body + "<p class='muted'>이 씬에서는 프레임을 고르지 못했습니다.</p></div>"
     return (body + f"<form method='post' action='{U(base + '/upload')}'>{csrf_field()}"
             f"<div class='imgs sframes'>{''.join(figs)}</div>{add}"
-            "<details class='fold'><summary>올릴 때 적는 것(제목 · 주제 · 씬의 범위 · 설명 · 시퀀스. 미리 채워 두었다)</summary><div class='kv' style='border:0;padding:8px 0'>"
+            "<details class='fold'><summary>올릴 때 적는 것(미리 채워 둠)</summary><div class='kv' style='border:0;padding:8px 0'>"
             f"<div>제목 *</div><div><input name='title' size='60' required maxlength='200' value='{E(title)}'></div>"
             "<div>주제</div><div>"
             + "".join(f"<label><input type='checkbox' name='topic' value='{E(t)}'{' checked' if t in tsel else ''}> {E(t)}</label> " for t in known)
@@ -3783,17 +3770,17 @@ def scout_scene_card(st: dict, sc: dict, has_video: bool) -> str:
             "<div>작품 성격</div><div><select name='nature'>"
             + "".join(f"<option{' selected' if x == dft['nature'] else ''}>{E(x)}</option>" for x in inputs.NATURES)
             + f"</select> <input name='nature_more' size='20' placeholder='덧붙임(예: 하이라이트 편집본)' value='{E(dft['nature_more'])}'>"
-            + ("<span class='muted small'> 앞서 올린 씬을 따랐다</span>" if dft["nature"] else "") + "</div>"
+            + ("<span class='muted small'> 앞서 올린 씬을 따름</span>" if dft["nature"] else "") + "</div>"
             f"<div>씬의 시작 · 끝</div><div><input name='s_start' size='8' value='{E(scout.tc(sc['start']))}'> ~ "
             f"<input name='s_end' size='8' value='{E(scout.tc(sc['end']))}'></div>"
             f"<div>씬 설명</div><div><textarea name='desc' style='min-height:60px;font:inherit' maxlength='2000'>{E(sc.get('what', ''))}</textarea>"
-            "<span class='muted small'>LLM이 쓴 글이다. 고쳐 쓴다. 사람이 보는 설명이고, 분석하는 LLM에는 가지 않는다.</span></div>"
+            "<span class='muted small'>LLM이 쓴 글이니 필요하면 고쳐 쓰세요. 사람이 보는 설명이고, 분석하는 LLM에는 가지 않습니다.</span></div>"
             f"<div>시퀀스</div><div><input name='q_name' size='44' maxlength='200' value='{E(seq_name)}'> 차례 <input name='q_order' size='3' value='{k}'>"
-            "<div class='muted small'>같은 영상에서 올린 씬을 앞뒤로 이어 보이게 하는 묶음의 이름이다. 필요 없으면 지운다.</div></div>"
+            "<div class='muted small'>같은 영상에서 올린 씬을 앞뒤로 이어 보이게 하는 묶음의 이름입니다. 필요 없으면 지우세요.</div></div>"
             "</div></details>"
             "<p><button type='submit' class='btn'>체크한 프레임으로 이 씬 올리기</button> "
-            "<span class='muted small'>올리면 이 화면에 머물고, 장면은 장면 작업 쪽의 장면 목록에 나타난다(분석은 거기서). "
-            "영상 제목 · 주소 · 채널 · 날짜 · 타임코드는 알아서 채운다.</span></p></form></div>")
+            "<span class='muted small'>올린 장면은 장면 작업 쪽의 장면 목록에 나타나고, 분석은 거기서 시작합니다. "
+            "영상 제목, 주소, 채널, 날짜, 타임코드는 자동으로 채웁니다.</span></p></form></div>")
 
 
 def view_scout_one(n: int) -> bytes | None:
@@ -3816,25 +3803,25 @@ def view_scout_one(n: int) -> bytes | None:
          + (f"<div>볼 구간 · 주제</div><div>{E(scout.tc(span[0]))} ~ {E(scout.tc(span[1]))} · {E(' · '.join(st.get('topic') or []) or '주제 적지 않음')}"
             + (f"<br><span class='small'>메모: {E(st['hint'])}</span>" if st.get("hint") else "") + "</div>" if span else "")
          + f"<div>누가 · 언제</div><div>{E(st.get('by', ''))} · {E(str(st.get('at', ''))[:16].replace('T', ' '))}</div>"
-         + (f"<div>받은 영상</div><div>{'서버에 있다(받고 하루 뒤 지운다). 그동안 프레임을 옮기거나 더할 수 있다' if has_video else '지웠다. 프레임을 옮기거나 더하려면 같은 주소로 다시 찾는다'}</div>"
+         + (f"<div>받은 영상</div><div>{'서버에 있습니다(받고 하루 뒤 지움). 그동안 프레임을 옮기거나 더할 수 있습니다' if has_video else '지웠습니다. 프레임을 옮기거나 더하려면 같은 주소로 다시 찾으세요'}</div>"
             if phase == "끝" else "")
          + (f"<div>이 영상의 자료</div><div>{scout_links([('/input/' + i, i) for i in have])} "
-            "<span class='muted small'>이미 올린 씬과 겹치지 않게 본다</span></div>" if have else "")
+            "<span class='muted small'>이미 올린 씬과 겹치지 않는지 보세요</span></div>" if have else "")
          + (f"<div>이 영상의 다른 찾기</div><div>{scout_links([('/scout/' + str(x['id']), scout.tag(x['id'])) for x in others[:12]])}</div>"
             if others else "")
          + "</div>"]
     if phase in ("살펴봄", "실패", "취소"):
         _req.help_suffix = "-start"  # 도움말: 찾기 시작 전(볼 구간 막대)
         if phase == "실패":
-            b.append(f"<p class='err'>찾지 못했다: {E(st.get('error') or (j or {}).get('note') or '작업이 끝까지 가지 못했다')}</p>")
+            b.append(f"<p class='err'>찾지 못했습니다: {E(st.get('error') or (j or {}).get('note') or '작업이 끝까지 가지 못했습니다')}</p>")
         if phase == "취소":
-            b.append("<p class='warnline'>넣었던 작업을 취소했다. 다시 시작할 수 있다.</p>")
+            b.append("<p class='warnline'>작업을 취소했습니다. 다시 시작할 수 있습니다.</p>")
         if m.get("description"):
             b.append(f"<details class='fold'><summary>유튜브에 적힌 설명(앞부분)</summary><p class='small' style='white-space:pre-wrap'>{E(m['description'])}</p></details>")
         b.append(f"<h2>{'다시 찾기' if phase != '살펴봄' else '찾기'}</h2>" + scout_start_form(st, again=phase != "살펴봄"))
     elif phase in ("승인 대기", "기다림", "도는 중"):
-        text = {"승인 대기": "관리자가 시작(승인)하기를 기다린다.", "기다림": "앞선 작업이 끝나기를 기다린다.",
-                "도는 중": "돌고 있다. 영상 길이에 따라 1~5분쯤 걸린다."}[phase]
+        text = {"승인 대기": "관리자의 승인을 기다립니다.", "기다림": "앞선 작업이 끝나기를 기다립니다.",
+                "도는 중": "찾는 중입니다. 영상 길이에 따라 1~5분쯤 걸립니다."}[phase]
         b.append(f"<p class='note'>{E(text)} {REFRESH_NOTE}</p>" + auto_refresh(j))
     else:
         scenes, spans = st.get("scenes") or [], st.get("spans") or []
@@ -3846,20 +3833,19 @@ def view_scout_one(n: int) -> bytes | None:
         b.append(f"<h2>LLM이 본 영상</h2><p>{E(st.get('overview', ''))}</p>"
                  + (f"<p class='small warnline'>알아 둘 것: {E(st['note'])}</p>" if st.get("note") else "")
                  + (f"<details class='fold'><summary>LLM이 먼저 고른 구간 {len(spans)}개와 확인하지 못한 것</summary>"
-                    "<p class='small muted'>영상 전체를 훑어 구간을 고르고(1번), 구간마다 촘촘히 다시 보아 씬으로 나눴다(구간마다 1번).</p>"
                     f"<table><tr><th>구간</th><th>범위</th><th>무엇</th><th>나눈 씬</th><th>확인하지 못한 것</th></tr>{sp_rows}</table></details>" if spans else "")
                  + f"<p class='small'><a href='{U(f'/scout/{n}/llm')}'>LLM에 실제로 보낸 것(묶음 그림 · 요청 글)과 받은 답 보기</a></p>")
-        b.append(f"<h2>씬 후보 {len(scenes)}개</h2><p class='muted'>LLM의 제안이고 사람이 확인하기 전이다. 씬 하나가 자료 하나가 된다. "
-                 "프레임을 눌러 크게 보고, 쓰지 않을 프레임은 체크를 푼다. 설명과 절차 이름은 추정이 섞여 있다.</p>"
+        b.append(f"<h2>씬 후보 {len(scenes)}개</h2><p class='muted'>LLM의 제안이라 사람이 확인해야 합니다. 씬 하나가 자료 하나가 됩니다. "
+                 "쓰지 않을 프레임은 체크를 푸세요. 설명과 절차 이름에는 추정이 섞여 있습니다.</p>"
                  "<p class='small'>" + " · ".join(
                      f"<a href='#K{x['k']:02d}'>씬 {x['k']}</a> {E(scout.tc(x['start']))} {E(x.get('title', ''))}"
                      + ("".join(f" <span class='badge b-확실'>{E(u['input'])}</span>" for u in st.get("uploaded") or [] if u.get("k") == x["k"]))
                      for x in scenes) + "</p>" if scenes else
-                 "<h2>씬 후보 없음</h2><p class='warnline'>LLM이 이 범위에서 주제에 맞는 씬을 고르지 못했다. 볼 구간이나 주제를 바꿔 다시 찾는다.</p>")
+                 "<h2>씬 후보 없음</h2><p class='warnline'>LLM이 이 범위에서 주제에 맞는 씬을 고르지 못했습니다. 볼 구간이나 주제를 바꿔 다시 찾으세요.</p>")
         b += [scout_scene_card(st, sc, has_video) for sc in scenes]
         b.append(f"<h2>다른 조건으로 다시 찾기</h2><form method='post' action='{U('/scout/look')}'>{csrf_field()}"
                  f"<input type='hidden' name='url' value='{E(st['url'])}'><button type='submit'>같은 영상을 새로 살펴보기</button> "
-                 "<span class='muted small'>볼 구간 · 주제 · 메모를 바꿔 새 찾기를 만든다. 이 결과는 그대로 남는다.</span></form>")
+                 "<span class='muted small'>볼 구간, 주제, 메모를 바꿔 새로 찾습니다. 이 결과는 그대로 남습니다.</span></form>")
     return page(f"{scout.tag(n)} 씬 찾기", "".join(b))
 
 
@@ -3871,8 +3857,8 @@ def view_scout_llm(n: int) -> bytes | None:
     if st is None or not d.is_dir():
         return None
     b = [f"<p class='small'><a href='{U('/scout')}'>장면 가져오기</a> › <a href='{U(f'/scout/{n}')}'>{E(scout.tag(n))}</a> › LLM에 보낸 것과 받은 답</p>"
-         f"<h1>{E(scout.tag(n))}: LLM에 실제로 보낸 것과 받은 답</h1><p class='muted'>훑기 1번(구간 고르기)과 구간마다 고르기 1번(씬으로 나누고 프레임 고르기)의 기록이다. "
-         f"단계마다 하는 일은 <a href='{U('/help/steps')}'>안내 &gt; 세부 절차</a>에 있다.</p>"]
+         f"<h1>{E(scout.tag(n))}: LLM에 실제로 보낸 것과 받은 답</h1><p class='muted'>훑기와 고르기에서 LLM을 부른 기록입니다. "
+         f"단계마다 하는 일은 <a href='{U('/help/steps')}'>안내 &gt; 세부 절차</a>에 있습니다.</p>"]
     files = [("coarse", "훑기: 구간 고르기", "coarse")] + [
         (p.stem, f"고르기: {josa(f'구간 {int(p.stem[-2:])}', '을/를')} 씬으로 나누고 프레임 고르기", f"fine/{p.stem[-3:]}")
         for p in sorted(d.glob("fine_C[0-9][0-9].json"))]
@@ -3886,15 +3872,15 @@ def view_scout_llm(n: int) -> bytes | None:
         b.append(f"<h2>{E(title)}</h2><div class='kv'>"
                  f"<div>때</div><div>{E(str(r.get('at', ''))[:16].replace('T', ' '))}</div>"
                  f"<div>모델</div><div><code>{E(str(r.get('model_used', '')))}</code>"
-                 + (f" · 생각의 깊이 {E(str(r['effort']))}" if r.get("effort") else "") + "</div>"
+                 + (f" · 추론 수준 {E(str(r['effort']))}" if r.get("effort") else "") + "</div>"
                  f"<div>크기 · 비용</div><div>입력 {us.get('input_tokens', '?')} · 출력 {us.get('output_tokens', '?')} 토큰 · "
                  f"{usd_text(r.get('cost_usd'), 4)} · {r.get('seconds', '?')}초</div></div>"
-                 f"<details class='fold'><summary>보낸 것 1: 맡은 일(시스템 지시)</summary>{pre(r.get('system', ''))}</details>"
+                 f"<details class='fold'><summary>보낸 것 1: 시스템 지시문</summary>{pre(r.get('system', ''))}</details>"
                  f"<details class='fold' open><summary>보낸 것 2: 요청 글</summary>{pre(r.get('prompt', ''))}</details>"
                  f"<details class='fold'><summary>보낸 것 3: 묶음 그림 {len(sheets)}장</summary><div class='sheets'>"
                  + "".join(f"<a href='{scout_img(n, folder + '/' + x)}' target='_blank'><img src='{scout_img(n, folder + '/' + x)}' loading='lazy' alt='묶음 그림 {i}'></a>"
                            for i, x in enumerate(sheets, 1)) + "</div></details>"
-                 f"<details class='fold'><summary>보낸 것 4: 답의 꼴(JSON 스키마)</summary>{pre(r.get('schema', {}))}</details>"
+                 f"<details class='fold'><summary>보낸 것 4: 응답 형식(JSON 스키마)</summary>{pre(r.get('schema', {}))}</details>"
                  f"<details class='fold' open><summary>받은 답</summary>{pre(r.get('result', {}))}</details>")
     return page(f"{scout.tag(n)} LLM 기록", "".join(b))
 
@@ -3908,8 +3894,8 @@ def view_jobs() -> bytes:
     app = _req.app
     s = session()
     js = app.jobs.all()
-    b = ["<h1>작업</h1><p class='muted small'>자료를 분석하거나 그래프를 다시 짓는 작업이다. 하나씩 차례로 돈다. 돈이 드는 작업은 예상 비용을 보이고 "
-         "관리자가 시작한다(관리자가 아니면 승인 대기). 돈이 들지 않아야 하는 작업은 캐시에 없는 LLM 호출을 막고 돈다.</p>"]
+    b = ["<h1>작업</h1><p class='muted small'>자료를 분석하거나 그래프를 다시 만드는 작업입니다. 작업은 하나씩 차례로 진행됩니다. "
+         "돈이 드는 작업은 관리자가 시작하며, 관리자가 아닌 사람이 넣으면 승인 대기가 됩니다.</p>"]
     if is_admin(s.alias):
         from pipeline import estimate as est
         from pipeline.s1_register import is_target
@@ -3922,7 +3908,7 @@ def view_jobs() -> bytes:
                  "5단계만 다시 짓기(돈 들지 않음)</button></form>")
     b.append("<h2>작업 목록</h2>")
     if not js:
-        b.append("<p class='muted'>작업이 없다.</p>")
+        b.append("<p class='muted'>작업 없음</p>")
         return page("작업", "".join(b))
     b.append("<table><tr><th>#</th><th>상태</th><th>무엇</th><th>자료</th><th>누가 · 언제</th><th>예상 비용</th><th>실제</th><th></th></tr>")
     for j in js:
@@ -3974,7 +3960,7 @@ def auto_refresh(j: dict | None) -> str:
             f"data-every='{every}'></div>")
 
 
-REFRESH_NOTE = "작업 상태가 바뀌면 이 화면이 스스로 새로 고쳐진다(적던 글이 있으면 띠로만 알린다)."
+REFRESH_NOTE = "작업 상태가 바뀌면 화면을 자동으로 새로 고칩니다. 적던 글이 있으면 새로 고치지 않고 위쪽에 알림만 보여 줍니다."
 
 
 def view_job(n: int) -> bytes | None:
@@ -4002,10 +3988,8 @@ def view_job(n: int) -> bytes | None:
 def view_reviews() -> bytes:
     """판정 모음(결정 80 · 17): 지금 판정 · 판정했으나 지금 그래프에 없는 항목 · 사람이 고른 근거."""
     st = review_state() or reviews.State([])
-    b = ["<h1>판정 모음</h1><p class='muted small'>사람이 검수 항목(depicts)에 단 판정과 노드마다 고른 AKS 근거다. "
-         "기록은 덧붙이기만 한다(var/reviews/events.jsonl). 같은 항목을 여럿이 판정하면 마지막 것이 그래프에 들고 앞의 것은 이력으로 남는다. "
-         "대상을 빼서 depicts가 없어져도 판정은 남고, 되돌려 같은 depicts가 생기면 다시 붙는다. 판정을 저장하면 돈 들지 않는 작업 "
-         "'판정 반영(5단계)'이 그래프 파일(nodes.csv · edges.csv · kg.ttl, SPARQL)을 고친다. 화면에는 곧바로 보인다.</p>"]
+    b = ["<h1>판정 모음</h1><p class='muted small'>사람이 검수 항목에 단 판정과 노드마다 고른 AKS 근거입니다. "
+         "같은 항목을 여럿이 판정하면 마지막 판정이 그래프에 반영되고 앞의 것은 이력으로 남습니다.</p>"]
     cur = sorted(st.current(), key=lambda x: -x.get("n", 0))
     where: dict[tuple, tuple] = {}
     for iid in sorted({x["input"] for x in cur}):
@@ -4034,11 +4018,11 @@ def view_reviews() -> bytes:
                      f"<td class='small'>{E(x.get('memo', ''))}</td><td class='small'>{nh}건</td></tr>")
         b.append("</table>")
     else:
-        b.append("<p class='muted'>아직 판정이 없다. 검수 > 할 일에서 항목을 열어 아래쪽 판정 단추로 단다.</p>")
+        b.append("<p class='muted'>아직 판정이 없습니다. 판정은 검수 > 할 일에서 합니다.</p>")
     if gone:
         cons = registry().get("concepts", {})
-        b.append(f"<h2>판정했으나 지금 그래프에 없는 항목 ({len(gone)})</h2><p class='muted small'>대상을 뺐거나 다시 돌려 그 depicts가 "
-                 "없어진 것이다. 기록은 남아 있고, 같은 depicts가 다시 생기면 저절로 다시 붙는다.</p>"
+        b.append(f"<h2>판정했으나 지금 그래프에 없는 항목 ({len(gone)})</h2><p class='muted small'>분석 대상에서 뺐거나 다시 분석해서 그 검수 항목이 "
+                 "없어진 판정입니다. 기록은 남아 있고, 같은 항목이 다시 생기면 자동으로 다시 붙습니다.</p>"
                  "<table><tr><th>때</th><th>누가</th><th>자료</th><th>시작 → 끝</th><th>판정</th><th>메모</th></tr>")
         for x in gone:
             cx = cons.get(x["target"]) or {}
@@ -4051,9 +4035,8 @@ def view_reviews() -> bytes:
     picks = sorted([(nid, pk) for nid, pk in picks if pk is not None], key=lambda x: -x[1].get("n", 0))
     if picks:
         nodes, mach = all_nodes(), machine_evidence()
-        b.append(f"<h2>사람이 고른 근거 ({len(picks)})</h2><p class='muted small'>노드 하나에 매긴다(그 노드가 나오는 모든 씬에 함께 든다). "
-                 "기계 기본값과 다르게 고른 노드로 가는 판정된 depicts의 검증은 인간 수정이다.</p>"
-                 "<table><tr><th>때</th><th>누가</th><th>노드</th><th>고른 것</th><th>기계 기본값</th></tr>")
+        b.append(f"<h2>사람이 고른 근거 ({len(picks)})</h2><p class='muted small'>근거는 노드마다 고르며, 그 노드가 나오는 모든 씬에 함께 반영됩니다.</p>"
+                 "<table><tr><th>때</th><th>누가</th><th>노드</th><th>고른 것</th><th>자동으로 고른 것</th></tr>")
         for nid, pk in picks:
             m_ = mach.get(nid, "")
             b.append(f"<tr><td class='small'>{E(pk['t'][:16].replace('T', ' '))}</td><td>{E(pk['by'])}</td><td>{node_link(nid, nodes)}</td>"
@@ -4071,16 +4054,15 @@ def view_cost() -> bytes:
     sp = est.spent(rows)
     rem, rem_text = est.remaining()
     route, model = llm.route_and_model()
-    b = ["<h1>비용</h1><p class='muted small'>LLM 호출마다 한 줄(out/llm_calls.jsonl: 때 · 별칭 · 작업 · 길 · 모델 · 자료 · 토큰 · 달러"
-         "). 구독 길의 달러는 claude -p가 알려 준 정가 환산이고, 키 길의 달러는 정가표로 계산한 것이다. "
-         "캐시로 돌려준 호출은 돈이 들지 않는다.</p><div class='kv'>"
-         f"<div>지금 길</div><div>{E(route)} · {E(model)}</div>"
+    b = ["<h1>비용</h1><p class='muted small'>LLM 호출 기록입니다. 구독으로 부른 호출의 달러는 실제로 낸 돈이 아니라 정가로 환산한 값이고, "
+         "API 키로 부른 호출의 달러는 정가표로 계산한 실제 비용입니다. 캐시(저장해 둔 응답)를 다시 쓴 호출은 돈이 들지 않습니다.</p><div class='kv'>"
+         f"<div>지금 호출 방식</div><div>{E(route)} · {E(model)}</div>"
          f"<div>API 키</div><div>누적 {sp['key_usd']:.2f} / {float((config()['llm'].get('budget') or {}).get('key_limit_usd', 40)):.0f}달러</div>"
          f"<div>구독</div><div>정가 환산 누적 {sp['subscription_usd']:.2f}달러"
-         + (f" · 주간 사용률 {float(sp['weekly_utilization']) * 100:.0f}%(최근 호출에서 claude -p가 알려 준 값 "
+         + (f" · 주간 사용률 {float(sp['weekly_utilization']) * 100:.0f}%(최근 호출에서 받은 값 "
             f"{sp['weekly_utilization']})" if sp["weekly_utilization"] is not None else "")
-         + f"</div><div>남은 돈(지금 길)</div><div>{E(rem_text)}" + (f" · {rem:.2f}달러" if rem is not None else "") + "</div>"
-         f"<div>호출</div><div>부름 {len(calls)}회 · 캐시 {len(rows) - len(calls)}회</div></div>"]
+         + f"</div><div>남은 돈(지금 호출 방식)</div><div>{E(rem_text)}" + (f" · {rem:.2f}달러" if rem is not None else "") + "</div>"
+         f"<div>호출</div><div>실제 호출 {len(calls)}회 · 캐시 {len(rows) - len(calls)}회</div></div>"]
 
     def table(title: str, head: str, keyf) -> None:
         g: dict = {}
@@ -4096,7 +4078,7 @@ def view_cost() -> bytes:
             b.append(f"<tr><td>{E(str(k))}</td><td>{x['n']}</td><td>{x['usd']:.3f}</td><td>{x['in'] or ''}</td><td>{x['out'] or ''}</td></tr>")
         b.append("</table>")
 
-    table("길 · 모델별", "길 · 모델", lambda r: f"{r.get('route', '')} · {r.get('model', '')}")
+    table("호출 방식 · 모델별", "호출 방식 · 모델", lambda r: f"{r.get('route', '')} · {r.get('model', '')}")
     table("단계별", "단계", lambda r: est.stage_of(r.get("label", "")))
     # 비용 장부는 전체 초기화에도 남고 자료 번호는 1부터 다시 쓰므로(D-0007), 마지막 초기화 전의 줄은 표지를 달아 새 자료와 섞지 않는다
     from pipeline import backup as _bk
@@ -4114,7 +4096,7 @@ def view_cost() -> bytes:
                      f"<td>{e.get('usd_min', 0):.2f}~{e.get('usd_max', 0):.2f}달러</td><td>{usd_text(j.get('actual_usd'), 3)}</td></tr>")
         b.append("</table>")
     else:
-        b.append("<p class='muted small'>예상 비용을 붙여 넣은 작업이 아직 없다(자료 화면에서 분석을 시작하면 여기에 쌓인다).</p>")
+        b.append("<p class='muted small'>예상 비용이 붙은 작업 없음</p>")
     b.append("<h2>최근 호출 30</h2><table><tr><th>때</th><th>별칭</th><th>작업</th><th>무엇</th><th>모델</th><th>달러</th><th>초</th></tr>")
     for r in list(reversed(calls))[:30]:
         b.append(f"<tr><td class='small'>{E(r.get('at', '')[:16].replace('T', ' '))}</td><td>{E(r.get('alias', ''))}</td>"
@@ -4202,8 +4184,8 @@ def view_sparql(node: str = "") -> bytes:
             if q["group"] != gid:
                 continue
             rels = " → ".join(f"<i class='rel' title='EKC의 관계 {E(sparql.REL_LABEL[r])}'>{E(REL_KO[r])}</i>" for r in q["rels"])
-            extra = "".join(f"<i class='rel x' title='우리가 관계에 붙인 칸'>{E(x)}</i>" for x in q.get("extra") or [])
-            hop = "<i class='rel hop' title='관계를 두 번 넘게 건너는 물음'>여러 관계를 건넘</i>" if q["id"] == "ritual-wear" else ""
+            extra = "".join(f"<i class='rel x' title='TRIC이 관계에 덧붙인 속성'>{E(x)}</i>" for x in q.get("extra") or [])
+            hop = "<i class='rel hop' title='관계를 두 번 넘게 거치는 물음'>여러 관계를 거침</i>" if q["id"] == "ritual-wear" else ""
             btns.append(f"<button type='button' class='qb' data-i='{i}'><b>{E(q['title'])}</b><span class='rels'>{hop}{rels}{extra}</span></button>")
         groups.append(f"<div class='qgroup'><h3>{E(gname)}</h3><div class='qbtns'>{''.join(btns)}</div></div>")
     n_rel = {r: sum(1 for e in edges if e["relation"] == r) for r, _ in NORM_RELS}
@@ -4212,27 +4194,27 @@ def view_sparql(node: str = "") -> bytes:
     datalist = "".join(f"<option value='{E(nm)}'>" for nm, _ in slots["요소"])
     cfg = config()["server"]
     body = f"""<h1>지식그래프에 묻기 (SPARQL)</h1>
-<p class="lead">단추 하나가 물음 하나다. 누르면 아래에 물음 · 질의문 · 결과가 나온다. 대상(신분 · 의례 · 요소)이 있는 물음은 문장 안의 칸에서
-대상을 바꾸면 질의문의 그 줄만 바뀌고 다시 돈다. 장면 · 요소 · 근거 레코드가 EKC의 관계(묘사 {n_dep}개 등)로 이어져 있어서,
-"의례 → 그 장면 → 거기 나온 신분 → 입은 것 → 근거 레코드"처럼 관계를 건너는 물음을 한 번에 한다.</p>
+<p class="lead">대상(신분 · 의례 · 요소)이 있는 물음은 문장 안의 칸에서
+대상을 바꾸면 질의문의 그 줄만 바뀌어 다시 실행됩니다. 장면, 요소, 근거 레코드가 EKC의 관계(묘사 {n_dep}개 등)로 이어져 있어,
+여러 관계를 거치는 물음도 한 번에 할 수 있습니다.</p>
 <div class="qgroups">{''.join(groups)}</div>
 <p class="small"><button type="button" id="free" class="quiet">질의문을 직접 쓰기</button>
-<span class="muted">단추의 표지: <i class='rel'>묘사</i> 같은 실선은 EKC의 관계, <i class='rel x'>색</i> 같은 점선은 우리가 관계에 붙인 칸이다.</span></p>
+<span class="muted">단추의 표지: <i class='rel'>묘사</i> 같은 실선은 EKC의 관계, <i class='rel x'>색</i> 같은 점선은 TRIC이 관계에 덧붙인 속성입니다.</span></p>
 <div class="askline" id="ask"></div>
 <p class="small muted" id="qnote"></p>
-<p class="small warnline" id="normnote" hidden>규범 관계(근거 자료가 말하는 일반 규칙)는 아직 적다: {E(norm)}. 근거 자료(글 · 반차도 덤프)에서
-읽어 온 것만 있기 때문이고, 씬에서는 규범 관계를 만들지 않는다. 근거 자료를 더 올리면 는다.</p>
+<p class="small warnline" id="normnote" hidden>규범 관계(근거 자료가 말하는 일반 규칙)는 아직 적습니다({E(norm)}).
+규범 관계는 근거 자료에서만 만들어지므로, 근거 자료를 더 올리면 늘어납니다.</p>
 <div class="qcols">
 <div class="qleft"><h3>질의문 <button type="button" id="edit" class="quiet">질의문 고치기</button> <button type="button" id="run" class="quiet">실행</button></h3>
 <pre id="qv" class="qv"></pre><textarea id="q" spellcheck="false" hidden></textarea>
 <details><summary class="small">질의문을 직접 쓸 때 알아 둘 것</summary><p class="small muted">지식그래프(nodes.csv · edges.csv를 RDF로 옮긴
-<a href="{U('/files/out/kg.ttl')}">kg.ttl</a>)에 조회(SELECT · ASK · CONSTRUCT · DESCRIBE)만 받는다. 고치는 질의와 바깥을 부르는 질의(SERVICE · FROM)는 막는다.
+<a href="{U('/files/out/kg.ttl')}">kg.ttl</a>)에는 조회(SELECT · ASK · CONSTRUCT · DESCRIBE)만 할 수 있습니다. 데이터를 고치는 질의와 외부를 부르는 질의(SERVICE · FROM)는 막습니다.
 시간 한도 {cfg.get('sparql_timeout_sec', 10)}초, 결과 {cfg.get('sparql_max_rows', 2000)}행까지.
-관계의 속성(관찰 · 확신도 · 근거 이미지 · 판정 · 검증 · 층 · 선택 · 색 · 입은 신분 · 그림 주제)은 관계마다 세운 <code>tric:Statement</code>(묘사의 것은 <code>tric:ReviewItem</code>)에 붙어 있다.
-그 관계가 드는 장면 덩어리는 <code>tric:inScene</code>(씬 노드, 여러 장면이면 여럿)이다.
-노드 주소는 <code>id:&lt;노드 id&gt;</code>, 하위 클래스는 코드(<code>tric:subclass</code>)와 이름(<code>tric:subclassName</code>)이 따로 있다.
-이름(<code>rdfs:label</code> · <code>skos:altLabel</code> · <code>tric:topic</code>)에는 한국어 표지가 붙어 있어 <code>"활옷"@ko</code>로 쓰거나 <code>STR(?x) = "활옷"</code>으로 비교한다.
-Ctrl+Enter로 실행한다.</p><pre>{E(sparql.PREFIX_TEXT)}</pre></details></div>
+관계의 속성(관찰 · 확신도 · 근거 이미지 · 판정 · 검증 · 층 · 선택 · 색 · 입은 신분 · 그림 주제)은 관계마다 만든 <code>tric:Statement</code>(묘사의 것은 <code>tric:ReviewItem</code>)에 붙어 있습니다.
+그 관계가 포함된 장면은 <code>tric:inScene</code>(씬 노드, 여러 장면이면 여럿)입니다.
+노드 주소는 <code>id:&lt;노드 id&gt;</code>, 하위 클래스는 코드(<code>tric:subclass</code>)와 이름(<code>tric:subclassName</code>)이 따로 있습니다.
+이름(<code>rdfs:label</code> · <code>skos:altLabel</code> · <code>tric:topic</code>)에는 언어 태그 @ko가 붙어 있어 <code>"활옷"@ko</code>로 쓰거나 <code>STR(?x) = "활옷"</code>으로 비교합니다.
+Ctrl+Enter로 실행합니다.</p><pre>{E(sparql.PREFIX_TEXT)}</pre></details></div>
 <div class="qright"><h3>결과 <span id="st" class="muted small"></span></h3><div id="res"></div></div>
 </div>
 <datalist id="slotlist">{datalist}</datalist>
@@ -4292,9 +4274,8 @@ def view_files(rel: str):
                              f"<span class='muted small'> {'' if x.is_dir() else size_text(x.stat().st_size)}</span></li>")
         note = ""
         if rel.rstrip("/") == "out":
-            note = (f"<p class='small'>여기는 모든 자료를 모은 결과(out/)다. 자료마다의 단계별 중간 파일(02_elements.json · "
-                    f"03_match.json · 04_evidence.json …)은 <a href='{U('/files/data/')}'>data/</a>의 자료 폴더에 있다"
-                    "(자료 화면의 설정에 있는 '중간 파일' 링크로도 간다).</p>")
+            note = (f"<p class='small'>모든 자료를 모은 결과입니다. 자료마다의 중간 파일은 "
+                    f"<a href='{U('/files/data/')}'>data/</a>의 자료 폴더에 있습니다.</p>")
         return "html", page(rel, f"<h1>{E(rel)}</h1><p class='small'><a href='{U('/download')}'>내려받기</a></p>{note}<ul>{''.join(items)}</ul>")
     if p.suffix.lower() in IMG_EXT:
         return "file", p
@@ -4302,7 +4283,7 @@ def view_files(rel: str):
         return None
     if p.stat().st_size > BIG_FILE:  # 큰 파일은 화면에 그리지 않는다(브라우저가 멈추지 않게)
         return "html", page(p.name, f"<p class='small'><a href='{U('/files/' + str(Path(rel).parent) + '/')}'>{E(str(Path(rel).parent))}/</a></p>"
-                                    f"<h1>{E(p.name)}</h1><p>{size_text(p.stat().st_size)}라 화면에 펼치지 않는다. "
+                                    f"<h1>{E(p.name)}</h1><p>{size_text(p.stat().st_size)}라 화면에 펼치지 않습니다. "
                                     f"<a href='{U('/raw/' + rel)}' download>내려받기(원문 그대로)</a></p>")
     text = p.read_text(encoding="utf-8-sig", errors="replace")
     if p.suffix == ".json":
@@ -4326,16 +4307,16 @@ def view_review() -> bytes:
     n_redo = sum(len(st["redo"]) for _, st in rows)
     todo = first_todo()
     here = "/review?mine=1" if mine_only else "/review"
-    b = ["<h1>검수</h1><p class='muted'>분석이 장면에서 찾은 요소 하나하나가 검수 항목이다. 항목을 열면 프레임과 근거가 나란히 나온다. "
-         "근거 링크를 실제로 열어 본 뒤 아래의 판정 단추 하나를 누르면 저장되고 다음 항목으로 넘어간다. "
-         "판정은 누가 했는지 남고, 언제든 고칠 수 있다.</p>",
-         "<p class='note small'><b>여럿이 나눠 할 때</b>: 장면을 맡는다. '이어서 검수'는 내가 맡은 장면을 먼저, 그다음 아무도 맡지 않은 장면을 연다"
-         "(남이 맡은 장면은 건너뛴다). 맡지 않은 장면을 판정하기 시작하면 맡은 것으로 한다. 맡기는 잠금이 아니라 표시라서 남이 맡은 장면도 "
-         "열어 판정할 수 있고, 같은 항목을 그사이 남이 판정했으면 덮기 전에 알려 준다.</p>",
+    b = ["<h1>검수</h1><p class='muted'>분석이 장면에서 찾은 요소 하나하나가 검수 항목입니다. "
+         "근거 링크를 직접 열어 확인한 뒤 판정하세요. "
+         "판정은 누가 했는지 남고, 언제든 고칠 수 있습니다.</p>",
+         "<p class='note small'><b>여럿이 나눠 할 때</b>: 장면을 맡으세요. ‘이어서 검수’는 내가 맡은 장면을 먼저, 그다음 아무도 맡지 않은 장면을 엽니다. "
+         "맡지 않은 장면을 판정하기 시작하면 내가 맡은 것이 됩니다. 맡기는 잠금이 아니어서 남이 맡은 장면도 "
+         "판정할 수 있고, 그사이 남이 판정한 항목은 덮어쓰기 전에 알려 줍니다.</p>",
          f"<p><b>판정 {tj} / {tm}</b> · 남은 것 {tm - tj} "
          + (f"· <b>근거가 생겨 다시 판정할 것 {n_redo}</b> " if n_redo else "")
          + (f"<a class='btn' href='{U(f'/input/{todo[0]}/item/{todo[1]}')}'>이어서 검수</a>" if todo
-            else ("<span class='muted'>남은 것은 모두 다른 사람이 맡은 장면에 있다.</span>" if tm - tj else ""))
+            else ("<span class='muted'>남은 것은 모두 다른 사람이 맡은 장면에 있습니다.</span>" if tm - tj else ""))
          + f" <a href='{U('/review/evidence')}'>근거 없는 요소에 근거 찾기</a></p>",
          (f"<ul class='tight'>{XUI.home_todo()}</ul>" if XUI.home_todo() else ""),
          "<p class='small'>보기: " + (f"<a href='{U('/review')}'>모두</a> · <b>내가 맡은 것만</b>" if mine_only
@@ -4343,8 +4324,8 @@ def view_review() -> bytes:
     if mine_only:
         rows = [r for r in rows if r[1]["claim"] == s.alias]
     if not rows:
-        b.append("<p class='muted'>" + ("내가 맡은 장면이 없다. '모두'에서 장면을 맡는다." if mine_only
-                                       else "아직 검수할 것이 없다. 분석 대상을 올려 분석하면 여기에 나온다.") + "</p>")
+        b.append("<p class='muted'>" + ("내가 맡은 장면이 없습니다. ‘모두’에서 장면을 맡으세요." if mine_only
+                                       else "아직 검수할 것 없음") + "</p>")
     else:
         def order(r):
             st = r[1]
@@ -4368,7 +4349,7 @@ def view_review() -> bytes:
         b.append("</table>")
     wait = sum(1 for st in sts.values() if st["target"] and not st["analyzed"])
     if wait:
-        b.append(f"<p class='muted small'>아직 분석하지 않은 분석 대상 {wait}개는 분석이 끝나야 검수할 수 있다. <a href='{U('/inputs')}'>자료 보기</a></p>")
+        b.append(f"<p class='muted small'>아직 분석하지 않은 분석 대상 {wait}개는 분석이 끝나야 검수할 수 있습니다. <a href='{U('/inputs')}'>자료 보기</a></p>")
     return page("검수", "".join(b))
 
 
@@ -4425,14 +4406,14 @@ def view_changes() -> bytes:
         rows = [r for r in rows if r["kind"] == kind]
     chips = " ".join((f"<b>{E(k or '모두')}</b>" if k == kind else f"<a href='{U('/changes' + ('?kind=' + urllib.parse.quote(k) if k else ''))}'>{E(k or '모두')}</a>")
                      for k in ("",) + KINDS_OF_CHANGE)
-    b = ["<h1>바뀐 기록</h1><p class='muted small'>누가(키의 별칭) 언제 무엇을 했나를 한 줄로 이었다: 자료를 올리고 고친 것, 분석 작업, "
-         "검수 판정, 스키마가 바뀐 것, 건의. 덧붙이기만 한다.</p>"
+    b = ["<h1>바뀐 기록</h1><p class='muted small'>자료를 올리고 고친 것, 분석 작업, "
+         "검수 판정, 스키마 변경, 건의를 누가 언제 했는지 한 줄씩 남깁니다.</p>"
          f"<p class='small'>갈래: {chips} · 모두 {n_all}줄</p>"]
     if not rows:
-        b.append("<p class='muted'>아직 없다.</p>")
+        b.append("<p class='muted'>아직 없음</p>")
         return page("바뀐 기록", "".join(b))
     if len(rows) > 500:
-        b.append(f"<p class='small'>최근 500줄만 보인다(모두 {len(rows)}줄).</p>")
+        b.append(f"<p class='small'>최근 500줄만 보입니다(모두 {len(rows)}줄).</p>")
     b.append(timeline_table(rows[:500]))
     return page("바뀐 기록", "".join(b))
 
@@ -4459,26 +4440,26 @@ def view_status() -> bytes:
 
     def tile(href: str, big: str, small: str, bad_: bool = False) -> str:
         return f"<a class='tile{' bad' if bad_ else ''}' href='{U(href)}'><b>{big}</b><span>{small}</span></a>"
-    b = ["<h1>현황</h1><p class='muted'>지금 시스템이 어디까지 왔나를 한눈에 본다. 자세한 것은 위의 탭(작업 · 비용 · 바뀐 기록 · 점검 · 건의)에 있다.</p>",
+    b = ["<h1>현황</h1>",
          "<div class='tiles'>",
          tile("/inputs", f"{len(scenes)}", f"분석 대상 · 근거 자료 {len(sts) - len(scenes)}"),
          tile("/review", f"{tj} / {tm}", "검수 판정"),
          tile("/graph", f"{g['nodes']} · {g['edges']}", f"노드 · 관계({josa(f'제안 {g["props"]}', '은/는')} 따로)"),
          tile("/cost", f"{sp['key_usd']:.2f} / {limit:.0f}달러", "LLM 비용(API 키 누적 / 상한)"),
-         tile("/jobs", f"{n_appr} · {n_run} · {n_fail}", "작업: 승인 대기 · 기다림과 도는 중 · 실패한 자료", bool(n_fail or n_appr)),
+         tile("/jobs", f"{n_appr} · {n_run} · {n_fail}", "작업: 승인 대기 · 대기와 진행 중 · 실패한 자료", bool(n_fail or n_appr)),
          tile("/checks", ("오류 " + str(len(bad))) if bad else ("통과" if chk else "없음"),
               "점검" + (f" · 알림 {len(warn)}건" if warn else "") + (f" · {E(chk['at'][5:16].replace('T', ' '))}" if chk.get("at") else ""), bool(bad)),
          tile("/feedback", f"{fb_new} / {len(fb)}", f"건의: {E(feedback.STATUSES[0])} / 모두"),
          "</div>"]
     live = [j for j in js if j["state"] in ACTIVE]
     if live:
-        b.append("<h2>기다리거나 도는 작업</h2><table><tr><th>#</th><th>상태</th><th>무엇</th><th>누가 · 언제</th></tr>")
+        b.append("<h2>대기 중이거나 진행 중인 작업</h2><table><tr><th>#</th><th>상태</th><th>무엇</th><th>누가 · 언제</th></tr>")
         for j in live:
             b.append(f"<tr><td><a href='{U(f'/job/{j['id']}')}'>{j['id']}</a></td><td>{job_state_badge(j['state'])}</td><td>{E(j['title'])}</td>"
                      f"<td class='small'>{E(j['by'])} · {E(j['at'][5:16].replace('T', ' '))}</td></tr>")
         b.append("</table>")
     rows = timeline()
-    b.append(f"<h2>최근 바뀐 것</h2>" + (timeline_table(rows[:12]) if rows else "<p class='muted'>아직 없다.</p>")
+    b.append(f"<h2>최근 바뀐 것</h2>" + (timeline_table(rows[:12]) if rows else "<p class='muted'>아직 없음</p>")
              + f"<p class='small'><a href='{U('/changes')}'>바뀐 기록 모두 보기({len(rows)}줄)</a></p>")
     return page("현황", "".join(b))
 
@@ -4502,10 +4483,10 @@ def package_name(p: Path) -> str:
 def view_download() -> bytes:
     from pipeline import package
     p = package_file()
-    b = ["<h1>최종 지식그래프 내려받기</h1><p class='muted'>지금까지 분석하고 검수한 것을 모두 모은 지식그래프를 압축 파일 하나로 받는다. "
-         "그래프를 지을 때마다(분석이 끝날 때 · 판정을 저장한 뒤) 새로 묶는다. 해석법(읽어보기.md)이 함께 들어 있다.</p>"]
+    b = ["<h1>최종 지식그래프 내려받기</h1><p class='muted'>지금까지 분석하고 검수한 것을 모두 모은 지식그래프를 압축 파일 하나로 받습니다. "
+         "분석이 끝나거나 판정을 저장할 때마다 새로 묶습니다. 해석법(읽어보기.md)이 함께 들어 있습니다.</p>"]
     if p is None:
-        b.append("<p class='muted'>아직 그래프가 없다. 장면을 하나 분석하면 생긴다.</p>")
+        b.append("<p class='muted'>아직 그래프가 없습니다. 장면을 하나 분석하면 생깁니다.</p>")
         return page("내려받기", "".join(b))
     g = graph_counts()
     sts = input_states()
@@ -4513,13 +4494,13 @@ def view_download() -> bytes:
     name = package_name(p)
     b.append(f"<p><a class='btn' href='{U('/download/' + name)}' download>{E(name)} 받기</a> <span class='muted small'>{size_text(p.stat().st_size)}</span></p>"
              "<div class='kv'>"
-             f"<div>지은 때</div><div>{E(g['at'][:16].replace('T', ' '))} · 스키마 판 {SCHEMA.version()}</div>"
+             f"<div>만든 때</div><div>{E(g['at'][:16].replace('T', ' '))} · 스키마 판 {SCHEMA.version()}</div>"
              f"<div>담긴 것</div><div>지식 노드 {g['nodes']}({josa(f'제안 {g["props"]}', '은/는')} 따로 표시) · 관계 {g['edges']}</div>"
-             f"<div>검수</div><div>판정 {tj} / {tm}. <b>초안이다</b>: 사람이 아직 판정하지 않은 관계가 섞여 있고, 칸(상태 · 검증 · 판정)으로 가려 쓴다. "
-             "가리는 법은 읽어보기에 있다.</div>"
-             "<div>그림</div><div>노드에 이은 근거 그림 가운데 재배포가 허락된 것(공공누리)만 images/에 실물로 넣었다. 그 밖의 그림은 주소만 둔다"
-             "(그림목록.csv). 프레임 이미지는 저작권 때문에 넣지 않았다. 자료목록.csv의 영상 주소와 타임코드로 장면을 찾는다.</div></div>"
-             "<h2>꾸러미에 든 것</h2><table><tr><th>파일</th><th>무엇</th><th>크기</th></tr>")
+             f"<div>검수</div><div>판정 {tj} / {tm}. <b>초안입니다</b>. 사람이 아직 판정하지 않은 관계가 섞여 있으니 상태, 검증, 판정 칸으로 가려 쓰세요. "
+             "가리는 법은 읽어보기에 있습니다.</div>"
+             "<div>그림</div><div>노드에 연결한 근거 그림 가운데 재배포가 허락된 것(공공누리)만 images/에 넣었습니다. 그 밖의 그림은 주소만 둡니다"
+             "(그림목록.csv). 프레임 이미지는 저작권 때문에 넣지 않았으니, 장면은 자료목록.csv의 영상 주소와 타임코드로 찾으세요.</div></div>"
+             "<h2>꾸러미에 담긴 것</h2><table><tr><th>파일</th><th>무엇</th><th>크기</th></tr>")
     pics, scs = [], []
     for fname, size in package.contents():
         if fname.startswith("images/"):
@@ -4533,7 +4514,7 @@ def view_download() -> bytes:
         b.append(f"<tr><td>images/ ({len(pics)}장)</td><td>{E(package.DESCRIBE['images/'])}</td><td class='small'>{size_text(sum(pics))}</td></tr>")
     if scs:  # 장면 덩어리(v0.8.3): 한 줄로. 장면 하나만은 한눈에의 장면별 그래프 · 장면 화면에서 받는다
         b.append(f"<tr><td>장면별/ ({len({x for x, _ in scs})}개 장면)</td><td>{E(package.DESCRIBE['장면별/'])}. "
-                 f"장면 하나만은 <a href='{U('/graph#scenes')}'>한눈에 › 장면별 그래프</a>에서 받는다</td>"
+                 f"장면 하나만 받으려면 <a href='{U('/graph#scenes')}'>한눈에 › 장면별 그래프</a>에서 받으세요</td>"
                  f"<td class='small'>{size_text(sum(x for _, x in scs))}</td></tr>")
     b.append("</table>")
     b.append("<details class='fold'><summary>낱개 파일로 보기 · 받기</summary><ul>"
@@ -4631,7 +4612,7 @@ def view_help(path: str = "/help") -> bytes:
     from . import md
     title, fname = HELP_DOCS.get(path, HELP_DOCS["/help"])
     src = Path(__file__).resolve().parent / fname
-    text = src.read_text(encoding="utf-8") if src.exists() else f"# {title}\n\n글이 없다."
+    text = src.read_text(encoding="utf-8") if src.exists() else f"# {title}\n\n글이 없습니다."
     vals = help_values()
     text = re.sub(r"\{\{설정:([^}]+)\}\}", lambda m: vals.get(m.group(1).strip(), m.group(0)), text)
     body = md.render(text, url)
@@ -4646,7 +4627,7 @@ def view_help(path: str = "/help") -> bytes:
 def view_login(msg: str, nxt: str, lt: str) -> bytes:
     """크롬이 "저장할까요"를 띄우도록 값이 고정된 이름 칸(숨김)과 키 칸(password)을 둔다(결정 5). 사람이 적는 ID는 없다."""
     body = ("<div class='login'><h1>TRIC 지식그래프</h1>"
-            "<p class='muted small'>받은 접근 키를 넣는다. 세션은 로그인한 때부터 3시간이고, 지나면 다시 로그인한다.</p>"
+            "<p class='muted small'>받은 접근 키를 넣으세요. 세션은 로그인한 때부터 3시간이며, 지나면 다시 로그인해야 합니다.</p>"
             + (f"<p class='err'>{E(msg)}</p>" if msg else "")
             + f"<form method='post' action='{U('/login')}'>"
             f"<input type='hidden' name='lt' value='{E(lt)}'><input type='hidden' name='next' value='{E(nxt)}'>"
@@ -4681,9 +4662,9 @@ def view_feedback_list(qs: dict) -> bytes:
     sel = lambda v, cur: " selected" if v == cur else ""  # noqa: E731
     qstr = urllib.parse.urlencode({k: v for k, v in (("status", st), ("by", by)) if v})
     mine_q = urllib.parse.urlencode({"by": session().alias})
-    b = ["<h1>건의 목록</h1><p class='muted small'>로그인한 사람 누구나 적고 모두 본다. 고치는 것은 쓴 사람만 하고, "
-         "고치면 옛 판이 남는다. 상태는 관리자" + (f"({E(', '.join(admins))})" if admins else "") + "만 바꾼다. 덧글은 없다. "
-         f"건의는 지우지 않고 쌓이기만 한다(전체 초기화에도 남는다). 처리한 것({E(' · '.join(feedback.DONE))})은 회색이다.</p>",
+    b = ["<h1>건의 목록</h1><p class='muted small'>로그인한 사람 누구나 적고 볼 수 있습니다. 고치는 것은 쓴 사람만 할 수 있고, "
+         "고치면 옛 판이 남습니다. 상태는 관리자" + (f"({E(', '.join(admins))})" if admins else "") + "만 바꿉니다. "
+         f"건의는 지우지 않으며 전체 초기화에도 남습니다. 처리한 것({E(' · '.join(feedback.DONE))})은 회색입니다.</p>",
          f"<form method='get' action='{U('/feedback')}' class='small'>상태 <select name='status'><option value=''>모두</option>"
          + "".join(f"<option{sel(k, st)}>{E(k)}</option>" for k in feedback.STATUSES)
          + "</select> 쓴 사람 <select name='by'><option value=''>모두</option>"
@@ -4693,7 +4674,7 @@ def view_feedback_list(qs: dict) -> bytes:
          "<p class='small'>" + " ".join(f"{status_badge(k)}{sum(1 for x in items if x['status'] == k)}" for k in feedback.STATUSES)
          + f" · 모두 {len(items)}건" + (f" · 거른 것 {len(shown)}건" if (st or by) else "") + "</p>"]
     if not shown:
-        b.append("<p class='muted'>건의가 없다.</p>")
+        b.append("<p class='muted'>건의 없음</p>")
     else:
         b.append("<table><tr><th>#</th><th>상태</th><th>쓴 사람</th><th>때</th><th>글</th><th>화면</th></tr>")
         for x in shown:
@@ -4728,7 +4709,7 @@ def view_feedback_item(n: int) -> bytes | None:
         b.append(f"<h2>고치기</h2><form method='post' action='{U(f'/feedback/{n}/edit')}'>"
                  f"<input type='hidden' name='csrf' value='{E(s.csrf)}'>"
                  f"<textarea class='fbedit' name='text' maxlength='{feedback.MAX_TEXT}' required>{E(it['text'])}</textarea>"
-                 "<p><button type='submit'>고치기</button> <span class='muted small'>옛 판은 아래에 남는다</span></p></form>")
+                 "<p><button type='submit'>고치기</button> <span class='muted small'>옛 판은 아래에 남습니다</span></p></form>")
     if admin:
         b.append(f"<h2>상태 바꾸기</h2><form method='post' action='{U(f'/feedback/{n}/status')}'>"
                  f"<input type='hidden' name='csrf' value='{E(s.csrf)}'><select name='status'>"
@@ -4747,7 +4728,7 @@ def view_feedback_item(n: int) -> bytes | None:
                      f"<td>{status_badge(x['from'])} → {status_badge(x['to'])}</td></tr>")
         b.append("</table>")
     else:
-        b.append(f"<p class='muted small'>처음 상태({E(feedback.STATUSES[0])}) 그대로다.</p>")
+        b.append(f"<p class='muted small'>처음 상태({E(feedback.STATUSES[0])}) 그대로입니다.</p>")
     return page(f"건의 #{n}", "".join(b))
 
 
@@ -4763,8 +4744,8 @@ def view_message(title: str, msg: str, back: str = "/", more: str = "") -> bytes
 
 def upload_way() -> str:
     """영상에서 찾기가 되지 않는 영상을 손으로 올리는 길(v0.8.2)."""
-    return (f"<p>유튜브가 아니거나 받지 못하는 영상은 캡처를 떠서 <a class='btn' href='{U('/upload')}'>올리기</a>로 올린다. "
-            "올린 것은 영상에서 찾아 올린 씬과 똑같이 분석한다.</p>")
+    return (f"<p>유튜브가 아니거나 받을 수 없는 영상은 직접 캡처해 <a class='btn' href='{U('/upload')}'>올리기</a>로 올리세요. "
+            "영상에서 찾아 올린 씬과 똑같이 분석합니다.</p>")
 
 
 # ---------- HTTP ----------
@@ -4852,7 +4833,7 @@ class AppState:
         from pipeline import backup
         with self.jobs.lock:
             if any(j["state"] == "도는 중" for j in self.jobs._jobs.values()):
-                raise backup.BackupError("지금 도는 작업이 있다. 그 작업이 끝난 뒤에 한다(보통 몇 초에서 몇 분).", 409)
+                raise backup.BackupError("지금 진행 중인 작업이 있습니다. 그 작업이 끝난 뒤에 하세요(보통 몇 초에서 몇 분).", 409)
             self.jobs.paused = True
         try:
             with self.rebuild_lock, self.exemplars.lock, self.inputs.lock, self.changes.lock:
@@ -5011,11 +4992,11 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, p.read_bytes(), ctype, cache=cache)
 
     def _notfound(self):
-        self._send(404, page("없음", f"<h1>없다</h1><p><a href='{U('/')}'>홈으로</a></p>"))
+        self._send(404, page("없음", f"<h1>찾는 화면이 없습니다</h1><p><a href='{U('/')}'>홈으로</a></p>"))
 
     def _need_login(self):
         if _req.path.startswith("/api/") or _req.query.get("ajax"):  # 건의 상자 · 연장의 fetch(주소에 ajax=1)도 JSON으로
-            return self._json(401, {"error": "로그인이 필요하다(세션은 로그인한 때부터 3시간)", "login": url("/login")})
+            return self._json(401, {"error": "로그인이 필요합니다(세션은 로그인한 때부터 3시간)", "login": url("/login")})
         q = {}
         if self.command == "GET" and _req.page != "/":
             q["next"] = _req.page
@@ -5027,8 +5008,8 @@ class Handler(BaseHTTPRequestHandler):
         import traceback
         traceback.print_exc()  # 예외 글(서버 안의 경로가 들 수 있음)은 로그에만
         when = time.strftime("%Y-%m-%d %H:%M:%S")
-        return self._send(500, page("오류", f"<h1>서버 오류</h1><p>처리하지 못했다({E(when)}, {E(type(e).__name__)}). "
-                                           "되풀이되면 이 때와 화면 주소를 건의에 적는다.</p>"))
+        return self._send(500, page("오류", f"<h1>서버 오류</h1><p>처리하지 못했습니다({E(when)}, {E(type(e).__name__)}). "
+                                           "되풀이되면 이 시각과 화면 주소를 건의에 적어 주세요.</p>"))
 
     @staticmethod
     def _bad_path(path: str) -> bool:
@@ -5216,7 +5197,7 @@ class Handler(BaseHTTPRequestHandler):
             nid = m.group(1)
             iid = scene_index().get(nid)
             if iid and _req.side not in (None, "work"):
-                return self._send(200, page(nid, f"<h1>장면 {E(nid)}</h1><p>이 장면({E(iid)})의 화면은 장면 작업 쪽에 있다. "
+                return self._send(200, page(nid, f"<h1>장면 {E(nid)}</h1><p>이 장면({E(iid)})의 화면은 장면 작업 쪽에 있습니다. "
                                                + cross_note("work", f"장면 목록의 {E(iid)}") + "</p>"))
             if iid:
                 return self._redirect("/input/" + iid)
@@ -5250,7 +5231,7 @@ class Handler(BaseHTTPRequestHandler):
         if not re.fullmatch(r"[A-Za-z0-9_-]{20,100}", lt):
             lt = secrets.token_urlsafe(24)
             cookie = self._cookie(LOGIN_COOKIE, lt)
-        msg = "세션이 끝났다. 다시 로그인한다." if _req.query.get("end") else ""
+        msg = "세션이 끝났습니다. 다시 로그인하세요." if _req.query.get("end") else ""
         return self._send(200, view_login(msg, nxt, lt), cookie=cookie)
 
     # ----- POST -----
@@ -5285,13 +5266,13 @@ class Handler(BaseHTTPRequestHandler):
             if up or fin or path.startswith("/api/"):
                 return self._json(413, {"error": f"본문은 {limit // 1000}KB까지"})
             # 화면의 폼: 뒤로 가기로 돌아가면 적은 글이 브라우저에 남는다고 알린다(JSON 한 줄로 글을 잃은 듯 보이지 않게)
-            return self._send(413, view_message("저장하지 않음", f"보낸 글이 너무 길다({limit // 1000}KB까지). 브라우저의 뒤로 가기로 "
-                                                "돌아가면 적은 글이 남아 있다. 긴 인용을 줄이거나 나눠 적는다.", "/"))
+            return self._send(413, view_message("저장하지 않음", f"보낸 글이 너무 깁니다({limit // 1000}KB까지). 브라우저의 뒤로 가기로 "
+                                                "돌아가면 적은 글이 남아 있습니다. 긴 인용을 줄이거나 나눠 적으세요.", "/"))
         if path != "/login" and session() is None:  # 로그인하지 않은 요청의 본문은 읽지 않는다(올리기는 8 MiB까지라)
             return self._need_login()
         if up:
             if not _req.app.auth.csrf_ok(session(), _req.query.get("csrf", "")):
-                return self._json(403, {"error": "요청 확인 토큰(CSRF)이 맞지 않다. 화면을 새로 고친다"})
+                return self._json(403, {"error": "화면이 오래됐습니다. 새로 고친 뒤 다시 하세요."})
             return self._upload_file(up.group(1), self.rfile.read(n) if n else b"")
         raw = self.rfile.read(n).decode("utf-8", errors="replace") if n else ""
         _req.raw_body = raw
@@ -5302,13 +5283,13 @@ class Handler(BaseHTTPRequestHandler):
         if s is None:
             return self._need_login()
         if not _req.app.auth.csrf_ok(s, form.get("csrf", "")):
-            msg = "요청 확인 토큰(CSRF)이 없거나 맞지 않다. 화면을 새로 고친 뒤 다시 한다."
+            msg = "화면이 오래됐습니다. 새로 고친 뒤 다시 하세요."
             if path.startswith("/api/") or form.get("ajax") or _req.query.get("ajax"):
                 return self._json(403, {"error": msg})
             return self._send(403, view_message("거절", msg))
         if any(auth.KEY_RE.search(v or "") for k, v in form.items() if k != "csrf"):
             # 실수로 붙여 넣은 접근 키가 건의 · 메모 · 칸에 들어가 모두에게 보이고 기록에 영영 남지 않게
-            msg = "접근 키로 보이는 글(tric_…)이 들어 있어 받지 않았다. 그 글을 지우고 다시 보낸다. 키를 남에게 보였으면 관리자에게 새 키를 받는다."
+            msg = "접근 키로 보이는 글(tric_…)이 들어 있어 받지 않았습니다. 그 글을 지우고 다시 보내세요. 키를 남에게 보였으면 관리자에게 새 키를 받으세요."
             if path.startswith("/api/") or form.get("ajax") or _req.query.get("ajax"):
                 return self._json(400, {"error": msg})
             return self._send(400, view_message("받지 않음", msg))
@@ -5321,7 +5302,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/sparql":
             q = form.get("query", "")
             if len(q) > 50_000:
-                return self._json(413, {"error": "질의가 너무 길다"})
+                return self._json(413, {"error": "질의가 너무 깁니다"})
             return self._json(200, sparql.run(q))
         why = lock_why(path, s)   # v0.9.2(D-0018): 견본에서 잠근 끝난 예시는 손님이 바꾸지 않는다
         if why:
@@ -5338,7 +5319,7 @@ class Handler(BaseHTTPRequestHandler):
             self._note(f"세션 연장: {s.alias}")
             if form.get("ajax"):
                 return self._json(200, {"left": left, "end": auth.iso(s.expires)[11:16]})
-            s.flash = ("세션을 늘렸다(지금부터 3시간)", None)
+            s.flash = ("세션을 늘렸습니다(지금부터 3시간)", None)
             return self._redirect(safe_next(form.get("back", "/")))
         store = _req.app.feedback
         if path == "/feedback":
@@ -5351,7 +5332,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(e.code, view_message("건의", e.msg, back or "/feedback"))
             if form.get("ajax"):  # 건의 상자(fetch): 화면을 떠나지 않는다
                 return self._json(200, {"id": k, "url": url(f"/feedback/{k}")})
-            s.flash = (f"건의를 받았다(#{k})", f"/feedback/{k}")
+            s.flash = (f"건의를 받았습니다(#{k})", f"/feedback/{k}")
             return self._redirect(back or f"/feedback/{k}")
         m = re.fullmatch(r"/feedback/(\d{1,6})/(edit|status)", path)
         if m:
@@ -5359,10 +5340,10 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if what == "edit":
                     v = store.edit(k, s.alias, form.get("text", ""))
-                    s.flash = (f"고쳤다(판 {v})", None)
+                    s.flash = (f"고쳤습니다(판 {v})", None)
                 else:
                     store.set_status(k, s.alias, form.get("status", ""), _req.app.admins())
-                    s.flash = (f"상태를 바꿨다: {form.get('status', '')}", None)
+                    s.flash = (f"상태를 바꿨습니다: {form.get('status', '')}", None)
             except feedback.FeedbackError as e:
                 return self._send(e.code, view_message(f"건의 #{k}", e.msg, f"/feedback/{k}" if e.code != 404 else "/feedback"))
             return self._redirect(f"/feedback/{k}")
@@ -5375,7 +5356,7 @@ class Handler(BaseHTTPRequestHandler):
         if s is None:
             return self._need_login()
         if not _req.app.auth.csrf_ok(s, _req.query.get("csrf", "")):
-            return self._json(403, {"error": "요청 확인 토큰(CSRF)이 맞지 않다. 화면을 새로 고친다"})
+            return self._json(403, {"error": "화면이 오래됐습니다. 새로 고친 뒤 다시 하세요."})
         try:
             r = _req.app.inputs.add_file(token, s.alias, _req.query.get("name", ""), data)
         except inputs.InputError as e:
@@ -5386,7 +5367,7 @@ class Handler(BaseHTTPRequestHandler):
         app = _req.app
         approved = no_llm or can_start_llm(s.alias) or (est is not None and est["calls_max"] == 0)
         n = app.jobs.submit(title, commands, s.alias, [x["id"]] if x else [], est, no_llm, approved)
-        s.flash = (f"{josa(f'작업 {n}', '을/를')} 넣었다" + ("" if approved else "(관리자가 시작한다)")
+        s.flash = (f"{josa(f'작업 {n}', '을/를')} 넣었습니다" + ("" if approved else "(관리자가 시작합니다)")
                    + (f" · 예상 비용 {cost_text(est)}" if est and not no_llm else ""), f"/job/{n}")
         return n
 
@@ -5412,8 +5393,8 @@ class Handler(BaseHTTPRequestHandler):
         tgt = form.get("target", "")
         k = next((i for i, x in enumerate(items, 1) if x["target"] == tgt), 0)
         if not k:
-            return self._send(409, view_message("저장하지 않음", "이 검수 항목이 지금 그래프에 없다(다시 분석해 바뀌었을 수 있다). "
-                                                "자료 화면에서 다시 연다.", f"/input/{iid}"))
+            return self._send(409, view_message("저장하지 않음", "이 검수 항목이 지금 그래프에 없습니다(다시 분석해 바뀌었을 수 있습니다). "
+                                                "자료 화면에서 다시 여세요.", f"/input/{iid}"))
         e, back = items[k - 1], f"/input/{iid}/item/{k}"
         t = c["nodes"].get(tgt, {})
         name = t.get("name", tgt)
@@ -5429,19 +5410,19 @@ class Handler(BaseHTTPRequestHandler):
             if what == "judge":
                 kind = reviews.judged_kind(t.get("subclass", ""))
                 if kind is None:
-                    return self._send(400, view_message("저장하지 않음", "이 종류는 판정하지 않는다(스키마의 judged가 비어 있음).", back))
+                    return self._send(400, view_message("저장하지 않음", "이 종류는 판정하지 않습니다.", back))
                 if form.get("source", e["source"]) != e["source"] or form.get("relation", e["relation"]) != e["relation"]:
-                    return self._send(409, view_message("저장하지 않음", "화면이 오래됐다. 새로 고친 뒤 다시 판정한다.", back))
+                    return self._send(409, view_message("저장하지 않음", "화면이 오래됐습니다. 새로 고친 뒤 다시 판정하세요.", back))
                 raw = (form.get("value") or "").strip()
                 if not raw:  # 판정 지우기는 단추(value=지우기)로만. 값이 빠진 요청이 판정을 지우지 않게
-                    return self._send(400, view_message("저장하지 않음", "판정 값이 없다. 단추를 눌러 판정한다.", back))
+                    return self._send(400, view_message("저장하지 않음", "판정 값이 없습니다. 단추를 눌러 판정하세요.", back))
                 value = "" if raw == "지우기" else raw
                 if value and value not in reviews.values_for(kind):
                     return self._send(400, view_message("저장하지 않음", f"{'정체 확인' if kind == '정체 확인' else '판정'} 값은 "
-                                                        f"{' · '.join(reviews.label(kind, v) for v in reviews.values_for(kind))} 가운데 하나다.", back))
+                                                        f"{' · '.join(reviews.label(kind, v) for v in reviews.values_for(kind))} 가운데 하나입니다.", back))
                 if value in reviews.NEED_MEMO and not memo:
                     return self._send(400, view_message("저장하지 않음", f"{reviews.label(kind, value)} 판정에는 "
-                                                        f"{MEMO_HINT[value] if kind == '판정' else '누구(무엇)인지'} 메모를 꼭 적는다.", back + "#judge"))
+                                                        f"{MEMO_HINT[value] if kind == '판정' else '누구(무엇)인지'} 메모를 꼭 적어 주세요.", back + "#judge"))
                 key = review_key(iid, e)
                 hist = st.judges.get(key, [])
                 seen = form.get("seen", "")
@@ -5454,7 +5435,7 @@ class Handler(BaseHTTPRequestHandler):
                 ev_value: str | None = None  # None = 근거는 그대로
                 if value and pick:
                     if pick != "none" and pick not in ok_urls:
-                        return self._send(400, view_message("저장하지 않음", "근거는 열어 본 후보 가운데서 고르거나 '맞는 것이 없다'를 고른다.", back))
+                        return self._send(400, view_message("저장하지 않음", "근거는 열어 본 후보 가운데서 고르거나 ‘이 가운데 맞는 것 없음’을 고르세요.", back))
                     sel = "" if pick == "none" else pick
                     if cur_pick is not None:
                         ev_value = sel if sel != cur_pick["value"] else None
@@ -5466,10 +5447,10 @@ class Handler(BaseHTTPRequestHandler):
                 carry = (before.get("to") or "") if before is not None and value and value == before["value"] else ""
                 same = before is not None and value == before["value"] and memo == (before.get("memo") or "") and before.get("by") == s.alias
                 if value == "" and before is None:
-                    s.flash = ("지울 판정이 없다", None)
+                    s.flash = ("지울 판정이 없습니다", None)
                     return self._redirect(back)
                 if same and ev_value is None:
-                    s.flash = ("지금 판정과 같다(다시 저장하지 않음)", None)  # 두 번 누름
+                    s.flash = ("지금 판정과 같습니다(다시 저장하지 않음)", None)  # 두 번 누름
                     return self._redirect(back)
                 judged_txt = ""
                 if not same:
@@ -5500,33 +5481,33 @@ class Handler(BaseHTTPRequestHandler):
                     if not app.claims.who(iid):  # 아무도 맡지 않은 장면을 판정하기 시작하면 맡은 것으로 한다(남들의 "이어서 검수"가 건너뛰게)
                         if app.claims.set(s.alias, iid, True):
                             app.changes.add(s.alias, "검수 맡음", iid, "판정을 시작해 맡은 것으로 함")
-                            msgs.append("이 장면을 맡았다")
+                            msgs.append("이 장면을 맡았습니다")
                     nx = next_item(c2 or c, it2, k2)
                     if nx:
                         go = f"/input/{iid}/item/{nx}"
                     else:
                         go = "/review"  # 검수 쪽에 머문다(장면 화면은 장면 작업 쪽, v0.8.0)
-                        msgs.append(f"{iid}의 검수를 마쳤다. 잇기 · 비교는 홈 > 장면 작업에서")
+                        msgs.append(f"{iid}의 검수를 마쳤습니다. ‘잇기 · 비교’는 홈 > 장면 작업에서 합니다")
             else:
                 if form.get("reset"):
                     value = None
                 else:
                     pick = form.get("pick", "")
                     if not pick:
-                        s.flash = ("고른 것이 없다. 후보 하나나 '맞는 것이 없다'를 고른 뒤 저장한다", None)
+                        s.flash = ("고른 것이 없습니다. 후보 하나나 ‘이 가운데 맞는 것 없음’을 고른 뒤 저장하세요", None)
                         return self._redirect(back + "#evidence")
                     if pick == "none":
                         value = ""
                     elif pick in ok_urls:
                         value = pick
                     else:
-                        return self._send(400, view_message("저장하지 않음", "근거는 열어 본 후보 가운데서 고르거나 '맞는 것이 없다'를 고른다.", back))
+                        return self._send(400, view_message("저장하지 않음", "근거는 열어 본 후보 가운데서 고르거나 ‘이 가운데 맞는 것 없음’을 고르세요.", back))
                 before = st.pick(tgt)
                 if value is None and before is None:
-                    s.flash = ("지울 고르기가 없다", None)
+                    s.flash = ("지울 고른 근거가 없습니다", None)
                     return self._redirect(back)
                 if before is not None and value is not None and before["value"] == value:
-                    s.flash = ("지금과 같다(바꾸지 않음)", None)
+                    s.flash = ("지금과 같습니다(바꾸지 않음)", None)
                     return self._redirect(back + "#evidence")
                 row = app.reviews.pick_evidence(s.alias, tgt, value, memo)
                 txt = ("고른 것 지움(자동으로 고른 것으로)" if value is None else "맞는 것 없음" if value == "" else f"근거 고름 {value}")
@@ -5538,9 +5519,9 @@ class Handler(BaseHTTPRequestHandler):
         n = self._queue_rebuild(s)
         self._note(f"판정: {s.alias} {iid} {tgt} {what}")
         if find_link:  # 근거 없음: 넘어가되, 근거를 찾아 붙이는 길을 알림에 둔다(결정 41의 1)
-            s.flash = (" · ".join(msgs) + " · 근거 찾기 목록에 올랐다", *find_link)
+            s.flash = (" · ".join(msgs) + " · 근거 찾기 목록에 올랐습니다", *find_link)
         else:
-            s.flash = (" · ".join(msgs) + f" · {josa(f'작업 {n}', '이/가')} 그래프 파일에 넣는다", f"/job/{n}")
+            s.flash = (" · ".join(msgs) + f" · {josa(f'작업 {n}', '이/가')} 그래프 파일에 반영합니다", f"/job/{n}")
         return self._redirect(go)
 
     def _fetch(self, url_: str) -> dict:
@@ -5569,11 +5550,11 @@ class Handler(BaseHTTPRequestHandler):
             if what in ("check", "attach"):
                 u_ = re.sub(r"\s", "", form.get("url") or "")[:500]
                 if not u_:
-                    return self._send(400, view_evidence_node(nid, err="주소를 붙여 넣는다."))
+                    return self._send(400, view_evidence_node(nid, err="주소를 붙여 넣으세요."))
                 rec = self._fetch(u_)
                 if not rec.get("opened"):
                     self._note(f"근거 열기 실패: {s.alias} {nid} {rec.get('http_status', '')}")
-                    return self._send(400, view_evidence_node(nid, err=f"붙이지 않았다: {rec.get('error', '주소를 열지 못했다')} ({u_[:120]})"))
+                    return self._send(400, view_evidence_node(nid, err=f"붙이지 않았습니다: {rec.get('error', '주소를 열지 못했습니다')} ({u_[:120]})"))
                 if not rec.get("hanja") or not rec.get("excerpt"):  # 화면에서 못 읽은 한자 · 정의는 받아 둔 사전에서 채운다
                     try:
                         from pipeline.candidates import DUMP_DBS
@@ -5595,33 +5576,33 @@ class Handler(BaseHTTPRequestHandler):
                     app.reviews.pick_evidence(s.alias, nid, rec["url"], "사람이 붙인 레코드")
                 app.changes.add(s.alias, "근거 붙임", "", f"노드 {name}({nid}): {rec.get('db', '')} 「{rec.get('headword', '')}」 {rec['url']}"
                                 + ("" if rec["headword_same"] else " · 표제어 다름"), before=before, after=row)
-                msgs = [f"「{name}」에 근거를 붙였다: {rec.get('db', '')} 「{rec.get('headword', '')}」"]
+                msgs = [f"‘{name}’에 근거를 붙였습니다: {rec.get('db', '')} ‘{rec.get('headword', '')}’"]
                 if form.get("promote") == "1" and n.get("상태") == "제안":
                     why = registry_blocked()
                     if why:
-                        msgs.append("정식으로 올리지는 못했다(지금 도는 작업이 있다. 끝난 뒤 제안 모음에서 올린다)")
+                        msgs.append("정식으로 올리지는 못했습니다(지금 진행 중인 작업이 있으니, 끝난 뒤 제안 모음에서 올리세요)")
                     else:
                         try:
                             b4, af = accept.promote(nid, s.alias, "사전 항목")
                             app.changes.add(s.alias, "제안 정식으로", "", f"노드 {name}({nid}): 사전 항목을 찾아 붙여 정식으로", before=b4, after=af)
-                            msgs.append("정식 노드로 올렸다")
+                            msgs.append("정식 노드로 올렸습니다")
                         except accept.AcceptError as er:
-                            msgs.append(f"정식으로 올리지는 못했다({er})")
+                            msgs.append(f"정식으로 올리지는 못했습니다({er})")
                 job = self._queue_rebuild(s)
                 self._note(f"근거 붙임: {s.alias} {nid}")
                 ev = evidence_nodes().get(nid, {})
                 redo = [(sid, iid, k) for sid, iid, k, e in node_uses(nid) if k and evidence_since(iid, e, ev)]
                 if redo:
                     sid, iid, k = redo[0]
-                    more = f" 같은 요소의 다른 장면 {len(redo) - 1}개도 '이어서 검수'가 먼저 연다." if len(redo) > 1 else ""
-                    s.flash = (" · ".join(msgs) + f". 근거 없음으로 판정했던 이 항목을 다시 판정한다.{more}", back, "근거 찾기로 돌아가기")
+                    more = f" 같은 요소의 다른 장면 {len(redo) - 1}개도 ‘이어서 검수’가 먼저 엽니다." if len(redo) > 1 else ""
+                    s.flash = (" · ".join(msgs) + f". 근거 없음으로 판정했던 이 항목을 다시 판정하세요.{more}", back, "근거 찾기로 돌아가기")
                     return self._redirect(f"/input/{iid}/item/{k}")
-                s.flash = (" · ".join(msgs) + f" · {josa(f'작업 {job}', '이/가')} 그래프 파일에 넣는다", f"/job/{job}")
+                s.flash = (" · ".join(msgs) + f" · {josa(f'작업 {job}', '이/가')} 그래프 파일에 반영합니다", f"/job/{job}")
                 return self._redirect(back)
             if what == "detach":
                 u_ = form.get("url") or ""
                 if not any(a["url"] == u_ for a in st.attachments(nid)):
-                    s.flash = ("뗄 레코드가 없다", None)
+                    s.flash = ("뗄 레코드가 없습니다", None)
                     return self._redirect(back)
                 row = app.reviews.detach(s.alias, nid, u_)
                 pk = st.pick(nid)
@@ -5629,16 +5610,16 @@ class Handler(BaseHTTPRequestHandler):
                     app.reviews.pick_evidence(s.alias, nid, None, "붙인 레코드를 떼어 고른 것도 지움")
                 app.changes.add(s.alias, "근거 뗌", "", f"노드 {name}({nid}): {u_}", after=row)
                 job = self._queue_rebuild(s)
-                s.flash = (f"「{name}」에 붙인 레코드를 뗐다 · {josa(f'작업 {job}', '이/가')} 그래프 파일에 넣는다", f"/job/{job}")
+                s.flash = (f"‘{name}’에 붙인 레코드를 뗐습니다 · {josa(f'작업 {job}', '이/가')} 그래프 파일에 반영합니다", f"/job/{job}")
                 return self._redirect(back)
             value = form.get("value") == "1"
             if bool(st.closed_now(nid)) == value:
-                s.flash = ("바뀐 것이 없다", None)
+                s.flash = ("바뀐 것이 없습니다", None)
                 return self._redirect(back)
             row = app.reviews.close(s.alias, nid, value, form.get("memo", ""))
             app.changes.add(s.alias, "근거 찾기 닫음" if value else "근거 찾기 다시 엶", "",
                             f"노드 {name}({nid})" + (f" · {row['memo'][:80]}" if row.get("memo") else ""), after=row)
-            s.flash = (f"「{name}」: " + ("찾아봤으나 없음으로 닫았다(목록에서 내림)" if value else "다시 열었다"), None)
+            s.flash = (f"‘{name}’: " + ("찾아봤으나 없음으로 닫았습니다(목록에서 뺌)" if value else "다시 열었습니다"), None)
             return self._redirect("/review/evidence" if value else back)
         except reviews.ReviewError as er:
             return self._send(er.code, view_message("저장하지 않음", er.msg, back))
@@ -5658,20 +5639,20 @@ class Handler(BaseHTTPRequestHandler):
                 into = form.get("into", "")
                 b4, af = accept.merge(nid, into, s.alias)
                 kind, detail = "제안 합침", f"노드 {name}({nid}) → {(cons.get(into) or {}).get('name', '')}({into})"
-                msg = f"「{name}」{particle(name, '을/를')} 「{(cons.get(into) or {}).get('name', into)}」에 합쳤다"
+                msg = f"‘{name}’{particle(name, '을/를')} ‘{(cons.get(into) or {}).get('name', into)}’에 합쳤습니다"
             elif what == "discard":
                 b4, af = accept.discard(nid, s.alias)
-                kind, detail, msg = "제안 버림", f"노드 {name}({nid})", f"「{name}」{particle(name, '을/를')} 버렸다(그래프에서 뺌)"
+                kind, detail, msg = "제안 버림", f"노드 {name}({nid})", f"‘{name}’{particle(name, '을/를')} 버렸습니다(그래프에서 뺌)"
             else:
                 b4, af = accept.revert(nid, s.alias)
                 kind, detail, msg = "제안 되돌림", f"노드 {name}({nid}): {HANDLED_TEXT.get((b4.get('handled') or {}).get('action'), '')} 되돌림", \
-                    f"「{name}」{particle(name, '을/를')} 처리하기 전의 제안으로 되돌렸다"
+                    f"‘{name}’{particle(name, '을/를')} 처리하기 전의 제안으로 되돌렸습니다"
         except accept.AcceptError as er:
             return self._send(400, view_message("처리하지 않음", str(er), back))
         job = app.jobs.submit(f"{nid} 제안 처리 뒤 다시 짓기(5단계)", [["stage", "5"]], s.alias, [], None, True, True)
         app.changes.add(s.alias, kind, "", detail, before=b4, after=af, job=job)
         self._note(f"{kind}: {s.alias} {nid}")
-        s.flash = (msg + f" · {josa(f'작업 {job}', '이/가')} 그래프를 다시 짓는다(끝나면 화면에 보인다)", f"/job/{job}")
+        s.flash = (msg + f" · {josa(f'작업 {job}', '이/가')} 그래프를 다시 만듭니다(끝나면 화면에 보입니다)", f"/job/{job}")
         return self._redirect("/proposals")
 
     # ----- 영상에서 씬 찾기(결정 45) -----
@@ -5681,10 +5662,10 @@ class Handler(BaseHTTPRequestHandler):
         app = _req.app
         vid = scout.video_id(form.get("url", ""))
         if not vid:
-            return self._send(400, view_message("살펴보지 않음", "유튜브 영상 주소를 넣는다(youtube.com/watch?v=… · youtu.be/… 꼴).",
+            return self._send(400, view_message("살펴보지 않음", "유튜브 영상 주소를 넣으세요(youtube.com/watch?v=… 또는 youtu.be/… 형식).",
                                                 "/scout", upload_way()))
         if not app.scout_lock.acquire(blocking=False):
-            return self._send(429, view_message("잠깐 뒤에", "다른 사람이 지금 영상을 살펴보는 중이다. 몇 초 뒤에 다시 한다.", "/scout"))
+            return self._send(429, view_message("잠깐 뒤에", "다른 사람이 지금 영상을 살펴보는 중입니다. 몇 초 뒤에 다시 하세요.", "/scout"))
         try:
             app.scout.sweep()
             meta = scout.fetch_meta(vid)
@@ -5704,7 +5685,7 @@ class Handler(BaseHTTPRequestHandler):
         back = f"/scout/{n}"
         phase, _ = scout_phase(st)
         if phase not in ("살펴봄", "실패", "취소"):
-            return self._send(409, view_message("시작하지 않음", f"이 찾기는 지금 '{phase}'이다.", back))
+            return self._send(409, view_message("시작하지 않음", f"이 찾기는 지금 ‘{phase}’ 상태입니다.", back))
         pairs = urllib.parse.parse_qsl(getattr(_req, "raw_body", ""), keep_blank_values=True)
         clean = lambda v, k: re.sub(r"[\x00-\x1f\x7f]", " ", v or "").strip()[:k]  # noqa: E731
         topic = [clean(v, 40) for k, v in pairs if k == "topic"]
@@ -5717,7 +5698,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, view_message("시작하지 않음", str(e), back))
         same = app.scout.same(st["video"], span, topic, hint)
         if same and same["id"] != n:
-            s.flash = ("같은 영상 · 같은 범위 · 같은 주제로 이미 찾은 것이 있어 그것을 보인다", None)
+            s.flash = ("같은 영상, 같은 범위, 같은 주제로 이미 찾은 것이 있어 그 결과를 엽니다", None)
             return self._redirect(f"/scout/{same['id']}")
         est = scout.estimate(reserved_usd())
         if not est["allowed"]:
@@ -5730,7 +5711,7 @@ class Handler(BaseHTTPRequestHandler):
         app.scout.update(n, lambda x: x.update({"job": job}))
         app.changes.add(s.alias, "씬 찾기 넣음", "", f"{scout.tag(n)} 「{st['meta'].get('title', '')}」 {scout.tc(span[0])}~{scout.tc(span[1])}"
                         f" · 예상 비용 {est['usd_min']:.2f}~{est['usd_max']:.2f}달러", job=job)
-        s.flash = (f"{josa(f'작업 {job}', '을/를')} 넣었다" + ("" if approved else "(관리자가 시작한다)")
+        s.flash = (f"{josa(f'작업 {job}', '을/를')} 넣었습니다" + ("" if approved else "(관리자가 시작합니다)")
                    + f" · 예상 비용 {cost_text(est)}", f"/job/{job}")
         return self._redirect(back)
 
@@ -5749,21 +5730,21 @@ class Handler(BaseHTTPRequestHandler):
                 if what == "nudge":
                     m = re.fullmatch(r"(\d{1,2}):(-?1)", form.get("mv", ""))
                     if not m:
-                        return self._send(400, view_message("옮기지 않음", "옮길 프레임을 알 수 없다.", back))
+                        return self._send(400, view_message("옮기지 않음", "옮길 프레임을 알 수 없습니다.", back))
                     scout.nudge(app.scout, n, k, int(m.group(1)), float(m.group(2)), keep=picked)
-                    s.flash = (f"씬 {k}의 프레임을 1초 {'앞' if m.group(2) == '-1' else '뒤'}으로 옮겼다", None)
+                    s.flash = (f"씬 {k}의 프레임을 1초 {'앞으로' if m.group(2) == '-1' else '뒤로'} 옮겼습니다", None)
                 else:
                     scout.add_frame(app.scout, n, k, form.get("add_tc", ""), keep=picked)
-                    s.flash = (f"씬 {k}에 프레임을 더했다", None)
+                    s.flash = (f"씬 {k}에 프레임을 더했습니다", None)
             except scout.ScoutError as e:
                 return self._send(400, view_message("고치지 않음", str(e), back))
             return self._redirect(back + f"#K{k:02d}")
         # 올리기: 손으로 올릴 때와 같은 길(시작 -> 이미지 -> 마침)을 서버 안에서 밟는다
         frames = [f for i, f in enumerate(sc.get("frames") or [], 1) if i in picked]
         if not frames:
-            return self._send(400, view_message("올리지 않음", "올릴 프레임을 한 장 이상 체크한다.", back))
+            return self._send(400, view_message("올리지 않음", "올릴 프레임을 한 장 이상 체크하세요.", back))
         if len(frames) > inputs.MAX_FILES:
-            return self._send(400, view_message("올리지 않음", f"이미지는 {inputs.MAX_FILES}장까지다. 체크를 줄인다.", back))
+            return self._send(400, view_message("올리지 않음", f"이미지는 {inputs.MAX_FILES}장까지입니다. 체크를 줄이세요.", back))
         topic = [v.strip() for kk, v in pairs if kk == "topic" and v.strip()]
         topic += [x.strip() for x in re.split(r"[,·]", form.get("topic_more", "")) if x.strip()]
         nature = form.get("nature", "") + (f"({form['nature_more'].strip()})" if form.get("nature_more", "").strip() else "")
@@ -5776,7 +5757,7 @@ class Handler(BaseHTTPRequestHandler):
             "scene": {"start": form.get("s_start", ""), "end": form.get("s_end", ""), "desc": form.get("desc", "")},
             "sequence": {"name": form.get("q_name", "").strip(), "order": form.get("q_order", "")},
             "timecodes": [scout.tc(f["t"]) for f in frames], "force": form.get("force") == "1",
-            "note": f"영상에서 씬 찾기 {scout.tag(n)} 씬 {k}의 제안을 사람이 확인해 올렸다. 씬의 범위와 프레임 시각은 LLM의 제안이다"
+            "note": f"영상에서 씬 찾기 {scout.tag(n)} 씬 {k}의 제안을 사람이 확인해 올렸습니다. 씬의 범위와 프레임 시각은 LLM의 제안입니다"
                     + (f"(사람이 옮기거나 더한 프레임: {', '.join(moved)})" if moved else "") + ".",
         }
         try:
@@ -5789,13 +5770,13 @@ class Handler(BaseHTTPRequestHandler):
             if e.extra.get("warn"):  # 일부가 겹친다: 알리고 "그래도 올리기"를 받는다(올리기 화면과 같은 규칙)
                 hidden = "".join(f"<input type='hidden' name='{E(kk)}' value='{E(v)}'>" for kk, v in pairs if kk not in ("csrf", "force"))
                 same = " ".join(f"<a href='{U('/input/' + x['id'])}' target='_blank'>{E(x['id'])} 보기</a>" for x in e.extra.get("same") or [])
-                return self._send(409, page("겹치는 자료", f"<h1>겹치는 자료가 있다</h1><p class='warnline'>{E(e.msg)}</p><p>{same}</p>"
+                return self._send(409, page("겹치는 자료", f"<h1>겹치는 자료가 있습니다</h1><p class='warnline'>{E(e.msg)}</p><p>{same}</p>"
                                             f"<form method='post' action='{U(f'/scout/{n}/scene/{k}/upload')}'>{csrf_field()}{hidden}"
                                             "<input type='hidden' name='force' value='1'><button type='submit' class='btn'>그래도 올리기</button> "
                                             f"<a href='{U(back)}'>돌아가기</a></form>"))
             return self._send(e.code, view_message("올리지 않음", e.msg, back))
         except OSError:
-            return self._send(500, view_message("올리지 않음", "프레임 파일을 읽지 못했다. 같은 주소로 다시 찾는다.", back))
+            return self._send(500, view_message("올리지 않음", "프레임 파일을 읽지 못했습니다. 같은 주소로 다시 찾으세요.", back))
         meta = read_json(app.inputs.source(iid) / "meta.json") or {}
         row = {"k": k, "input": iid, "by": s.alias, "at": auth.iso(time.time()), "nature": form.get("nature", ""),
                "nature_more": form.get("nature_more", "").strip(), "topic": list(dict.fromkeys(topic))}
@@ -5806,7 +5787,7 @@ class Handler(BaseHTTPRequestHandler):
         app.scout.update(n, done)
         app.changes.add(s.alias, "올림", iid, f"{meta.get('kind_name', '')} 「{meta.get('title', '')}」 · 이미지 {len(meta.get('files', []))}장"
                         f" · 씬 찾기 {scout.tag(n)} 씬 {k}에서", after=meta)
-        s.flash = (f"{iid}로 올렸다. 분석은 홈 > 장면 작업의 장면 목록에서 {iid}를 열어 시작한다", None)
+        s.flash = (f"{iid}로 올렸습니다. 분석은 홈 > 장면 작업의 장면 목록에서 {iid}를 열어 시작하세요", None)
         return self._redirect(back + f"#K{k:02d}")
 
     def _post_work(self, path: str, form: dict, s):
@@ -5848,13 +5829,13 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(data, dict):
                     raise ValueError
             except ValueError:
-                return self._json(400, {"error": "칸을 읽지 못했다"})
+                return self._json(400, {"error": "칸을 읽지 못했습니다"})
             try:
                 iid = app.inputs.finish(m.group(1), s.alias, data, auth.iso(time.time())[:10], auth.iso(time.time()))
             except inputs.InputError as e:
                 return self._json(e.code, {"error": e.msg, **e.extra})
             except (AttributeError, TypeError, ValueError, KeyError):  # 칸의 자료형이 틀림(화면 JS는 늘 맞게 보냄)
-                return self._json(400, {"error": "칸의 꼴이 맞지 않다(화면을 새로 고친 뒤 다시)"})
+                return self._json(400, {"error": "칸의 형식이 맞지 않습니다. 화면을 새로 고친 뒤 다시 하세요."})
             meta = read_json(app.inputs.source(iid) / "meta.json") or {}
             app.changes.add(s.alias, "올림", iid, f"{meta.get('kind_name', '')} 「{meta.get('title', '')}」 · 이미지 "
                             f"{len(meta.get('files', []))}장", after=meta)
@@ -5874,7 +5855,7 @@ class Handler(BaseHTTPRequestHandler):
             if row:
                 app.changes.add(s.alias, "검수 맡음" if take else "검수 놓음", iid,
                                 (f"{before}에게서 가져옴" if take and before else ""))
-                s.flash = (f"{iid}의 검수를 " + ("맡았다" if take else "놓았다") + (f"({before}에게서 가져옴)" if take and before else ""), None)
+                s.flash = (f"{iid}의 검수를 " + ("맡았습니다" if take else "놓았습니다") + (f"({before}에게서 가져옴)" if take and before else ""), None)
             back = safe_next(form.get("back", ""))
             return self._redirect(back if re.fullmatch(r"/(review(\?mine=1)?|input/[A-Za-z0-9-]+/item/\d{1,5})", back) else "/review")
         m = re.fullmatch(r"/input/([A-Za-z0-9-]+)/delete", path)
@@ -5887,7 +5868,7 @@ class Handler(BaseHTTPRequestHandler):
             if why:
                 return self._send(403 if "관리자" in why else 409, view_message("지우지 않음", why, "/input/" + iid))
             if form.get("confirm") != iid:
-                return self._send(400, view_message("지우지 않음", "확인 화면에서 지우기를 누른다.", f"/input/{iid}/delete"))
+                return self._send(400, view_message("지우지 않음", "확인 화면에서 ‘지우기’를 누르세요.", f"/input/{iid}/delete"))
             meta = x["meta"]
             try:
                 row = app.inputs.remove(iid, s.alias)
@@ -5899,7 +5880,7 @@ class Handler(BaseHTTPRequestHandler):
             app.changes.add(s.alias, "자료 지움", iid, f"{meta.get('kind_name', '')} 「{meta.get('title', '')}」 · 보관 {row['to']}",
                             before=meta, job=n)
             self._note(f"지움: {s.alias} {iid}")
-            s.flash = (f"{josa(iid, '을/를')} 지웠다(보관으로 옮김). {josa(f'작업 {n}', '이/가')} 그래프를 다시 짓는다", f"/job/{n}")
+            s.flash = (f"{josa(iid, '을/를')} 지웠습니다(보관으로 옮김). {josa(f'작업 {n}', '이/가')} 그래프를 다시 만듭니다", f"/job/{n}")
             return self._redirect("/inputs" if x["graph"] or input_target(meta) else "/inputs/evidence")
         m = re.fullmatch(r"/input/([A-Za-z0-9-]+)/(run|roles|human)", path)
         if m:
@@ -5908,7 +5889,7 @@ class Handler(BaseHTTPRequestHandler):
             if x is None:
                 return self._notfound()
             if iid in app.jobs.busy_inputs():
-                return self._send(409, view_message("작업 중", "이 자료의 작업이 기다리거나 도는 중이다. 끝난 뒤에 한다.", "/jobs"))
+                return self._send(409, view_message("작업 중", "이 자료의 작업이 대기 중이거나 진행 중입니다. 끝난 뒤에 하세요.", "/jobs"))
             rel = rel_path(x["path"])
             if what == "run":
                 est = input_estimate(x)
@@ -5942,7 +5923,7 @@ class Handler(BaseHTTPRequestHandler):
                 was, now_t = input_target(old), input_target(new)
                 detail = f"쓰임 {'·'.join(old.get('roles') or [])} -> {'·'.join(new.get('roles') or [])}"
                 if old.get("roles") == new.get("roles"):
-                    s.flash = ("바뀐 것이 없다", None)
+                    s.flash = ("바뀐 것이 없습니다", None)
                     return self._redirect("/input/" + iid)
                 if now_t and not was and keep:  # 대상으로 되돌림: 앞서 식별한 요소가 있다(돈 들지 않음)
                     n = self._submit_run(s, x, f"{iid} 대상으로 더함(앞서 식별한 요소 그대로)", keep_cmd, True, None)
@@ -5950,7 +5931,7 @@ class Handler(BaseHTTPRequestHandler):
                     est = input_estimate(x)
                     if not est["allowed"]:
                         app.inputs.update_meta(iid, lambda m_: m_.update({"roles": old.get("roles") or []}))
-                        return self._send(402, view_message("분석하지 않음", est["why"] + " 쓰임은 되돌렸다.", "/input/" + iid))
+                        return self._send(402, view_message("분석하지 않음", est["why"] + " 쓰임은 되돌렸습니다.", "/input/" + iid))
                     n = self._submit_run(s, x, f"{iid} 대상으로 더함", [["run", rel]], False, est)
                 elif was and not now_t:  # 대상을 뺌: 대상 산출물만 빼고 5단계
                     n = self._submit_run(s, x, f"{iid} 대상에서 뺌", [["run", rel], ["stage", "5"]], True, None)
@@ -5964,7 +5945,7 @@ class Handler(BaseHTTPRequestHandler):
                 est = input_estimate(x)
                 if not est["allowed"]:  # 돈 막기(결정 43): 사람 칸도 돌리기와 같게. 고친 칸은 되돌린다
                     app.inputs.update_meta(iid, lambda m_: m_.clear() or m_.update(old))
-                    return self._send(402, view_message("분석하지 않음", est["why"] + " 고친 것은 되돌렸다.", "/input/" + iid))
+                    return self._send(402, view_message("분석하지 않음", est["why"] + " 고친 것은 되돌렸습니다.", "/input/" + iid))
                 n = self._submit_run(s, x, f"{iid} 분석(사람이 아는 정보와 함께)", [["run", rel]], False, est)
                 app.changes.add(s.alias, "사람이 아는 정보 고침", iid, "인물 · 단체 · 사건 · 고유 장소 · 절차 · 행사", before=old, after=new, job=n)
             return self._redirect("/input/" + iid + ("?step=1" if what == "human" else ""))
@@ -5977,7 +5958,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if what == "approve":
                     if not can_start_llm(s.alias):
-                        return self._send(403, view_message("거절", "돈이 드는 작업은 관리자가 시작한다", "/jobs"))
+                        return self._send(403, view_message("거절", "돈이 드는 작업은 관리자만 시작할 수 있습니다.", "/jobs"))
                     if not j.get("no_llm"):  # 기다리는 사이 남은 돈이 줄었을 수 있다: 지금 남은 돈 · 줄 선 작업으로 다시 잰다
                         from pipeline import estimate as est_mod
                         xs = {y["id"]: y for y in app.inputs.all()}
@@ -5987,22 +5968,22 @@ class Handler(BaseHTTPRequestHandler):
                             return self._send(402, view_message("시작하지 않음", now_est["why"], f"/job/{n}"))
                     app.jobs.approve(n, s.alias)
                     app.changes.add(s.alias, "작업 시작(승인)", "", j["title"], job=n)
-                    s.flash = (f"작업 {n}({j['title']})을 시작했다(차례가 오면 돈다)", f"/job/{n}", "작업 기록")
+                    s.flash = (f"작업 {n}({j['title']})을 승인했습니다. 차례가 오면 진행됩니다.", f"/job/{n}", "작업 기록")
                 else:
                     if j["title"] == self.REBUILD_TITLE and not is_admin(s.alias):  # 여러 사람의 판정을 모은 작업
-                        return self._send(403, view_message("거절", "판정 반영은 여러 사람의 판정을 모은 작업이라 관리자만 취소한다", "/jobs"))
+                        return self._send(403, view_message("거절", "판정 반영은 여러 사람의 판정을 모은 작업이라 관리자만 취소할 수 있습니다.", "/jobs"))
                     if j["by"] != s.alias and not is_admin(s.alias):
-                        return self._send(403, view_message("거절", "넣은 사람이나 관리자만 취소한다", "/jobs"))
+                        return self._send(403, view_message("거절", "넣은 사람이나 관리자만 취소할 수 있습니다.", "/jobs"))
                     app.jobs.cancel(n, s.alias)
                     app.changes.add(s.alias, "작업 취소", "", j["title"], job=n)
-                    s.flash = (f"작업 {n}({j['title']})을 취소했다", f"/job/{n}", "작업 기록")   # v0.8.2
+                    s.flash = (f"작업 {n}({j['title']})을 취소했습니다.", f"/job/{n}", "작업 기록")   # v0.8.2
             except ValueError as e:
                 return self._send(409, view_message("작업", str(e), "/jobs"))
             back = safe_next(form.get("back", ""))
             return self._redirect(back if re.fullmatch(r"/input/[A-Za-z0-9-]+", back) else "/jobs")
         if path in ("/jobs/all", "/jobs/rebuild"):
             if not is_admin(s.alias):
-                return self._send(403, view_message("거절", "관리자만 한다", "/jobs"))
+                return self._send(403, view_message("거절", "관리자만 할 수 있습니다.", "/jobs"))
             if path == "/jobs/rebuild":
                 n = self._submit_run(s, None, "5단계만 다시 짓기", [["stage", "5"]], True, None)
             else:
@@ -6012,7 +5993,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not est["allowed"]:
                     return self._send(402, view_message("분석하지 않음", est["why"], "/jobs"))
                 n = app.jobs.submit("모든 자료 다시 분석", [["all"]], s.alias, [y["id"] for y in xs], est, False, True)
-                s.flash = (f"{josa(f'작업 {n}', '을/를')} 넣었다", f"/job/{n}")
+                s.flash = (f"{josa(f'작업 {n}', '을/를')} 넣었습니다", f"/job/{n}")
             app.changes.add(s.alias, "작업 넣음", "", app.jobs.get(n)["title"], job=n)
             return self._redirect(f"/job/{n}")
         return False
@@ -6022,12 +6003,12 @@ class Handler(BaseHTTPRequestHandler):
         lt = _req.cookies.get(LOGIN_COOKIE, "")
         if not lt or not auth.same(lt, form.get("lt", "")):  # 로그인 화면에서 온 요청인지(로그인 CSRF 막기)
             lt = secrets.token_urlsafe(24)
-            return self._send(400, view_login("로그인 화면이 오래됐다. 키를 다시 넣는다.", nxt, lt),
+            return self._send(400, view_login("로그인 화면이 오래됐습니다. 키를 다시 넣으세요.", nxt, lt),
                               cookie=self._cookie(LOGIN_COOKIE, lt))
         s = _req.app.auth.login(form.get("key", ""))  # 틀리면 1초쯤 늦춘다
         if s is None:
             self._note("로그인 실패")  # 별칭 · 키는 남기지 않는다
-            return self._send(401, view_login("키가 맞지 않다.", nxt, lt))
+            return self._send(401, view_login("키가 맞지 않습니다.", nxt, lt))
         self._note(f"로그인: {s.alias}")
         return self._redirect(nxt, cookie=self._cookie(SID_COOKIE, s.sid))
 

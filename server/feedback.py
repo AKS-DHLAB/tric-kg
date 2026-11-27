@@ -36,9 +36,9 @@ class FeedbackError(Exception):
 def clean_text(text: str) -> str:
     text = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     if not text:
-        raise FeedbackError(400, "글이 비었다")
+        raise FeedbackError(400, "글이 비어 있습니다")
     if len(text) > MAX_TEXT:
-        raise FeedbackError(400, f"글은 {MAX_TEXT}자까지")
+        raise FeedbackError(400, f"글은 {MAX_TEXT}자까지 쓸 수 있습니다")
     return text
 
 
@@ -145,11 +145,11 @@ class Store:
         def make(items):
             it = items.get(n)
             if it is None:
-                raise FeedbackError(404, f"{josa(f'건의 #{n}', '이/가')} 없다")
+                raise FeedbackError(404, f"{josa(f'건의 #{n}', '이/가')} 없습니다")
             if it["by"] != alias:
-                raise FeedbackError(403, "쓴 사람만 고칠 수 있다")
+                raise FeedbackError(403, "쓴 사람만 고칠 수 있습니다")
             if it["text"] == text:
-                raise FeedbackError(400, "바뀐 것이 없다")
+                raise FeedbackError(400, "바뀐 것이 없습니다")
             return {"ev": "edit", "id": n, "by": alias, "text": text}
 
         self._append(make)
@@ -157,16 +157,16 @@ class Store:
 
     def set_status(self, n: int, alias: str, status: str, admins: list[str]) -> None:
         if alias not in admins:
-            raise FeedbackError(403, "상태는 관리자만 바꾼다")
+            raise FeedbackError(403, "상태는 관리자만 바꿀 수 있습니다")
         if status not in STATUSES:
-            raise FeedbackError(400, f"모르는 상태다: {status}")
+            raise FeedbackError(400, f"알 수 없는 상태: {status}")
 
         def make(items):
             it = items.get(n)
             if it is None:
-                raise FeedbackError(404, f"{josa(f'건의 #{n}', '이/가')} 없다")
+                raise FeedbackError(404, f"{josa(f'건의 #{n}', '이/가')} 없습니다")
             if it["status"] == status:
-                raise FeedbackError(400, "이미 그 상태다")
+                raise FeedbackError(400, "이미 그 상태입니다")
             return {"ev": "status", "id": n, "by": alias, "from": it["status"], "to": status}
 
         self._append(make)

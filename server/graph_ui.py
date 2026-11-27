@@ -115,16 +115,15 @@ def view() -> bytes:
     data = payload()
     js = lambda v: json.dumps(v, ensure_ascii=False).replace("</", "<\\/")  # noqa: E731
     n_know = sum(1 for n in data["nodes"] if not n["media"])
-    head = ("<h1>지식그래프 시각화</h1><p class='muted'>지금의 지식그래프 전체를 그린 것이다"
-            f"(<a href='{U('/graph')}'>한눈에</a>와 같은 그래프). 점이 노드, 선이 관계다. 노드를 누르면 오른쪽에 그 노드와 관계가 나오고, "
-            "두 번 누르면 그 이웃만 남는다. 끌어서 옮기고, 휠 · 두 손가락으로 확대한다. 오른쪽의 「장면」에서 장면을 고르면 그 장면의 덩어리만 남고, "
-            "둘 이상 고르면 함께 드는 노드에 주황 테두리가 생긴다. 읽기만 하는 화면이라 무엇을 눌러도 그래프는 바뀌지 않는다.</p>")
+    head = ("<h1>지식그래프 시각화</h1><p class='muted'>지금의 지식그래프 전체입니다"
+            f"(<a href='{U('/graph')}'>한눈에</a>와 같은 그래프). 노드를 두 번 누르면 그 이웃만 남습니다. "
+            "여기서 무엇을 눌러도 저장된 그래프는 바뀌지 않습니다.</p>")
     n_pend = sum(1 for e in data["edges"] if e["pend"])
     if n_pend:
-        head += (f"<p class='note small'>점선 관계 {n_pend}개는 판정을 화면에는 보였지만 그래프 파일(내려받기 · SPARQL)에는 아직 들지 않았다. "
-                 "판정 반영 작업이 곧 넣는다.</p>")
+        head += (f"<p class='note small'>점선 관계 {n_pend}개는 판정이 그래프 파일(내려받기, SPARQL)에 아직 반영되지 않았습니다. "
+                 "곧 자동으로 반영됩니다.</p>")
     if not n_know:
-        return A.page("시각화", head + "<p class='note'>아직 그래프에 노드가 없다. 등록 쪽에서 장면을 가져오고 장면 작업에서 분석하면 생긴다. "
+        return A.page("시각화", head + "<p class='note'>아직 그래프에 노드가 없습니다. 등록에서 장면을 가져와 장면 작업에서 분석하면 생깁니다. "
                       f"<a href='{U('/help/sejong')}'>세종 따라 하기</a></p>")
     q = A._req.query
     first = q.get("node", "") if re.fullmatch(r"[A-Za-z0-9-]{1,40}", q.get("node", "")) else ""
@@ -146,8 +145,8 @@ def view() -> bytes:
 <div class="gv-focus" id="gv-focus" hidden></div>
 <div class="gv-main"><svg id="gv" role="img" aria-label="지식그래프 그림"></svg><aside class="gv-side" id="gv-side"></aside></div>
 </div>
-<p class="small muted">거름: 프레임은 수가 많아 처음에는 감춘다. 제안 노드(선택지 없음으로 들어온 것)는 점선 테두리, 그만 쓴 노드는 처음에 감춘다.
-네모는 매체(저작 · 씬 · 프레임), 마름모는 사료 기준, 동그라미는 지식 노드다. 동그라미의 크기는 이어진 관계의 수를 따른다.</p>
+<p class="small muted">프레임과 그만 쓴 노드는 처음에 감춰 둡니다. 제안 노드는 점선 테두리입니다.
+네모는 저작, 씬, 프레임 같은 매체이고, 마름모는 사료 기준, 동그라미는 지식 노드입니다. 동그라미가 클수록 이어진 관계가 많습니다.</p>
 <script>const G={js(data)},CFG={js(cfg)};</script>
 <script src="{U('/static/graphview.js')}"></script>"""
     return A.page("시각화", body)

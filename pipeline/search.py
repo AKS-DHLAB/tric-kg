@@ -179,13 +179,13 @@ def _dump_file(dumps_dir: Path, ds_id: str, info: dict) -> Path:
     """목록.json이 적은 파일 이름을 dumps/<id>/ 바로 안의 것으로만 받는다."""
     name = info.get("file") or ""
     if not name or "/" in name or "\\" in name or name.startswith(".") or "\x00" in name:
-        raise ValueError(f"{ds_id}: 목록.json의 파일 이름이 이상하다: {name!r}")
+        raise ValueError(f"{ds_id}: 목록.json의 파일 이름이 올바르지 않습니다: {name!r}")
     folder = (dumps_dir / ds_id).resolve()
     p = (folder / name).resolve()
     if p.parent != folder or not p.is_file():
-        raise FileNotFoundError(f"{ds_id}: 파일이 없다: {p}")
+        raise FileNotFoundError(f"{ds_id}: 파일이 없습니다: {p}")
     if p.stat().st_size > MAX_FILE_BYTES:
-        raise ValueError(f"{ds_id}: 파일이 너무 크다({p.stat().st_size} 바이트)")
+        raise ValueError(f"{ds_id}: 파일이 너무 큽니다({p.stat().st_size} 바이트)")
     return p
 
 
@@ -201,7 +201,7 @@ def _csv_rows(path: Path, enc: str, need: list[str]) -> list[dict]:
         r = csv.DictReader(f)
         missing = [c for c in need if c not in (r.fieldnames or [])]
         if missing:
-            raise ValueError(f"{path.name}: 열이 없다: {missing} (있는 열: {r.fieldnames})")
+            raise ValueError(f"{path.name}: 열이 없습니다: {missing} (있는 열: {r.fieldnames})")
         return [{k: (v or "") for k, v in row.items() if k is not None} for row in r]
 
 
@@ -209,7 +209,7 @@ def _xml_records(path: Path, tag: str) -> list[dict]:
     raw = path.read_bytes()
     head = raw[:4096].upper()
     if b"<!DOCTYPE" in head or b"<!ENTITY" in raw.upper():
-        raise ValueError(f"{path.name}: DOCTYPE · ENTITY가 든 XML은 읽지 않는다")
+        raise ValueError(f"{path.name}: DOCTYPE, ENTITY가 포함된 XML은 읽지 않습니다")
     root = ET.fromstring(raw)
     out = []
     for el in root:
@@ -525,7 +525,7 @@ def read_all(dumps_dir: Path = DUMPS) -> tuple[dict[str, list[dict]], dict[str, 
     files, info = {}, {}
     for ds in [k for k in DBS if k != "registry"]:
         if ds not in cat:
-            raise FileNotFoundError(f"목록.json에 {ds}가 없다")
+            raise FileNotFoundError(f"목록.json에 {ds}가 없습니다")
         files[ds] = _dump_file(dumps_dir, ds, cat[ds])
         info[ds] = {"label": cat[ds].get("label") or cat[ds].get("name") or ds, "file": files[ds].name,
                     "license": cat[ds].get("라이선스", ""), "encoding": _encoding(cat[ds]),
@@ -667,7 +667,7 @@ def _connect(path: Path) -> sqlite3.Connection:
     try:
         st = path.stat()
     except FileNotFoundError:
-        raise FileNotFoundError(f"색인이 없다: {path} (먼저 `uv run python -m pipeline.search index`)") from None
+        raise FileNotFoundError(f"색인이 없습니다: {path} (먼저 `uv run python -m pipeline.search index`를 실행하세요)") from None
     key = (str(path), st.st_ino, st.st_mtime_ns)
     cons = getattr(_local, "cons", None)
     if cons is None:
@@ -714,7 +714,7 @@ def resolve_db(db) -> list[str] | None:
             continue
         ids = DB_NAMES.get(p) or DB_NAMES.get(p.lower())
         if not ids:
-            raise ValueError(f"모르는 db: {p!r} (쓸 수 있는 것: {', '.join(sorted(DB_NAMES))})")
+            raise ValueError(f"모르는 db입니다: {p!r} (쓸 수 있는 것: {', '.join(sorted(DB_NAMES))})")
         out.extend(i for i in ids if i not in out)
     return out or None
 
@@ -973,7 +973,7 @@ def lookup(db: str, db_id: str, index: Path | str = INDEX_FILE) -> dict | None:
     """(db, db 안의 id) 하나. 묶인 다른 id(other_ids)로도 찾는다."""
     dbs = resolve_db(db)
     if not dbs or len(dbs) != 1:
-        raise ValueError(f"db 하나를 준다: {db!r}")
+        raise ValueError(f"db를 하나만 지정하세요: {db!r}")
     d, db_id = dbs[0], str(db_id).strip()
     if d == "registry":
         live = _live_registry()
@@ -1108,7 +1108,7 @@ def make_server(host: str = "127.0.0.1", port: int = DEFAULT_PORT,
                 index: Path | str = INDEX_FILE) -> ThreadingHTTPServer:
     """서버 객체만 짓는다(띄우지는 않음, 검사에서 port=0으로 쓴다). host가 루프백이 아니면 거절한다."""
     if not _is_loopback(host):
-        raise SystemExit(f"루프백이 아닌 host에는 띄우지 않는다: {host!r}")
+        raise SystemExit(f"루프백이 아닌 host에는 띄우지 않습니다: {host!r}")
     _connect(Path(index))  # 색인이 없으면 여기서 멈춘다
     handler = type("Handler", (_Handler,), {"index_path": Path(index)})
     cls = ThreadingHTTPServer

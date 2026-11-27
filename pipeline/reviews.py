@@ -286,19 +286,19 @@ class Reviews:
         """to: 맞는 노드로 바꾸기(v0.6.0). value는 요소가 틀림이나 차이(정체 확인의 다른 대상)여야 한다."""
         value, memo, to = (value or "").strip(), (memo or "").strip(), (to or "").strip()
         if to and (value not in (WRONG, "차이") or to == target):
-            raise ReviewError(400, "맞는 노드로 바꾸기는 요소가 틀림(정체 확인이면 다른 대상)으로, 다른 노드를 골라서 한다")
+            raise ReviewError(400, "맞는 노드로 바꾸려면 요소가 틀림(정체 확인이면 다른 대상)으로 판정하고, 다른 노드를 고르세요")
         if value not in VALUES + ("",):
-            raise ReviewError(400, f"판정 값은 {' · '.join(VALUES)} 가운데 하나다")
+            raise ReviewError(400, f"판정 값은 {', '.join(VALUES)} 가운데 하나여야 합니다")
         if relation != "ekc:depicts":
-            raise ReviewError(400, "판정은 depicts(검수 항목)에만 단다")
+            raise ReviewError(400, "판정은 depicts(검수 항목)에만 달 수 있습니다")
         if value == "차이" and not memo:
-            raise ReviewError(400, "차이(정체 확인이면 다른 대상) 판정에는 무엇이 다른지 메모를 꼭 적는다")
+            raise ReviewError(400, "차이(정체 확인이면 다른 대상) 판정에는 무엇이 다른지 메모를 꼭 적어 주세요")
         if value == WRONG and not memo:
-            raise ReviewError(400, "요소가 틀림 판정에는 화면의 것이 무엇으로 보이는지 메모를 꼭 적는다")
+            raise ReviewError(400, "요소가 틀림 판정에는 화면의 것이 무엇으로 보이는지 메모를 꼭 적어 주세요")
         if value == SHOULD_NOT and not memo:
-            raise ReviewError(400, "없어야 함 판정에는 무엇에 비추어(사료 · 규범 · 시기) 있으면 안 되는지 메모를 꼭 적는다")
+            raise ReviewError(400, "없어야 함 판정에는 어느 사료, 규범, 시기에 어긋나는지 메모를 꼭 적어 주세요")
         if len(memo) > MEMO_MAX:
-            raise ReviewError(400, f"메모는 {MEMO_MAX}자까지")
+            raise ReviewError(400, f"메모는 {MEMO_MAX}자까지 적을 수 있습니다")
         row = {"ev": "judge", "t": iso(self.clock()), "by": by, "input": input_id, "source": source,
                "relation": relation, "target": target, "value": value, "memo": memo}
         if to:
@@ -308,9 +308,9 @@ class Reviews:
     def pick_evidence(self, by: str, node: str, value: str | None, memo: str = "") -> dict:
         memo = (memo or "").strip()
         if len(memo) > MEMO_MAX:
-            raise ReviewError(400, f"메모는 {MEMO_MAX}자까지")
+            raise ReviewError(400, f"메모는 {MEMO_MAX}자까지 적을 수 있습니다")
         if value is not None and value and not value.startswith(("http://", "https://")):
-            raise ReviewError(400, "근거는 후보의 주소 가운데서 고른다")
+            raise ReviewError(400, "근거는 후보의 주소 가운데서 고르세요")
         return self._append({"ev": "evidence", "t": iso(self.clock()), "by": by, "node": node, "value": value,
                              "memo": memo})
 
@@ -318,10 +318,10 @@ class Reviews:
         """사람이 찾은 AKS 레코드를 노드에 붙인다. rec: url · db · headword · hanja · excerpt · headword_same(서버가 열어 본 것)."""
         memo = (memo or "").strip()
         if len(memo) > MEMO_MAX:
-            raise ReviewError(400, f"메모는 {MEMO_MAX}자까지")
+            raise ReviewError(400, f"메모는 {MEMO_MAX}자까지 적을 수 있습니다")
         url = (rec.get("url") or "").strip()
         if not url.startswith(("http://", "https://")) or len(url) > 500:
-            raise ReviewError(400, "붙일 주소가 http(s) 주소가 아니다")
+            raise ReviewError(400, "붙일 주소가 http(s) 주소가 아닙니다")
         return self._append({"ev": "attach", "t": iso(self.clock()), "by": by, "node": node, "url": url,
                              "db": str(rec.get("db") or ""), "headword": str(rec.get("headword") or "")[:200],
                              "hanja": str(rec.get("hanja") or "")[:200], "excerpt": str(rec.get("excerpt") or "")[:600],
@@ -335,7 +335,7 @@ class Reviews:
         """찾아봤으나 없음(True) · 다시 엶(False)."""
         memo = (memo or "").strip()
         if len(memo) > MEMO_MAX:
-            raise ReviewError(400, f"메모는 {MEMO_MAX}자까지")
+            raise ReviewError(400, f"메모는 {MEMO_MAX}자까지 적을 수 있습니다")
         return self._append({"ev": "closed", "t": iso(self.clock()), "by": by, "node": node, "value": bool(value), "memo": memo})
 
     def compare(self, by: str, input_id: str, exemplar: str, row: str, value: str, memo: str = "") -> dict:
@@ -343,10 +343,10 @@ class Reviews:
         value가 빈 글이면 지우기. 차이는 메모가 있어야 한다."""
         allowed = COMPARE_LAYOUT if row == "layout" else COMPARE_MISSING
         if value and value not in allowed:
-            raise ReviewError(400, f"이 줄에서 고를 수 있는 값이 아니다: {value}")
+            raise ReviewError(400, f"이 줄에서 고를 수 있는 값이 아닙니다: {value}")
         memo = (memo or "").strip()[:MEMO_MAX]
         if value == "차이" and not memo:
-            raise ReviewError(400, "차이는 무엇이 다른지 메모를 적는다")
+            raise ReviewError(400, "차이는 무엇이 다른지 메모를 적어 주세요")
         return self._append({"ev": "compare", "t": iso(self.clock()), "by": by, "input": input_id, "exemplar": exemplar,
                              "row": row, "value": value, "memo": memo})
 

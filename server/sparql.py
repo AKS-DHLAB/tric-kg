@@ -27,12 +27,12 @@ def _strip_literals(q: str) -> str:
 def check(query: str) -> str | None:
     """막을 질의면 까닭을, 받을 질의면 None을 돌려준다."""
     if not query.strip():
-        return "질의가 비어 있다"
+        return "질의가 비어 있습니다"
     if len(query) > 20_000:
-        return "질의가 너무 길다(2만 자까지)"
+        return "질의가 너무 깁니다(2만 자까지)"
     m = FORBIDDEN.search(_strip_literals(query))
     if m:
-        return f"이 서버는 조회만 받는다. 쓸 수 없는 낱말: {m.group(1).upper()}(고치는 질의 · 바깥 그래프를 부르는 질의를 막음)"
+        return f"조회 질의만 받습니다. 쓸 수 없는 키워드: {m.group(1).upper()}(데이터를 고치거나 외부 그래프를 부르는 질의는 막습니다)"
     return None
 
 
@@ -65,7 +65,7 @@ def _has_service(node) -> bool:
 
 
 def _no_service(*_a, **_k):
-    raise ValueError("SERVICE(바깥을 부르는 질의)는 막는다")
+    raise ValueError("SERVICE(외부를 부르는 질의)는 막습니다")
 
 
 def _worker(query: str, max_rows: int, conn) -> None:
@@ -85,13 +85,13 @@ def _worker(query: str, max_rows: int, conn) -> None:
         q = prepareQuery(query, initNs=dict(PREFIXES))
         name = q.algebra.name
         if name not in ("SelectQuery", "AskQuery", "ConstructQuery", "DescribeQuery"):
-            conn.send({"error": f"조회 질의만 받는다({name})"})
+            conn.send({"error": f"조회 질의만 받습니다({name})"})
             return
         if _has_service(q.algebra):
-            conn.send({"error": "이 서버는 조회만 받는다. 쓸 수 없는 낱말: SERVICE(바깥을 부르는 질의를 막음)"})
+            conn.send({"error": "조회 질의만 받습니다. 쓸 수 없는 낱말: SERVICE(바깥을 부르는 질의는 막습니다)"})
             return
         if q.algebra.get("datasetClause"):
-            conn.send({"error": "이 서버는 조회만 받는다. 쓸 수 없는 낱말: FROM(바깥 그래프를 부르는 질의를 막음)"})
+            conn.send({"error": "조회 질의만 받습니다. 쓸 수 없는 낱말: FROM(바깥 그래프를 부르는 질의는 막습니다)"})
             return
         g = rdflib.Graph()
         # 그림의 상대 주소(images/…, v0.6.0)는 웹 주소에 붙여 푼다: 웹이 그 주소로 그림을 보인다(서버의 파일 경로가 드러나지 않게)
@@ -122,7 +122,7 @@ def _worker(query: str, max_rows: int, conn) -> None:
             rows.append([_term(x) for x in row])
         conn.send({"type": "select", "vars": vars_, "rows": rows, "truncated": truncated})
     except MemoryError:
-        conn.send({"error": "메모리 한도를 넘어 멈췄다(결과가 너무 크다. 조인 변수를 확인하거나 LIMIT을 둔다)"})
+        conn.send({"error": "메모리 한도를 넘어 멈췄습니다. 결과가 너무 크니 조인 변수를 확인하거나 LIMIT을 두세요."})
     except Exception as e:  # noqa: BLE001 - 질의 오류를 그대로 보인다(질의를 고치는 데 쓴다)
         conn.send({"error": f"{type(e).__name__}: {str(e).replace(str(OUT), 'out')}"})
     finally:
@@ -150,11 +150,11 @@ def run(query: str) -> dict:
     if why:
         return {"error": why}
     if not (OUT / "kg.ttl").exists():
-        return {"error": "그래프(out/kg.ttl)가 아직 없다. 장면을 하나 분석하면 생긴다"}
+        return {"error": "그래프가 아직 없습니다. 장면을 하나 분석하면 생깁니다."}
     c = config()["server"]
     timeout = float(c.get("sparql_timeout_sec", 10))
     if not _SLOTS.acquire(timeout=timeout):
-        return {"error": "다른 질의가 도는 중이라 받지 못했다. 잠시 뒤 다시 한다"}
+        return {"error": "다른 질의가 도는 중이라 받지 못했습니다. 잠시 뒤 다시 하세요."}
     try:
         return _run(query, c, timeout)
     finally:
@@ -171,9 +171,9 @@ def _run(query: str, c: dict, timeout: float) -> dict:
         try:
             res = parent.recv()
         except EOFError:
-            res = {"error": "질의 프로세스가 답 없이 끝났다"}
+            res = {"error": "질의가 답 없이 끝났습니다"}
     else:
-        res = {"error": f"시간 한도({timeout:g}초)를 넘어 멈췄다"}
+        res = {"error": f"시간 한도({timeout:g}초)를 넘어 멈췄습니다"}
     if p.is_alive():
         p.kill()
     p.join(1)
@@ -192,10 +192,10 @@ REL_LABEL = {"depicts": "묘사 depicts", "wears": "입음 wears", "participates
 
 QUESTIONS = [
     {"id": "exemplar-draw", "group": "exemplar", "title": "이 사료 기준을 그리려면", "slot": "사료 기준", "sample": "",
-     "ask": "「{t}」{을/를} 그리려면 무엇을 따르고, 어느 재현 장면을 참고하고, 무엇은 쓰면 안 되나?",
+     "ask": "{t}{을/를} 그리려면 무엇을 따르고, 어느 재현 장면을 참고하고, 무엇은 쓰면 안 되나?",
      "rels": ["type", "happenedAt", "participatesIn", "reenacts", "depicts"], "extra": ["판정", "확신도"],
-     "note": "사료가 말하는 것(일의 유형 · 장소 · 사람, 확신도와 함께)과, 이 사료 기준에 이어진 재현 장면에서 판정이 일치인 요소(참고할 것)와 "
-             "없어야 함 · 차이인 요소(쓰면 안 되는 것)를 한 표에 둔다. 중간보고에서 보일 물음의 끝이다.",
+     "note": "사료가 말하는 일의 유형, 장소, 사람을 확신도와 함께 보이고, 이어진 재현 장면에서 일치로 판정된 요소(참고할 것)와 "
+             "없어야 함이나 차이로 판정된 요소(쓰면 안 되는 것)를 한 표에 모읍니다.",
      "query": """# 사료 기준 -> 사료가 말하는 것 + 이어진 재현(tric:reenacts)의 판정
 SELECT ?what ?value ?conf ?scene ?judge (SAMPLE(?f) AS ?frame) WHERE {
   ?ex rdfs:label "{{T}}"@ko ; tric:subclass "모범 예시" .
@@ -225,8 +225,8 @@ GROUP BY ?what ?value ?conf ?scene ?judge
 ORDER BY ?what ?value"""},
     {"id": "place-events", "group": "exemplar", "title": "이 곳(아래 포함)에서 있었던 일과 그 재현", "slot": "장소", "sample": "창경궁",
      "ask": "{t}(그 안의 전각 포함)에서 있었던 일(사료 기준)과 그 재현 장면은?", "rels": ["within", "happenedAt", "reenacts"], "extra": ["확신도"],
-     "note": "공간 계층(tric:within)을 아래로 내려가며(경로 tric:within*) 그 안에서 있었던 사료 기준을 찾고, 이어진 재현 장면을 붙인다. "
-             "장소 후보(확신도 추정)도 함께 나온다.",
+     "note": "장소 계층(tric:within)을 따라 아래로 내려가며 그 안에서 있었던 사료 기준을 찾고, 이어진 재현 장면을 붙입니다. "
+             "확신도가 추정인 장소 후보도 함께 나옵니다.",
      "query": """SELECT ?place ?conf ?exemplar ?scene WHERE {
   ?top rdfs:label "{{T}}"@ko .
   ?p tric:within* ?top .
@@ -239,8 +239,8 @@ ORDER BY ?what ?value"""},
 ORDER BY ?exemplar ?place"""},
     {"id": "should-not", "group": "exemplar", "title": "없어야 함 · 차이로 판정된 것(작품별)", "slot": "", "sample": "",
      "ask": "재현에서 없어야 함 · 차이로 판정된 요소는 작품마다 무엇인가?", "rels": ["depicts", "hasPart"], "extra": ["판정"],
-     "note": "사람이 단 판정만 센다. 없어야 함은 요소는 맞게 봤으나 그 장면(때 · 일 · 자리)에 있으면 안 되는 것이고, "
-             "차이는 요소가 근거와 다르게 재현된 것이다.",
+     "note": "사람이 단 판정만 셉니다. 없어야 함은 요소는 맞게 봤으나 그 장면의 시기, 장소, 상황에 맞지 않는 것이고, "
+             "차이는 요소가 근거와 다르게 재현된 것입니다.",
      "query": """SELECT ?work ?scene ?item ?judge WHERE {
   ?st a tric:ReviewItem ; tric:subject ?scene ; tric:object ?i ; tric:judgement ?judge .
   FILTER (?judge IN ("없어야 함", "차이"))
@@ -250,8 +250,8 @@ ORDER BY ?exemplar ?place"""},
 ORDER BY ?work ?scene ?judge"""},
     {"id": "period-off", "group": "exemplar", "title": "시기가 어긋난 요소", "slot": "", "sample": "",
      "ask": "장면의 극 중 시기가 요소의 사용 시기 밖인 것은?", "rels": ["depicts"], "extra": ["시기"],
-     "note": "씬 노드의 시기(극 중 시기, 이어진 사료 기준의 연도가 기본값)와 요소 노드의 사용 시기(사람이 적음)를 해 단위로 비교해 겹치는 해가 없는 것을 낸다. "
-             "없어야 함의 후보다(판정은 사람 몫).",
+     "note": "장면의 극 중 시기와 요소의 사용 시기를 해 단위로 비교해 겹치는 해가 없는 것을 보여 줍니다. "
+             "없어야 함의 후보이며, 판정은 사람이 합니다.",
      "query": """SELECT ?scene ?scenePeriod ?item ?usePeriod WHERE {
   ?scene ekc:depicts ?i ; tric:period ?scenePeriod .
   ?i tric:period ?usePeriod ; rdfs:label ?item .
@@ -264,8 +264,7 @@ ORDER BY ?work ?scene ?judge"""},
 ORDER BY ?scene ?item"""},
     {"id": "ritual-wear", "group": "draw", "title": "이 의례에서 누가 무엇을 입나, 그 근거는", "slot": "의례", "sample": "교배례",
      "ask": "{t} 장면에 나온 신분들은 무엇을 입고 쓰나, 그 근거 레코드는?", "rels": ["depicts", "depicts"], "extra": ["입은 신분", "색"],
-     "note": "관계를 여러 번 건너는 물음이다: 의례 ← 묘사 ← 씬 → 묘사 → 복식 · 물품 → 입은 신분 → 근거 레코드. "
-             "표 하나로는 하기 어렵고 그래프라서 한 번에 묻는다.",
+     "note": "의례 ← 묘사 ← 씬 → 묘사 → 복식 · 물품 → 입은 신분 → 근거 레코드로 관계를 여러 번 건너는 물음입니다.",
      "query": """# 의례 -> 그 의례를 묘사한 씬 -> 그 씬의 복식 · 물품 -> 그것을 입거나 쓴 신분 -> AKS 근거 레코드
 SELECT ?scene ?status ?item ?kind (GROUP_CONCAT(DISTINCT ?c; separator=" · ") AS ?colors) ?record (SAMPLE(?f) AS ?frame) WHERE {
   ?ritual rdfs:label "{{T}}"@ko .
@@ -281,8 +280,8 @@ GROUP BY ?scene ?status ?item ?kind ?record
 ORDER BY ?scene ?status ?item"""},
     {"id": "status-wear", "group": "draw", "title": "이 신분은 무엇을 입고 쓰나", "slot": "신분", "sample": "신부",
      "ask": "{t}{은/는} 무엇을 입고 쓰나?", "rels": ["depicts", "wears"], "extra": ["입은 신분", "색"],
-     "note": "장면에서 본 것(씬의 묘사에 달린 '입은 신분' 칸)과 규범이 말하는 것(근거 자료에서 읽은 입음 wears)을 한 표에 나란히 둔다. "
-             "seenInScenes가 0이고 norm만 있으면 근거는 말하지만 아직 장면에서 보지 못한 것이다.",
+     "note": "장면에서 본 것(‘입은 신분’ 칸)과 근거 자료가 말하는 규범(입음 wears)을 한 표에 나란히 둡니다. "
+             "seenInScenes가 0이고 norm만 있으면 근거에는 있지만 아직 장면에서 보지 못한 것입니다.",
      "query": """# 장면에서 본 것(tric:wornBy)과 규범(ekc:wears)을 요소마다 한 줄에
 SELECT ?item ?kind (COUNT(DISTINCT ?scene) AS ?seenInScenes) (GROUP_CONCAT(DISTINCT ?c; separator=" · ") AS ?colors)
        (SAMPLE(?nq) AS ?norm) ?record (SAMPLE(?f) AS ?frame) WHERE {
@@ -306,7 +305,7 @@ GROUP BY ?item ?kind ?record
 ORDER BY DESC(?seenInScenes) ?item"""},
     {"id": "ritual-items", "group": "draw", "title": "이 의례 장면에는 무엇이 나오나", "slot": "의례", "sample": "교배례",
      "ask": "{t} 장면에는 무엇이 나오나?", "rels": ["depicts", "depicts"], "extra": ["색"],
-     "note": "그 의례를 묘사한 씬들에 함께 나온 사람 · 복식 · 물품 · 장소를 종류별로 모은다. 여러 씬에 나올수록 그 의례에 늘 있는 것이다.",
+     "note": "그 의례를 묘사한 씬들에 함께 나온 사람, 복식, 물품, 장소를 종류별로 모읍니다. 여러 씬에 나올수록 그 의례에 자주 나오는 것입니다.",
      "query": """# 그 의례를 묘사한 씬들이 함께 묘사한 요소
 SELECT ?item ?kind (COUNT(DISTINCT ?scene) AS ?scenes) (GROUP_CONCAT(DISTINCT ?c; separator=" · ") AS ?colors) (SAMPLE(?f) AS ?frame) WHERE {
   ?ritual rdfs:label "{{T}}"@ko .
@@ -322,7 +321,7 @@ GROUP BY ?item ?kind ?class
 ORDER BY ?class ?kind DESC(?scenes) ?item"""},
     {"id": "item-look", "group": "draw", "title": "이 물건은 어떤 색으로, 누가, 어느 장면에", "slot": "요소", "sample": "활옷",
      "ask": "{t}{은/는} 어떤 색으로, 누가 입거나 쓰고, 어느 장면에 나오나?", "rels": ["depicts", "hasPart"], "extra": ["입은 신분", "색"],
-     "note": "요소 하나가 나온 씬마다 색 · 입은 신분 · LLM이 화면에서 본 것 · 프레임을 보인다.",
+     "note": "요소 하나가 나온 씬마다 색, 입은 신분, LLM이 화면에서 본 것, 프레임을 보여 줍니다.",
      "query": """# 요소 하나가 나온 씬마다: 저작 · 색 · 입은 신분 · 관찰 · 프레임
 SELECT ?scene ?work (GROUP_CONCAT(DISTINCT ?c; separator=" · ") AS ?colors) (GROUP_CONCAT(DISTINCT ?wl; separator=" · ") AS ?wornBy)
        ?observation (SAMPLE(?f) AS ?frame) WHERE {
@@ -340,7 +339,7 @@ GROUP BY ?scene ?work ?observation
 ORDER BY ?work ?scene"""},
     {"id": "find-video", "group": "draw", "title": "참고할 영상 장면 찾기", "slot": "요소", "sample": "활옷",
      "ask": "{t}{이/가} 나오는 영상은 어디의 몇 분 몇 초인가?", "rels": ["depicts", "hasPart", "hasPart"], "extra": [],
-     "note": "요소 -> 그것을 묘사한 씬 -> 그 씬의 프레임(타임코드) -> 저작(영상 주소). 영상 주소가 유튜브면 그 시각으로 바로 여는 링크가 된다.",
+     "note": "요소를 묘사한 씬의 프레임 타임코드와 그 영상의 주소를 보여 줍니다. 유튜브 영상이면 그 시각으로 바로 여는 링크가 됩니다.",
      "query": """# 요소가 보이는 프레임의 타임코드와 그 영상의 주소
 SELECT ?work ?video ?timecode ?frame ?scene WHERE {
   ?item rdfs:label "{{T}}"@ko .
@@ -352,7 +351,7 @@ SELECT ?work ?video ?timecode ?frame ?scene WHERE {
 ORDER BY ?work ?timecode"""},
     {"id": "ritual-order", "group": "draw", "title": "의례의 차례와 참여하는 사람", "slot": "", "sample": "",
      "ask": "의례는 어떤 차례로 이어지고, 누가 참여하나?", "rels": ["isNextInSequence", "participatesIn"], "extra": [], "norm": True,
-     "note": "근거 자료(글 · 반차도 덤프)에서 읽어 온 규범 관계다. 씬에서는 규범 관계를 만들지 않는다.",
+     "note": "근거 자료(글, 반차도)에서 읽어 온 규범 관계입니다. 장면에서는 규범 관계를 만들지 않습니다.",
      "query": """# 다음 차례(edm:isNextInSequence: A가 B 다음) · 참여(ekc:participatesIn)와 그 근거가 된 글귀
 SELECT ?a ?relation ?b ?quote ?source WHERE {
   ?st a tric:Statement ; tric:predicate ?relation ; tric:subject ?a ; tric:object ?b .
@@ -363,7 +362,7 @@ SELECT ?a ?relation ?b ?quote ?source WHERE {
 ORDER BY ?relation ?a"""},
     {"id": "goes-with", "group": "draw", "title": "함께 놓이는 것", "slot": "", "sample": "",
      "ask": "무엇과 무엇이 함께 놓이거나 짝을 이루나?", "rels": ["goesWith"], "extra": ["속한 것"], "norm": True,
-     "note": "근거가 말하는 짝(함께 놓임 goesWith)과, 장면에서 본 '속한 것'(예: 초례상에 놓인 것)을 함께 보인다.",
+     "note": "근거가 말하는 짝(함께 놓임 goesWith)과 장면에서 본 ‘속한 것’(예: 초례상에 놓인 것)을 함께 보여 줍니다.",
      "query": """# 규범: ekc:goesWith · 장면에서 본 것: depicts의 '속한 것' 칸(tric:partOfInScene)
 SELECT ?a ?how ?b ?quote ?scene WHERE {
   {
@@ -379,7 +378,7 @@ SELECT ?a ?how ?b ?quote ?scene WHERE {
 ORDER BY ?how ?b ?a"""},
     {"id": "evidence", "group": "check", "title": "근거가 있는 요소와 없는 요소", "slot": "", "sample": "",
      "ask": "어느 요소에 AKS 근거가 있고, 어느 요소에 없나?", "rels": ["depicts"], "extra": [],
-     "note": "근거가 없는 것이 위에 온다. evidenceStatus가 '사람 확인'이면 사람이 근거를 고르거나 붙인 것이다.",
+     "note": "근거가 없는 것이 위에 옵니다. evidenceStatus가 ‘사람 확인’이면 사람이 근거를 고르거나 붙인 것입니다.",
      "query": """# 씬이 묘사한 요소마다 AKS 레코드가 있는가(없는 것을 앞에, 여러 씬에 나오는 것을 앞에)
 SELECT ?item ?kind ?status (COUNT(DISTINCT ?scene) AS ?scenes) ?db ?record ?evidenceStatus WHERE {
   ?scene ekc:depicts ?item .
@@ -391,7 +390,7 @@ GROUP BY ?item ?kind ?status ?db ?record ?evidenceStatus
 ORDER BY BOUND(?record) DESC(?scenes) ?kind"""},
     {"id": "missing", "group": "check", "title": "재현물이 놓친 것", "slot": "", "sample": "",
      "ask": "의례 장면에 있어야 하는데 보이지 않는 것은?", "rels": ["depicts"], "extra": ["누락"],
-     "note": "LLM이 의례를 알아보며 '있어야 하는데 화면에 보이지 않는다'고 적은 것(누락 칸)이다. 사람이 검수에서 가린다.",
+     "note": "LLM이 의례를 알아보며 있어야 하는데 화면에 보이지 않는다고 적은 것(누락 칸)입니다. 사람이 검수에서 가립니다.",
      "query": """# 의례를 묘사한 검수 항목에 달린 누락(tric:missing)
 SELECT ?scene ?ritual ?missing ?judgement (SAMPLE(?f) AS ?frame) WHERE {
   ?st a tric:ReviewItem ; tric:subject ?scene ; tric:object ?ritual ; tric:missing ?missing .
@@ -402,7 +401,7 @@ GROUP BY ?scene ?ritual ?missing ?judgement
 ORDER BY ?scene ?ritual"""},
     {"id": "shared", "group": "check", "title": "여러 작품에 공통으로 나오는 요소", "slot": "", "sample": "",
      "ask": "서로 다른 작품에 공통으로 나오는 요소는?", "rels": ["depicts", "hasPart"], "extra": [],
-     "note": "재현 행사와 사극처럼 성격이 다른 작품에 함께 나오는 요소일수록 그 주제에 꼭 있는 것이다.",
+     "note": "재현 행사와 사극처럼 성격이 다른 작품에 함께 나오는 요소일수록 그 주제에 두루 나오는 것입니다.",
      "query": """# 둘 이상의 저작에서 묘사된 정식 노드(저작이 많은 것을 앞에)
 SELECT ?item ?kind (COUNT(DISTINCT ?w) AS ?works) (COUNT(DISTINCT ?scene) AS ?scenes)
        (GROUP_CONCAT(DISTINCT STR(?topic); separator=", ") AS ?topics) WHERE {
@@ -416,7 +415,7 @@ HAVING (COUNT(DISTINCT ?w) > 1)
 ORDER BY DESC(?works) DESC(?scenes) ?item"""},
     {"id": "verified", "group": "check", "title": "사람이 검수를 마친 것만", "slot": "", "sample": "",
      "ask": "사람이 판정을 마친 항목은?", "rels": ["depicts"], "extra": ["판정"],
-     "note": "검증이 인간 확인 · 인간 수정인 검수 항목만. 판정은 저장한 뒤 '판정 반영' 작업이 끝나면 여기에 든다.",
+     "note": "검증이 인간 확인이나 인간 수정인 검수 항목만 보여 줍니다. 판정은 저장한 뒤 그래프 파일에 반영되면 여기에 나옵니다.",
      "query": """# 사람이 판정한 검수 항목(검증 = 인간 확인 · 인간 수정)과 그 판정 · 근거
 SELECT ?scene ?item ?kind ?judgement ?verification ?record (SAMPLE(?f) AS ?frame) WHERE {
   ?st a tric:ReviewItem ; tric:subject ?scene ; tric:object ?item ; tric:verification ?verification ; tric:judgement ?judgement .
@@ -428,11 +427,11 @@ SELECT ?scene ?item ?kind ?judgement ?verification ?record (SAMPLE(?f) AS ?frame
 GROUP BY ?scene ?item ?kind ?judgement ?verification ?record
 ORDER BY ?scene ?item"""},
     {"id": "scene-graph", "group": "graph", "title": "이 장면의 그래프", "slot": "장면", "sample": "W01-K01",
-     "ask": "장면 {t}에 든 관계와 그 두 끝은?", "rels": ["hasPart", "depicts"], "extra": ["층", "판정"],
-     "note": "장면 덩어리(v0.8.3): 그 장면이 말한 관계(묘사 · 사람이 아는 정보 · 재현 잇기 · 매체 구조)와, 규범 · 장소 계층 · 사료 기준의 "
-             "관계 가운데 두 끝이 모두 그 장면에 드는 것. 관계마다 단 tric:inScene으로 거른다. 덩어리끼리는 노드를 함께 쓴다"
-             "(같은 노드가 다른 장면의 덩어리에도 든다). 시각화의 장면 거름 · 내려받기의 장면별/과 같은 덩어리다.",
-     "query": """# 장면 덩어리: tric:inScene이 이 장면인 관계(Statement)와 두 끝
+     "ask": "장면 {t}에 포함된 관계와 양쪽 노드는?", "rels": ["hasPart", "depicts"], "extra": ["층", "판정"],
+     "note": "그 장면에서 나온 관계와, 규범, 장소 계층, 사료 기준의 관계 가운데 "
+             "양쪽 노드가 모두 그 장면에 포함된 것을 보여 줍니다. 관계마다 붙은 tric:inScene으로 거릅니다. 같은 노드가 여러 장면에 포함될 수 있습니다. "
+             "시각화의 장면 거름, 내려받기의 장면별/과 같은 범위입니다.",
+     "query": """# 장면 덩어리: tric:inScene이 이 장면인 관계(Statement)와 양쪽 노드
 SELECT ?from ?rel ?to ?layer ?judgement ?verification WHERE {
   ?scene tric:id "{{T}}" .
   ?st tric:inScene ?scene ; tric:subject ?from ; tric:predicate ?rel ; tric:object ?to .
@@ -443,7 +442,7 @@ SELECT ?from ?rel ?to ?layer ?judgement ?verification WHERE {
 ORDER BY ?layer ?rel ?from ?to"""},
     {"id": "count-kinds", "group": "graph", "title": "종류별 노드 수", "slot": "", "sample": "",
      "ask": "노드는 종류별로 몇 개인가?", "rels": [], "extra": [],
-     "note": "역사 지식 노드(저작 · 씬 · 프레임 제외)를 상위클래스 · 하위클래스별로 센다. 제안 노드는 따로 센다.",
+     "note": "저작, 씬, 프레임을 뺀 지식 노드를 상위 클래스와 하위 클래스별로 셉니다. 제안 노드는 따로 셉니다.",
      "query": """SELECT ?class ?subclass (SUM(IF(?status = "정식", 1, 0)) AS ?nodes) (SUM(IF(?status = "제안", 1, 0)) AS ?proposed) WHERE {
   ?n tric:class ?class ; tric:subclass ?code ; tric:subclassName ?subclass ; tric:status ?status .
   FILTER (?code NOT IN ("work", "scene", "frame"))
@@ -452,7 +451,7 @@ GROUP BY ?class ?subclass
 ORDER BY ?class ?subclass"""},
     {"id": "count-db", "group": "graph", "title": "AKS DB별 레코드 수", "slot": "", "sample": "",
      "ask": "어느 AKS DB의 레코드를 몇 개 참조하나?", "rels": [], "extra": [],
-     "note": "노드(정식, 저작 · 씬 · 프레임 제외)가 참조한 AKS DB마다 레코드 수.",
+     "note": "저작, 씬, 프레임을 뺀 정식 노드가 참조한 AKS DB마다 레코드 수를 셉니다.",
      "query": """SELECT ?db (COUNT(DISTINCT ?record) AS ?records) WHERE {
   ?n tric:aksDb ?db ; tric:aksUrl ?record ; tric:status "정식" ; tric:subclass ?code .
   FILTER (?code NOT IN ("work", "scene", "frame"))
@@ -461,7 +460,7 @@ GROUP BY ?db
 ORDER BY DESC(?records)"""},
     {"id": "proposals", "group": "graph", "title": "제안 노드와 그 까닭", "slot": "", "sample": "",
      "ask": "사전에 없어 새로 제안된 노드는?", "rels": ["depicts"], "extra": [],
-     "note": "3단계에서 닫힌 선택지에 맞는 것이 없어 제안으로 들어온 노드와, 그 노드를 묘사한 씬의 수.",
+     "note": "분석할 때 닫힌 선택지에 맞는 것이 없어 제안으로 들어온 노드와, 그 노드를 묘사한 씬의 수입니다.",
      "query": """SELECT ?item ?kind (COUNT(DISTINCT ?scene) AS ?scenes) ?reason WHERE {
   ?item tric:status "제안" ; tric:subclassName ?kind .
   OPTIONAL { ?item tric:proposalReason ?reason }
@@ -471,7 +470,7 @@ GROUP BY ?item ?kind ?reason
 ORDER BY DESC(?scenes) ?kind"""},
     {"id": "progress", "group": "graph", "title": "검수 진행", "slot": "", "sample": "",
      "ask": "씬마다 검수는 어디까지 왔나?", "rels": ["depicts"], "extra": ["판정"],
-     "note": "씬마다 검수 항목 수와 사람이 단 판정 수. 인물 · 단체 · 사건의 '맞는 대상 · 다른 대상'은 일치 · 차이로 센다.",
+     "note": "씬마다 검수 항목 수와 사람이 단 판정 수를 셉니다. 인물, 단체, 사건의 맞는 대상과 다른 대상은 일치와 차이로 셉니다.",
      "query": """SELECT ?scene (COUNT(?st) AS ?items) (COUNT(?j) AS ?judged)
        (SUM(IF(COALESCE(?j, "") = "일치", 1, 0)) AS ?match) (SUM(IF(COALESCE(?j, "") = "차이", 1, 0)) AS ?differ)
        (SUM(IF(COALESCE(?j, "") = "근거 없음", 1, 0)) AS ?noEvidence)
@@ -483,8 +482,8 @@ GROUP BY ?scene
 ORDER BY ?scene"""},
     {"id": "by-name", "group": "graph", "title": "이름으로 노드 찾기", "slot": "요소", "sample": "활옷",
      "ask": "{t}{이라는/라는} 이름의 노드는?", "rels": [], "extra": [],
-     "note": "이름(rdfs:label)과 다른 이름(skos:altLabel)에는 한국어 표지(@ko)가 붙어 있다. 같음으로 찾을 때는 \"활옷\"@ko처럼 쓰거나 "
-             "STR(?l)로 비교한다(그냥 \"활옷\"이면 0행).",
+     "note": "이름(rdfs:label)과 다른 이름(skos:altLabel)에는 언어 태그 @ko가 붙어 있습니다. 같은 이름을 찾을 때는 \"활옷\"@ko처럼 쓰거나 "
+             "STR(?l)로 비교하세요. 그냥 \"활옷\"이라고 쓰면 결과가 0행입니다.",
      "query": """SELECT ?item ?kind ?status ?record WHERE {
   { ?item rdfs:label "{{T}}"@ko } UNION { ?item skos:altLabel "{{T}}"@ko }
   ?item tric:subclassName ?kind .
@@ -493,8 +492,8 @@ ORDER BY ?scene"""},
 }"""},
     {"id": "pictures", "group": "graph", "title": "그림을 이은 노드", "slot": "", "sample": "",
      "ask": "근거 그림을 이은 노드와 그 그림은?", "rels": [], "extra": [],
-     "note": "관리자가 노드 화면에서 이은 근거 그림(v0.6.0). foaf:depiction은 꾸러미 안의 그림(images/…, 이 사이트에서는 웹 주소로 "
-             "풀려 열린다), tric:imageAt은 재배포가 허락되지 않아 꾸러미에 넣지 않은 그림의 주소다. 이용 조건은 그림 쪽의 dcterms:rights.",
+     "note": "관리자가 노드 화면에서 이은 근거 그림입니다. foaf:depiction은 꾸러미 안의 그림이고, "
+             "tric:imageAt은 재배포가 허락되지 않아 꾸러미에 넣지 않은 그림의 주소입니다. 이용 조건은 그림의 dcterms:rights에 있습니다.",
      "query": """SELECT ?item ?kind ?image ?inBundle ?rights WHERE {
   { ?item foaf:depiction ?image . BIND("실물" AS ?inBundle) }
   UNION { ?item tric:imageAt ?image . BIND("주소만" AS ?inBundle) }

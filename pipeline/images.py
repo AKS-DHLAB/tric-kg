@@ -24,8 +24,8 @@ NOT_FREE = re.compile(r"아님|아니|불가|금지|내부\s*분석|비공개|�
 FOLDER = "images"
 IN_BUNDLE, URL_ONLY, NOT_SHIPPED = "실물", "주소만", "싣지 않음"
 # 근거 자료(회화 · 유물 사진) 등록 기록의 비고(v0.6.0 전에는 "이번 판은 등록만 한다")
-REGISTER_NOTE = ("분석하지 않는다. 관리자가 노드 화면에서 지식 노드에 그림으로 이으면, 재배포가 허락된 그림(공공누리)은 "
-                 "꾸러미에 실물로, 그 밖은 주소만 그래프에 든다(지원 입력 형태 5절).")
+REGISTER_NOTE = ("분석하지 않습니다. 관리자가 노드 화면에서 지식 노드에 그림으로 이으면, 재배포가 허락된 그림(공공누리)은 "
+                 "꾸러미에 실물로, 그 밖의 그림은 주소만 그래프에 들어갑니다.")
 
 
 class ImageError(Exception):
@@ -159,22 +159,22 @@ def can_have(c: dict) -> bool:
 def link(nid: str, iid: str, file: str, by: str, remove: bool = False) -> tuple[dict, dict]:
     """노드에 그림을 잇거나(remove=False) 뗀다. (고치기 전, 고친 뒤)의 images 칸."""
     if not remove and info(iid, file) is None:
-        raise ImageError("근거 자료(회화 · 유물 사진 · 문헌 쪽)의 그림 파일이 아니다")
+        raise ImageError("근거 자료(회화, 유물 사진, 문헌 쪽)의 그림 파일이 아닙니다")
     with registry_lock() as reg:
         c = reg["concepts"].get(nid)
         if not c:
-            raise ImageError(f"없는 노드: {nid}")
+            raise ImageError(f"없는 노드입니다: {nid}")
         if not remove and not can_have(c):
-            raise ImageError("그림을 이을 수 있는 노드가 아니다(매체 · 모범 예시 · 미분류 · 그만 쓴 노드)")
+            raise ImageError("그림을 이을 수 있는 노드가 아닙니다(매체, 사료 기준, 미분류, 그만 쓴 노드)")
         before = list(c.get("images") or [])
         same = [x for x in before if x.get("input") == iid and x.get("file") == file]
         if remove:
             if not same:
-                raise ImageError("이은 적이 없는 그림이다")
+                raise ImageError("이은 적이 없는 그림입니다")
             c["images"] = [x for x in before if x not in same]
         else:
             if same:
-                raise ImageError("이미 이은 그림이다")
+                raise ImageError("이미 이은 그림입니다")
             c["images"] = before + [{"input": iid, "file": file, "by": by, "at": now()}]
         if not c["images"]:
             c.pop("images")

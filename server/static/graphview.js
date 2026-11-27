@@ -383,7 +383,7 @@
     side.innerHTML = '';
     if (SCENES.length) {
       side.appendChild(h('h3', '장면'));
-      side.appendChild(h('p', '고르면 그 장면의 덩어리만 남는다(둘 이상이면 함께 드는 노드에 주황 테두리). 수는 지식 노드.', { 'class': 'small muted' }));
+      side.appendChild(h('p', '고르면 그 장면의 그래프만 남습니다. 둘 이상 고르면 함께 포함된 노드에 주황 테두리가 생깁니다. 수는 지식 노드 수.', { 'class': 'small muted' }));
       var box = h('div', null, { 'class': 'scl' }), lastWork = null;
       SCENES.forEach(function (x, k) {
         if (x.work !== lastWork) { box.appendChild(h('p', x.work || '(저작 이름 없음)', { 'class': 'work' })); lastWork = x.work; }
@@ -393,7 +393,7 @@
       });
       side.appendChild(box);
     }
-    side.appendChild(h('h3', '지식 노드(상위클래스)'));
+    side.appendChild(h('h3', '지식 노드(상위 클래스)'));
     CLASSES.forEach(function (c) {
       var n = count(function (x) { return !x.media && x.cls === c; });
       if (!n) return;
@@ -419,7 +419,7 @@
       if (!n) return;
       side.appendChild(filterBox(layerName(l), show.layer[l], function (v) { show.layer[l] = v; refresh(0.3); }, lineSw(LAYER_STYLE[l]), n));
     });
-    side.appendChild(h('p', '씬 관찰: 이 씬에서 보인 것 · 사실: 실존 인물 · 사건의 일 · 규범: 근거가 말하는 일반 규칙 · 매체 구조: 저작 > 씬 > 프레임',
+    side.appendChild(h('p', '‘씬 관찰’은 이 씬에서 보인 것, ‘사실’은 실존 인물, 단체, 사건, 행사에 관한 것, ‘규범’은 근거가 말하는 일반 규칙, ‘매체 구조’는 저작 > 씬 > 프레임입니다.',
       { 'class': 'small muted' }));
   }
 
@@ -440,7 +440,7 @@
       ul.appendChild(li);
     });
     side.appendChild(ul);
-    if (list.length > 80) side.appendChild(h('p', '… ' + (list.length - 80) + '개 더(노드 화면에서 모두 본다)', { 'class': 'small muted' }));
+    if (list.length > 80) side.appendChild(h('p', '… ' + (list.length - 80) + '개 더(노드 화면에서 모두 볼 수 있음)', { 'class': 'small muted' }));
   }
 
   function renderSide() {
@@ -479,7 +479,7 @@
     }
     side.appendChild(acts);
     if (!n.media && n.sc && n.sc.length) {  // 이 노드가 드는 장면(v0.8.3)
-      side.appendChild(h('h3', '드는 장면 (' + n.sc.length + ')'));
+      side.appendChild(h('h3', '포함된 장면 (' + n.sc.length + ')'));
       var ul = h('ul');
       n.sc.slice(0, 40).forEach(function (k) {
         var x = SCENES[k], li = h('li'), a = h('a', x.name, { href: '#', title: x.id + ' · 자료 ' + x.iid });
@@ -507,7 +507,7 @@
     var hidden = n.out.concat(n.inn).filter(function (e) { return e.el.style.display === 'none'; }).length;
     relList('나가는 관계', n.out.filter(function (e) { return e.el.style.display !== 'none'; }), true);
     relList('들어오는 관계', n.inn.filter(function (e) { return e.el.style.display !== 'none'; }), false);
-    if (!n.out.length && !n.inn.length) side.appendChild(h('p', '이어진 관계가 없다(사람이 만들고 아직 쓰이지 않은 노드 등).', { 'class': 'small muted' }));
+    if (!n.out.length && !n.inn.length) side.appendChild(h('p', '이어진 관계 없음(사람이 만들고 아직 쓰이지 않은 노드 등)', { 'class': 'small muted' }));
     if (hidden) side.appendChild(h('p', '거름에 가려 안 보이는 관계 ' + hidden + '개', { 'class': 'small muted' }));
   }
 
@@ -515,7 +515,7 @@
     focusBar.hidden = !focus;
     if (!focus) return;
     focusBar.innerHTML = '';
-    focusBar.appendChild(h('span', '「' + focus.name + '」의 이웃 '));
+    focusBar.appendChild(h('span', '‘' + focus.name + '’의 이웃 '));
     var sel = h('select', null, { 'aria-label': '몇 단계까지' });
     [1, 2, 3].forEach(function (k) { var o = h('option', k + '단계', { value: k }); if (k === hops) o.selected = true; sel.appendChild(o); });
     sel.addEventListener('change', function () { hops = +sel.value; setFocus(focus); setUrl(); });
@@ -530,7 +530,7 @@
     scBar.hidden = !scSel.length;
     if (!scSel.length) return;
     scBar.innerHTML = '';
-    scBar.appendChild(h('span', '장면 ' + scSel.length + '개의 덩어리만 보는 중:'));
+    scBar.appendChild(h('span', '장면 ' + scSel.length + '개의 그래프만 보는 중:'));
     scSel.forEach(function (k) {
       var c = h('span', null, { 'class': 'chip', title: SCENES[k].id + ' · 자료 ' + SCENES[k].iid });
       c.appendChild(h('span', SCENES[k].name));
@@ -541,7 +541,7 @@
     });
     if (scSel.length > 1) {
       var both = nodes.filter(function (n) { return !n.media && nIn(n.sc) > 1; }).length;
-      scBar.appendChild(h('span', '함께 드는 지식 노드 ' + both + '개(주황 테두리)', { 'class': 'both' }));
+      scBar.appendChild(h('span', '함께 포함된 지식 노드 ' + both + '개(주황 테두리)', { 'class': 'both' }));
     }
     var b = h('button', '모든 장면 보기', { type: 'button' });
     b.addEventListener('click', function () { setScenes([]); });
@@ -664,7 +664,7 @@
   }
   function doSearch() {
     var n = findNode(qIn.value);
-    if (!n) { qIn.setCustomValidity('그런 노드가 없다'); qIn.reportValidity(); return; }
+    if (!n) { qIn.setCustomValidity('그런 노드가 없습니다'); qIn.reportValidity(); return; }
     qIn.setCustomValidity('');
     ensureShown(n);
     select(n, true);

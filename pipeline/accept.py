@@ -77,9 +77,9 @@ def _element_names(nid: str) -> list[str]:
 def _proposal(cons: dict, nid: str) -> dict:
     c = cons.get(nid)
     if c is None:
-        raise AcceptError(f"없는 노드다: {nid}")
+        raise AcceptError(f"없는 노드입니다: {nid}")
     if c.get("status") != "제안":
-        raise AcceptError(f"{josa(nid + ' ' + c.get('name', ''), '은/는')} 제안 노드가 아니다(지금 상태: {c.get('status', '')}). 이미 처리했으면 되돌린 뒤에 한다.")
+        raise AcceptError(f"{josa(nid + ' ' + c.get('name', ''), '은/는')} 제안 노드가 아닙니다(지금 상태: {c.get('status', '')}). 이미 처리했으면 되돌린 뒤에 하세요.")
     return c
 
 
@@ -90,11 +90,11 @@ def merge(nid: str, into: str, by: str) -> tuple[dict, dict]:
         c = _proposal(cons, nid)
         t = cons.get(into)
         if t is None or into == nid:
-            raise AcceptError("합칠 곳의 노드를 고른다(자기 자신에게는 합칠 수 없다).")
+            raise AcceptError("합칠 곳의 노드를 고르세요(자기 자신에게는 합칠 수 없습니다).")
         if t.get("status") not in ("정식", "제안"):
-            raise AcceptError(f"{josa(into + ' ' + t.get('name', ''), '은/는')} 그만 쓰는 노드라 합칠 수 없다.")
+            raise AcceptError(f"{josa(into + ' ' + t.get('name', ''), '은/는')} 그만 쓰는 노드라 합칠 수 없습니다.")
         if t.get("subclass") != c.get("subclass"):
-            raise AcceptError(f"종류가 같은 노드에만 합친다({nid}는 {c.get('subclass')}, {into}는 {t.get('subclass')}).")
+            raise AcceptError(f"종류가 같은 노드에만 합칠 수 있습니다({nid}는 {c.get('subclass')}, {into}는 {t.get('subclass')}).")
         before = dict(c)
         names = [x for x in [c["name"]] + list(c.get("aliases") or []) + _element_names(nid) if x]
         have = {norm_name(t["name"])} | {norm_name(a) for a in t.get("aliases") or []}
@@ -122,10 +122,10 @@ def promote(nid: str, by: str, how: str) -> tuple[dict, dict]:
 def promote_in(cons: dict, nid: str, by: str, how: str) -> tuple[dict, dict]:
     """promote의 몸(등록부 잠금 안에서 부른다: 근거를 가리켜 정식으로 올리기가 한 덩이로 쓰게)."""
     if how not in ("사전 항목", "근거"):
-        raise AcceptError("정식으로 올리는 길은 사전 항목 · 근거를 가리킴 둘이다(근거 없이 정식으로 올리지 않는다).")
+        raise AcceptError("정식으로 올리는 방법은 사전 항목을 붙이는 것과 근거를 가리키는 것, 둘뿐입니다. 근거 없이는 올릴 수 없습니다.")
     c = _proposal(cons, nid)
     if c.get("subclass") == "미분류":
-        raise AcceptError("미분류 노드는 정식으로 올리지 않는다(종류가 정해지지 않았다). 맞는 종류의 노드에 합치거나 버린다.")
+        raise AcceptError("미분류 노드는 정식으로 올릴 수 없습니다(종류가 정해지지 않았습니다). 맞는 종류의 노드에 합치거나 버리세요.")
     before = dict(c)
     have = {norm_name(c["name"])} | {norm_name(a) for a in c.get("aliases") or []}
     added = []
@@ -161,7 +161,7 @@ def revert(nid: str, by: str) -> tuple[dict, dict]:
         c = cons.get(nid)
         h = (c or {}).get("handled")
         if c is None or not h:
-            raise AcceptError(f"{josa(nid, '은/는')} 사람이 처리한 제안 노드가 아니다.")
+            raise AcceptError(f"{josa(nid, '은/는')} 사람이 처리한 제안 노드가 아닙니다.")
         before = dict(c)
         if h.get("action") == MERGED and h.get("into") in cons:
             t = cons[h["into"]]

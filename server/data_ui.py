@@ -58,19 +58,18 @@ def view_data() -> bytes:
     app = A._req.app
     cnt = B.counts(app.root, app.var)
     rows = B.listing(app.root)
-    b = ["<h1>데이터</h1><p class='lead'>웹에 쌓인 자료를 백업하고, 고른 것을 지우거나 모두 비운다. 단추는 관리자만 누른다.</p>",
+    b = ["<h1>데이터</h1><p class='lead'>웹에 쌓인 자료를 백업하고, 고른 것을 지우거나 모두 비웁니다. 관리자만 할 수 있습니다.</p>",
          "<h2>지금 있는 것</h2>", counts_table(cnt),
-         "<p class='muted small'>건의는 비우지 않고 쌓이기만 한다. 노드에는 장소 · 의례 나무의 곳과 사람이 만든 노드가 함께 든다.</p>",
+         "<p class='muted small'>건의는 비우지 않고 쌓이기만 합니다. 노드 수에는 장소 계층과 의례 나무의 노드, 사람이 만든 노드가 함께 포함됩니다.</p>",
          "<h2>백업</h2>",
-         "<p class='small'>백업은 서버의 <code>보관/백업/</code>에 파일 하나(tar.gz)로 남는다. 담는 것: 자료(표준 입력 · 올린 것) · 분석 결과 · "
-         "그래프 · 판정 · 사료 기준 · 작업과 바뀐 기록 · 건의 · 지운 자료의 보관. 접근 키는 넣지 않는다. 전체 초기화와 되살리기는 "
-         "하기 전에 스스로 백업한다.</p>"]
+         "<p class='small'>백업은 서버에 파일 하나로 남습니다. 자료, 분석 결과, 그래프, 판정, 사료 기준, 작업과 바뀐 기록, 건의, "
+         "지운 자료의 보관이 담기고, 접근 키는 담기지 않습니다. 전체 초기화와 되살리기는 하기 전에 자동으로 백업합니다.</p>"]
     if admin():
         b.append(f"<form method='post' action='{A.U('/data/backup')}' class='btns'>{A.csrf_field()}"
-                 "<input name='why' size=40 maxlength=200 placeholder='까닭(아무렇게나, 예: 시연 전)'> "
+                 "<input name='why' size=40 maxlength=200 placeholder='까닭(자유롭게, 예: 시연 전)'> "
                  "<button type='submit'>지금 백업하기</button></form>")
     if not rows:
-        b.append("<p class='muted'>아직 백업이 없다.</p>")
+        b.append("<p class='muted'>아직 백업 없음</p>")
     else:
         b.append("<table><tr><th>때</th><th>누가</th><th>까닭</th><th>담긴 것</th><th>크기</th><th>파일</th><th></th></tr>")
         for r in rows:
@@ -84,8 +83,8 @@ def view_data() -> bytes:
         b.append("</table>")
     b.append("<h2>골라 지우기</h2><p class='small'>"
              f"<a href='{A.U('/inputs/all')}'>자료 &gt; 모두(표)</a>와 <a href='{A.U('/exemplars')}'>사료 기준</a> 목록에서 체크하고 "
-             "'고른 것 지우기'를 누른다. 지운 것은 보관으로 옮겨지고, 하나씩 지울 때와 같이 판정 · 비용 기록은 남는다.</p>")
-    b.append("<h2>전체 초기화</h2><p class='small'>웹의 자료를 모두 비우고 처음부터 시작한다. 먼저 백업하므로 되살릴 수 있다.</p>")
+             "‘고른 것 지우기’를 누르세요. 지운 것은 보관으로 옮겨지고, 판정과 비용 기록은 남습니다.</p>")
+    b.append("<h2>전체 초기화</h2><p class='small'>웹의 자료를 모두 비우고 처음부터 시작합니다. 먼저 백업하므로 되살릴 수 있습니다.</p>")
     if admin():
         b.append(f"<p><a class='btn ghost' href='{A.U('/data/reset')}'>전체 초기화…</a></p>")
     return A.page("데이터", "".join(b))
@@ -101,19 +100,19 @@ def view_reset(err: str = "") -> bytes:
     cnt = B.counts(app.root, app.var)
     b = [f"<p class='small'><a href='{A.U('/data')}'>데이터</a> › 전체 초기화</p><h1>전체 초기화</h1>",
          "<h2>지금 있는 것</h2>", counts_table(cnt), "<h2>무엇이 일어나나</h2>",
-         "<ol><li>지금 것을 모두 <b>백업</b>한다(서버의 <code>보관/백업/</code>).</li><li>아래 '지우는 것'을 비운다.</li>"
-         "<li>돈이 들지 않는 작업이 빈 그래프를 짓는다.</li></ol>", _kept_cleared(),
-         "<p class='small'>번호는 1부터 다시 쓴다(자료 S1-01, 노드 F01, 작업 1). 옛 번호는 백업 안에서만 뜻이 있다. "
-         "로그인은 끊기지 않는다. 되돌리려면 데이터 화면의 백업 목록에서 이 백업을 되살린다.</p>"]
+         "<ol><li>지금 것을 모두 <b>백업</b>합니다.</li><li>아래 ‘지우는 것’을 비웁니다.</li>"
+         "<li>빈 그래프를 새로 만듭니다. 돈은 들지 않습니다.</li></ol>", _kept_cleared(),
+         "<p class='small'>번호는 1부터 다시 매깁니다(자료 S1-01, 노드 F01, 작업 1). 옛 번호는 백업 안에서만 뜻이 있습니다. "
+         "로그인은 끊기지 않습니다. 되돌리려면 데이터 화면의 백업 목록에서 이 백업을 되살리세요.</p>"]
     if err:
         b.append(f"<p class='err'>{E(err)}</p>")
     if not admin():
-        b.append("<p class='err'>전체 초기화는 관리자만 한다.</p>")
+        b.append("<p class='err'>전체 초기화는 관리자만 할 수 있습니다.</p>")
     elif running_job():
-        b.append("<p class='err'>지금 도는 작업이 있다. 그 작업이 끝난 뒤에 한다(보통 몇 초에서 몇 분).</p>")
+        b.append("<p class='err'>지금 진행 중인 작업이 있습니다. 끝난 뒤에 하세요(보통 몇 초에서 몇 분).</p>")
     else:
         b.append(f"<div class='danger'><form method='post' action='{A.U('/data/reset')}' class='btns'>{A.csrf_field()}"
-                 f"<label>확인: 아래 칸에 <b>{RESET_WORD}</b>라고 적는다 <input name='confirm' size=8 autocomplete='off' required></label> "
+                 f"<label>확인: 칸에 <b>{RESET_WORD}</b>라고 적으세요 <input name='confirm' size=8 autocomplete='off' required></label> "
                  "<button type='submit' class='bad'>백업하고 모두 비우기</button> "
                  f"<a class='btn ghost' href='{A.U('/data')}'>그만두기</a></form></div>")
     return A.page("전체 초기화", "".join(b))
@@ -128,21 +127,21 @@ def view_restore(name: str, err: str = "") -> bytes | None:
          "<div class='kv'>"
          f"<div>백업한 때 · 누가</div><div>{E(r.get('at', '')[:16].replace('T', ' '))} · {E(r.get('by', ''))}</div>"
          f"<div>까닭</div><div>{E(r.get('why', ''))}</div><div>판</div><div>{E(r.get('version', ''))}</div></div>",
-         "<h2>그 백업에 든 것</h2>", counts_table(r.get("counts") or {}),
+         "<h2>그 백업에 담긴 것</h2>", counts_table(r.get("counts") or {}),
          "<h2>지금 있는 것</h2>", counts_table(B.counts(app.root, app.var)),
-         "<h2>무엇이 일어나나</h2><ol><li>지금 것을 먼저 <b>백업</b>한다.</li><li>전체 초기화처럼 비운다.</li>"
-         "<li>이 백업을 풀어 그때로 되돌리고, 돈이 들지 않는 작업이 그래프를 다시 짓는다.</li></ol>"
-         "<p class='small'>지금 것을 그대로 두는 것: 접근 키와 로그인, 건의함, LLM 비용 장부(그 뒤에 쓴 돈을 잃지 않게), AKS 응답 캐시. "
-         "그때 기다리던 작업은 취소로 남는다(다시 돌지 않는다).</p>"]
+         "<h2>무엇이 일어나나</h2><ol><li>지금 것을 먼저 <b>백업</b>합니다.</li><li>전체 초기화처럼 비웁니다.</li>"
+         "<li>이 백업의 때로 되돌리고 그래프를 다시 만듭니다. 돈은 들지 않습니다.</li></ol>"
+         "<p class='small'>접근 키와 로그인, 건의 목록, LLM 비용 기록, AKS 응답 캐시는 지금 그대로 둡니다. "
+         "그때 기다리던 작업은 취소되고 다시 실행되지 않습니다.</p>"]
     if err:
         b.append(f"<p class='err'>{E(err)}</p>")
     if not admin():
-        b.append("<p class='err'>되살리기는 관리자만 한다.</p>")
+        b.append("<p class='err'>되살리기는 관리자만 할 수 있습니다.</p>")
     elif running_job():
-        b.append("<p class='err'>지금 도는 작업이 있다. 그 작업이 끝난 뒤에 한다.</p>")
+        b.append("<p class='err'>지금 진행 중인 작업이 있습니다. 끝난 뒤에 하세요(보통 몇 초에서 몇 분).</p>")
     else:
         b.append(f"<div class='danger'><form method='post' action='{A.U('/data/restore/' + name)}' class='btns'>{A.csrf_field()}"
-                 f"<label>확인: 백업 파일 이름 <b>{E(name)}</b>을 적는다 <input name='confirm' size=24 autocomplete='off' required></label> "
+                 f"<label>확인: 백업 파일 이름 <b>{E(name)}</b>을 적으세요 <input name='confirm' size=24 autocomplete='off' required></label> "
                  "<button type='submit' class='bad'>지금 것을 백업하고 되살리기</button> "
                  f"<a class='btn ghost' href='{A.U('/data')}'>그만두기</a></form></div>")
     return A.page("백업 되살리기", "".join(b))
@@ -162,14 +161,14 @@ def _picked(ids: list[str]) -> list[dict]:
         if iid.startswith("M1-"):
             ex = xst.get(iid)
             if not ex:
-                out.append({"id": iid, "kind": "사료 기준", "title": "", "by": "", "why": "없는 사료 기준이다(이미 지웠을 수 있다)."})
+                out.append({"id": iid, "kind": "사료 기준", "title": "", "by": "", "why": "없는 사료 기준입니다. 이미 지웠을 수 있습니다."})
                 continue
             out.append({"id": iid, "kind": "사료 기준", "title": ex.get("title", ""), "by": ex.get("added_by", ""),
                         "why": XUI.delete_blocked(), "exemplar": True})
             continue
         st = sts.get(iid)
         if st is None:
-            out.append({"id": iid, "kind": "자료", "title": "", "by": "", "why": "없는 자료다(이미 지웠을 수 있다)."})
+            out.append({"id": iid, "kind": "자료", "title": "", "by": "", "why": "없는 자료입니다. 이미 지웠을 수 있습니다."})
             continue
         m = st["x"]["meta"]
         kn = A.inputs.KINDS.get(m.get("kind", ""), {}).get("name", m.get("kind_name", ""))
@@ -183,10 +182,10 @@ def view_pick(ids: list[str]) -> bytes:
     ok = [r for r in rows if not r["why"]]
     b = [f"<p class='small'><a href='{A.U('/inputs/all')}'>자료</a> › 고른 것 지우기</p><h1>고른 것 지우기 ({len(rows)})</h1>"]
     if len(ids) > MAX_PICK:
-        b.append(f"<p class='err'>한 번에 {MAX_PICK}개까지 지운다. 고른 {len(ids)}개 가운데 앞의 {MAX_PICK}개만 보인다.</p>")
+        b.append(f"<p class='err'>한 번에 {MAX_PICK}개까지 지울 수 있습니다. 고른 {len(ids)}개 가운데 앞의 {MAX_PICK}개만 보입니다.</p>")
     if not rows:
-        b.append(f"<p class='muted'>고른 것이 없다. <a href='{A.U('/inputs/all')}'>자료 &gt; 모두(표)</a>나 "
-                 f"<a href='{A.U('/exemplars')}'>사료 기준</a>에서 체크한 뒤 누른다.</p>")
+        b.append(f"<p class='muted'>고른 것이 없습니다. <a href='{A.U('/inputs/all')}'>자료 &gt; 모두(표)</a>나 "
+                 f"<a href='{A.U('/exemplars')}'>사료 기준</a>에서 체크한 뒤 누르세요.</p>")
         return A.page("고른 것 지우기", "".join(b))
     b.append("<table><tr><th>id</th><th>종류</th><th>제목</th><th>올린 사람</th><th>지우나</th></tr>")
     for r in rows:
@@ -196,12 +195,12 @@ def view_pick(ids: list[str]) -> bytes:
                  f"<td class='small'>{E(r['by'])}</td><td>{state}</td></tr>")
     b.append("</table>")
     if not ok:
-        b.append(f"<p class='err'>지울 수 있는 것이 없다.</p><p><a href='{A.U('/inputs/all')}'>자료로 돌아가기</a></p>")
+        b.append(f"<p class='err'>지울 수 있는 것이 없습니다.</p><p><a href='{A.U('/inputs/all')}'>자료로 돌아가기</a></p>")
         return A.page("고른 것 지우기", "".join(b))
-    li = ["지우는 것이 아니라 <b>보관으로 옮긴다</b>. 화면과 그래프에서 사라지지만 파일은 남아 관리자가 명령줄로 되살릴 수 있다.",
-          "그 자료에서 나온 결과(씬 · 프레임 · 관계)와 사료 기준의 노드 · 관계는 그래프에서 빠진다. 다른 자료에도 나오는 요소는 남는다. "
-          "그래프는 돈이 들지 않는 작업 하나가 곧바로 다시 짓는다.",
-          "판정 · 비용 · 작성과 승인 기록은 지우지 않는다. 번호는 다시 쓰지 않는다. 누가 언제 지웠는지 바뀐 기록에 남는다."]
+    li = ["지우지 않고 <b>보관으로 옮깁니다</b>. 화면과 그래프에서는 사라지지만 파일은 남아 관리자가 되살릴 수 있습니다.",
+          "그 자료에서 나온 씬, 프레임, 관계와 사료 기준의 노드와 관계는 그래프에서 빠집니다. 다른 자료에도 나오는 요소는 남습니다. "
+          "그래프는 바로 다시 만들어지며 돈이 들지 않습니다.",
+          "판정, 비용, 작성과 승인 기록은 남습니다. 번호는 다시 쓰지 않습니다. 누가 언제 지웠는지 바뀐 기록에 남습니다."]
     b.append("<div class='danger'><ul>" + "".join(f"<li>{x}</li>" for x in li) + "</ul>"
              f"<form method='post' action='{A.U('/inputs/delete')}' class='btns'>{A.csrf_field()}"
              f"<input type='hidden' name='ids' value='{E(','.join(r['id'] for r in ok))}'><input type='hidden' name='confirm' value='1'>"
@@ -214,17 +213,17 @@ def post_pick(h, f: dict, s):
     app = A._req.app
     ids = [x for x in (f.get("ids") or "").split(",") if x][:MAX_PICK]
     if f.get("confirm") != "1" or not ids:
-        return h._send(400, A.view_message("지우지 않음", "확인 화면에서 지우기를 누른다.", "/inputs/all"))
+        return h._send(400, A.view_message("지우지 않음", "확인 화면에서 ‘지우기’를 누르세요.", "/inputs/all"))
     done, skipped = [], []
     try:
         _remove_each(app, ids, s, done, skipped)
     finally:
         n = h._queue_rebuild(s) if done else None   # 중간에 예외가 나도 이미 옮긴 것은 그래프에 반영한다
     if not done:
-        return h._send(409, A.view_message("지우지 않음", " / ".join(skipped) or "지울 것이 없다.", "/inputs/all"))
+        return h._send(409, A.view_message("지우지 않음", " / ".join(skipped) or "지울 것이 없습니다.", "/inputs/all"))
     h._note(f"골라 지움: {s.alias} {','.join(done)}")
-    s.flash = (f"{len(done)}개를 지웠다(보관으로 옮김): {', '.join(done)}." + (f" 지우지 않은 것: {' / '.join(skipped)}." if skipped else "")
-               + f" {josa(f'작업 {n}', '이/가')} 그래프를 다시 짓는다", f"/job/{n}")
+    s.flash = (f"{len(done)}개를 보관으로 옮겼습니다({', '.join(done)})." + (f" 지우지 않은 것: {' / '.join(skipped)}." if skipped else "")
+               + f" {josa(f'작업 {n}', '이/가')} 그래프를 다시 만듭니다.", f"/job/{n}")
     return h._redirect("/inputs/all")
 
 
@@ -281,29 +280,29 @@ def post(h, path: str, f: dict, s):
     if not (path in ("/data/backup", "/data/reset") or re.fullmatch(r"/data/restore/[0-9-]{13,16}\.tar\.gz", path)):
         return None
     if not A.is_admin(s.alias):
-        h._send(403, A.view_message("관리자만", "백업 · 초기화 · 되살리기는 관리자만 한다.", "/data"))
+        h._send(403, A.view_message("관리자만", "백업, 초기화, 되살리기는 관리자만 할 수 있습니다.", "/data"))
         return True
     try:
         if path == "/data/backup":
             row = app.snapshot(s.alias, (f.get("why") or "").strip()[:200])
             app.changes.add(s.alias, "백업함", "", f"{row['file']} · {B.human_size(row['bytes'])} · {counts_line(row['counts'])}")
-            s.flash = (f"백업했다: {row['file']}({B.human_size(row['bytes'])}, 파일 {row['files']:,}개)", None)
+            s.flash = (f"백업했습니다: {row['file']}({B.human_size(row['bytes'])}, 파일 {row['files']:,}개)", None)
         elif path == "/data/reset":
             if (f.get("confirm") or "").strip() != RESET_WORD:
-                h._send(400, view_reset(f"확인 칸에 '{RESET_WORD}'라고 적어야 비운다."))
+                h._send(400, view_reset(f"확인 칸에 ‘{RESET_WORD}’라고 적어 주세요."))
                 return True
             row, n = app.reset(s.alias)
             h._note(f"전체 초기화: {s.alias} 백업 {row['file']}")
-            s.flash = (f"모두 비웠다. 그 전 것은 백업 {row['file']}에 있다. {josa(f'작업 {n}', '이/가')} 빈 그래프를 짓는다", f"/job/{n}")
+            s.flash = (f"모두 비웠습니다. 그 전 것은 백업 {row['file']}에 있습니다. {josa(f'작업 {n}', '이/가')} 빈 그래프를 만듭니다.", f"/job/{n}")
         else:
             name = path.rsplit("/", 1)[1]
             if (f.get("confirm") or "").strip() != name:
-                r = view_restore(name, "확인 칸에 백업 파일 이름을 그대로 적어야 되살린다.")
+                r = view_restore(name, "확인 칸에 백업 파일 이름을 그대로 적어 주세요.")
                 h._send(400, r) if r else h._notfound()
                 return True
             src, before, n = app.restore(name, s.alias)
             h._note(f"되살림: {s.alias} {name}")
-            s.flash = (f"백업 {name}을 되살렸다. 그 전 것은 백업 {before['file']}에 있다. {josa(f'작업 {n}', '이/가')} 그래프를 다시 짓는다",
+            s.flash = (f"백업 {name}을 되살렸습니다. 그 전 것은 백업 {before['file']}에 있습니다. {josa(f'작업 {n}', '이/가')} 그래프를 다시 만듭니다.",
                        f"/job/{n}")
     except B.BackupError as e:
         h._send(e.code, A.view_message("하지 않음", e.msg, "/data"))

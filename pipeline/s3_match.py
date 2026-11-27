@@ -252,10 +252,10 @@ def run(iid: str, keep_elements: bool = False) -> dict:
         print(f"[3] {iid}: 대상 입력이 아니다")
         return {}
     if s2 is None:
-        raise SystemExit(f"2단계가 먼저다: {iid}")
+        raise SystemExit(f"2단계가 먼저입니다: {iid}")
     if keep_elements:
         if not can_keep(iid):
-            raise SystemExit(f"앞서 지은 3단계 결과가 없거나 프레임이 바뀌었다: {iid}(tric run으로 다시 분석한다)")
+            raise SystemExit(f"앞서 만든 3단계 결과가 없거나 프레임이 바뀌었습니다: {iid}(tric run으로 다시 분석하세요)")
         return _run_keep(iid, d, reg, read_json(d / "03_match.json"))
     scene_id = (reg.get("scene") or reg["cut"])["id"]
     work_id = (reg.get("work") or reg["video"])["id"]

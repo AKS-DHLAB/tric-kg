@@ -96,7 +96,7 @@ def _basis(v, nos: set[int]) -> list[int]:
         except (TypeError, ValueError):
             continue
         if k not in nos:
-            raise ExemplarError(f"근거로 든 사료 {k}번이 사료 목록에 없다")
+            raise ExemplarError(f"근거로 적은 사료 {k}번이 사료 목록에 없습니다")
         if k not in out:
             out.append(k)
     return out
@@ -107,12 +107,12 @@ def _node(cons: dict, nid, subs: list[str], what: str, allow_empty: bool = True)
     if not nid:
         if allow_empty:
             return ""
-        raise ExemplarError(f"{what}을(를) 고른다")
+        raise ExemplarError(f"{josa(what, '을/를')} 고르세요")
     c = cons.get(nid)
     if not c or c.get("status") == "그만 씀":
-        raise ExemplarError(f"{what}: 없는 노드 {nid}")
+        raise ExemplarError(f"{what}: 없는 노드입니다({nid})")
     if c.get("subclass") not in subs:
-        raise ExemplarError(f"{what}: {nid} {c.get('name', '')}는 {' · '.join(SCHEMA.display_name(s) for s in subs)}이(가) 아니다")
+        raise ExemplarError(f"{what}: {josa(nid + ' ' + c.get('name', ''), '은/는')} {josa(' 또는 '.join(SCHEMA.display_name(s) for s in subs), '이/가')} 아닙니다")
     return nid
 
 
@@ -123,10 +123,10 @@ def clean(data: dict, cons: dict | None = None) -> dict:
     data = data or {}
     title = _s(data.get("title"), 200)
     if not title:
-        raise ExemplarError("제목을 넣는다")
+        raise ExemplarError("제목을 넣으세요")
     genre = _s(data.get("genre"), 10)
     if genre not in GENRES:
-        raise ExemplarError("갈래를 고른다(사건 · 의례 규범)")
+        raise ExemplarError("갈래를 고르세요(사건 또는 의례 규범)")
     srcs, nos = [], set()
     rows = [x for x in (data.get("sources") or []) if isinstance(x, dict)
             and (_s(x.get("title")) or _s(x.get("url")) or _txt(x.get("quote")))]
@@ -137,16 +137,16 @@ def clean(data: dict, cons: dict | None = None) -> dict:
         i = s["no"] if keep else k
         url = _s(s.get("url"), 500)
         if url and not URL_RE.match(url):
-            raise ExemplarError(f"사료 {i}의 주소 꼴이 이상하다")
+            raise ExemplarError(f"사료 {i}의 주소 형식이 올바르지 않습니다")
         if not _s(s.get("title"), 300):
-            raise ExemplarError(f"사료 {i}의 이름(출처 · 기사)을 넣는다")
+            raise ExemplarError(f"사료 {i}의 이름(출처, 기사)을 넣으세요")
         row = {"no": i, "title": _s(s.get("title"), 300), "url": url, "quote": _txt(s.get("quote"), 3000)}
         if isinstance(s.get("checked"), dict) and s["checked"].get("url") == url:
             row["checked"] = s["checked"]
         srcs.append(row)
         nos.add(i)
     if not srcs:
-        raise ExemplarError("사료(기사 · 의례서의 대목)를 하나 이상 넣는다. 모범 예시는 근거가 있는 것만 쓴다")
+        raise ExemplarError("사료(기사, 의례서의 대목)를 하나 이상 넣으세요. 사료 기준은 근거가 있는 것만 쓸 수 있습니다")
     w = data.get("when") or {}
     try:
         year = clean_period(_s(w.get("year"), 12))
@@ -154,7 +154,7 @@ def clean(data: dict, cons: dict | None = None) -> dict:
         raise ExemplarError(str(e))
     when = {"text": _s(w.get("text"), 200), "year": year, "conf": _conf(w.get("conf")), "basis": _basis(w.get("basis"), nos)}
     if not when["text"] and not year:
-        raise ExemplarError("때(원문 날짜, 의례 규범이면 의례서와 그 시기)를 넣는다. 모르면 미상으로 적는다")
+        raise ExemplarError("때(원문 날짜, 의례 규범이면 의례서와 그 시기)를 넣으세요. 모르면 미상으로 적으세요")
     ev = data.get("event") or {}
     event = {"node": _node(cons, ev.get("node"), ["사건"], "속한 사건"), "conf": _conf(ev.get("conf")),
              "basis": _basis(ev.get("basis"), nos)}
@@ -291,22 +291,22 @@ class Store:
         내용이 승인으로 보이는 일이 없다(감사 C8)."""
         is_app = by in approvers
         if approve and not is_app:
-            raise ExemplarError("승인은 승인자만 한다", 403)
+            raise ExemplarError("승인은 승인자만 할 수 있습니다", 403)
         with self.lock:
             with registry_lock() as reg:
                 cons = reg["concepts"]
                 c = clean(data, cons)
                 old = self.get(xid) if xid else None
                 if xid and not old:
-                    raise ExemplarError(f"없는 모범 예시: {xid}", 404)
+                    raise ExemplarError(f"없는 사료 기준입니다: {xid}", 404)
                 if old and base_version is not None and base_version != old.get("version"):
-                    raise ExemplarError(f"고치는 사이에 다른 사람이 판 {old.get('version')}로 고쳤다. 적은 것을 다시 채웠다. "
-                                        "기록에서 바뀐 칸을 본 뒤 그대로 저장하면 그 판을 덮는다.", 409)
+                    raise ExemplarError(f"고치는 사이에 다른 사람이 판 {old.get('version')}로 고쳤습니다. 내가 적은 내용은 칸에 그대로 두었습니다. "
+                                        "기록에서 바뀐 칸을 본 뒤 그대로 저장하면 그 판을 덮어씁니다.", 409)
                 t = self._iso()
                 if old:
                     fields = changed_fields(old, c)
                     if not fields and not approve:
-                        raise ExemplarError("바뀐 칸이 없다")
+                        raise ExemplarError("바뀐 칸이 없습니다")
                     meta = json.loads(json.dumps(old, ensure_ascii=False))
                     meta["title"], meta["exemplar"] = c["title"], c["exemplar"]
                     meta["updated_by"], meta["updated_at"] = by, t
@@ -358,16 +358,16 @@ class Store:
                version: int | None = None) -> dict:
         """승인 · 거부. version: 승인자가 본 판. 그사이 고쳐져 판이 바뀌었으면 받지 않는다(보지 않은 판을 승인하지 않게)."""
         if by not in approvers:
-            raise ExemplarError("승인 · 거부는 승인자만 한다", 403)
+            raise ExemplarError("승인과 거부는 승인자만 할 수 있습니다", 403)
         with self.lock:
             m = self.get(xid)
             if not m:
-                raise ExemplarError(f"없는 모범 예시: {xid}", 404)
+                raise ExemplarError(f"없는 사료 기준입니다: {xid}", 404)
             if version is not None and version != m.get("version", 1):
-                raise ExemplarError(f"보는 사이에 판 {m.get('version', 1)}로 고쳐졌다. 바뀐 것을 다시 보고 판단한다.", 409)
+                raise ExemplarError(f"보는 사이에 판 {m.get('version', 1)}로 고쳐졌습니다. 바뀐 것을 다시 보고 판단하세요.", 409)
             reason = (reason or "").strip()[:2000]
             if not approve and not reason:
-                raise ExemplarError("거부는 사유를 적는다")
+                raise ExemplarError("거부할 때는 사유를 적으세요")
             return self._append({"t": self._iso(), "by": by, "id": xid, "ev": "decide", "what": "승인함" if approve else "거부함",
                                  "state": OK if approve else NO, "fields": [], "version": m.get("version", 1), "reason": reason})
 
@@ -576,17 +576,17 @@ def alerts(nodes: list[dict], edges: list[dict], scene_periods: dict[str, str]) 
         ex_types = {NODES.place_type_of(p["node"], cons) for p in ex.get("places") or [] if p.get("conf") != "미상"}
         ex_types.discard(None)
         if s_types and ex_types and not (s_types & ex_types):
-            place_diff.append(f"{tag}: 재현의 장소 유형 {' · '.join(nm(x) for x in sorted(s_types))} / 모범 예시 "
+            place_diff.append(f"{tag}: 재현의 장소 유형 {' · '.join(nm(x) for x in sorted(s_types))} / 사료 기준 "
                               f"{' · '.join(nm(x) for x in sorted(ex_types))}")
         rid = (ex.get("ritual") or {}).get("node")
         s_rit = [t for t in shown if (cons.get(t) or {}).get("subclass") == NODES.RITUAL]
         if rid and s_rit:
             far = [r for r in s_rit if r != rid and rid not in broader_all(r) and r not in broader_all(rid)]
             if len(far) == len(s_rit):
-                ritual_diff.append(f"{tag}: 재현의 의례 {' · '.join(nm(x) for x in s_rit)} / 모범 예시의 일의 유형 {nm(rid)}")
+                ritual_diff.append(f"{tag}: 재현의 의례 {' · '.join(nm(x) for x in s_rit)} / 사료 기준의 일의 유형 {nm(rid)}")
         sp, ey = scene_periods.get(scene, ""), (ex.get("when") or {}).get("year", "")
         if sp and ey and NODES.periods_overlap(sp, ey) is False:
-            period_diff.append(f"{tag}: 극 중 시기 {sp} / 모범 예시의 때 {ey}")
+            period_diff.append(f"{tag}: 극 중 시기 {sp} / 사료 기준의 때 {ey}")
     for scene, targets in dep.items():
         sp = scene_periods.get(scene, "")
         if not sp:
@@ -595,9 +595,9 @@ def alerts(nodes: list[dict], edges: list[dict], scene_periods: dict[str, str]) 
             up = (cons.get(t) or {}).get("period", "")
             if up and NODES.periods_overlap(sp, up) is False:
                 use_diff.append(f"{scene}(시기 {sp}) -> {t} {nm(t)}: 사용 시기 {up}")
-    return [("모범 예시와 장소 유형이 다름(없어야 함의 후보, 검수에서 볼 것)", place_diff),
-            ("모범 예시와 일의 유형이 다름(없어야 함의 후보)", ritual_diff),
-            ("극 중 시기와 모범 예시의 때가 다름", period_diff),
+    return [("사료 기준과 장소 유형이 다름(없어야 함의 후보, 검수에서 볼 것)", place_diff),
+            ("사료 기준과 일의 유형이 다름(없어야 함의 후보)", ritual_diff),
+            ("극 중 시기와 사료 기준의 때가 다름", period_diff),
             ("사용 시기 밖의 장면에 나온 요소(없어야 함의 후보)", use_diff)]
 
 
@@ -614,15 +614,15 @@ def apply_link(meta: dict, xid: str, by: str, conf: str = "추정", note: str = 
     """meta(재현 장면)의 잇기를 고친다. 한 장면을 여러 모범 예시에 이을 수 있다(드라마가 여러 사건을 합친 경우)."""
     sc = link_holder(meta)
     if sc is None:
-        raise ExemplarError("모범 예시에는 재현 장면(영상 씬 · 캡처 묶음 · 분석 대상 그림)만 잇는다")
+        raise ExemplarError("사료 기준에는 재현 장면(영상 씬, 캡처 묶음, 분석 대상 그림)만 이을 수 있습니다")
     cur = [x for x in sc.get("reenacts") or [] if isinstance(x, dict)]
     if remove:
         if not any(x.get("exemplar") == xid for x in cur):
-            raise ExemplarError("이어져 있지 않다")
+            raise ExemplarError("이어져 있지 않습니다")
         sc["reenacts"] = [x for x in cur if x.get("exemplar") != xid]
         return
     if not ID_RE.match(xid) or not default().get(xid):
-        raise ExemplarError(f"없는 모범 예시: {xid}", 404)
+        raise ExemplarError(f"없는 사료 기준입니다: {xid}", 404)
     row = {"exemplar": xid, "conf": conf if conf in ("확실", "추정") else "추정", "note": _s(note, 500), "by": by, "at": now()}
     sc["reenacts"] = [x for x in cur if x.get("exemplar") != xid] + [row]
 
@@ -630,10 +630,10 @@ def apply_link(meta: dict, xid: str, by: str, conf: str = "추정", note: str = 
 def set_link(iid: str, xid: str, by: str, conf: str = "추정", note: str = "", remove: bool = False) -> tuple[dict, dict]:
     """명령줄의 잇기(웹은 server/inputs.py update_meta로 같은 apply_link를 부른다). (옛 meta, 새 meta)."""
     if not default().get(xid):
-        raise ExemplarError(f"없는 모범 예시: {xid}", 404)
+        raise ExemplarError(f"없는 사료 기준입니다: {xid}", 404)
     p = _scene_source(iid)
     if not p:
-        raise ExemplarError(f"없는 입력: {iid}", 404)
+        raise ExemplarError(f"없는 자료입니다: {iid}", 404)
     old = read_json(p / "meta.json") or {}
     new = json.loads(json.dumps(old, ensure_ascii=False))
     apply_link(new, xid, by, conf, note, remove)

@@ -61,11 +61,11 @@ def periods_overlap(a: str, b: str) -> bool | None:
 def clean_period(v: str) -> str:
     v = (v or "").strip().replace("~", "-").replace(" ", "")
     if v and not PERIOD_RE.match(v):
-        raise NodeError(f"시기는 연도 꼴로 적는다(1636 · 1721-1724). 지금: {v}")
+        raise NodeError(f"시기는 연도 형식으로 적으세요(1636, 1721-1724). 입력한 값: {v}")
     if v and "-" in v:
         a, b = v.split("-")
         if int(a) > int(b):
-            raise NodeError(f"시기의 앞 연도가 뒤 연도보다 크다: {v}")
+            raise NodeError(f"시기의 앞 연도가 뒤 연도보다 큽니다: {v}")
     return v
 
 
@@ -197,15 +197,15 @@ def basis_source(basis: dict) -> tuple[dict, str]:
     if k == "aks":
         rec = basis.get("rec") or {}
         if not rec.get("opened") or not rec.get("headword"):
-            raise NodeError("AKS 주소가 열리지 않았거나 표제어를 읽지 못했다. 주소를 확인한다.")
+            raise NodeError("AKS 주소가 열리지 않았거나 표제어를 읽지 못했습니다. 주소를 확인하세요.")
         return checked_source(rec), f"{rec.get('db', '')} 「{rec.get('headword', '')}」(사람이 주소를 붙임)"
     if k == "input":
         iid = basis.get("id", "")
         if not re.fullmatch(r"E\d-\d{2}(-\d{1,2})?", iid or ""):  # 자료 번호 꼴만(경로 글자가 끼지 않게)
-            raise NodeError(f"근거 자료 번호가 아니다: {iid}")
+            raise NodeError(f"근거 자료 번호가 아닙니다: {iid}")
         meta = read_json(DATA / iid / "input" / "meta.json") or _source_meta(iid)
         if not meta or meta.get("kind", "")[:1] != "E":
-            raise NodeError(f"근거 자료가 아니다: {iid}")
+            raise NodeError(f"근거 자료가 아닙니다: {iid}")
         src = meta.get("source") or {}
         return ({"db": "근거 입력", "db_label": f"근거 입력 {iid} 「{meta.get('title', '')}」", "db_id": iid,
                  "name": meta.get("title", ""), "hanja": "", "url": src.get("url", "")},
@@ -214,7 +214,7 @@ def basis_source(basis: dict) -> tuple[dict, str]:
         from . import exemplar
         ex = exemplar.get(basis.get("id", ""))
         if not ex:
-            raise NodeError(f"없는 모범 예시: {basis.get('id')}")
+            raise NodeError(f"없는 사료 기준입니다: {basis.get('id')}")
         try:
             no = int(basis.get("no") or 0)
         except (TypeError, ValueError):
@@ -222,11 +222,11 @@ def basis_source(basis: dict) -> tuple[dict, str]:
         srcs = {s["no"]: s for s in ex["exemplar"].get("sources", [])}
         s = srcs.get(no)
         if not s:
-            raise NodeError(f"모범 예시 {ex['id']}에 사료 {no}번이 없다")
+            raise NodeError(f"사료 기준 {ex['id']}에 사료 {no}번이 없습니다")
         return ({"db": "모범 예시", "db_label": f"모범 예시 {ex['id']}의 사료 {no}", "db_id": f"{ex['id']}#{no}",
                  "name": s.get("title", ""), "hanja": "", "url": s.get("url", ""), "gloss": s.get("quote", "")[:300]},
                 f"모범 예시 {ex['id']}의 사료 {no} 「{s.get('title', '')}」")
-    raise NodeError("근거를 하나 고른다(AKS 레코드 주소 · 근거 자료 · 모범 예시의 사료 기사).")
+    raise NodeError("근거를 하나 고르세요(AKS 레코드 주소, 근거 자료, 사료 기준의 사료 기사).")
 
 
 def _source_meta(iid: str) -> dict | None:
@@ -249,27 +249,27 @@ def _new_id(cons: dict, subclass: str) -> str:
 def _check_link(cons: dict, nid: str, rel: str, to: str) -> None:
     c, t = cons.get(nid), cons.get(to)
     if not c or not t:
-        raise NodeError(f"없는 노드: {to if c else nid}")
+        raise NodeError(f"없는 노드입니다: {to if c else nid}")
     if to == nid:
-        raise NodeError("자기 자신에게 잇지 않는다")
+        raise NodeError("자기 자신에게는 이을 수 없습니다")
     if not SCHEMA.relation_allowed(rel, c["subclass"], t["subclass"]):
         raise NodeError(f"{SCHEMA.display_name(c['subclass'])} {LINK_RELS.get(rel, rel)} {josa(SCHEMA.display_name(t['subclass']), '은/는')} "
-                        "스키마에 없는 짝이다")
+                        "스키마에 없는 조합입니다")
     if rel == "tric:within":
         rc, rt = LEVEL_RANK.get(c["subclass"], -1), LEVEL_RANK.get(t["subclass"], -1)
         if rt >= rc:
-            raise NodeError(josa(f"{t['name']}({t['subclass']})", "은/는") + f" {c['name']}({c['subclass']})보다 위 단계가 아니다")
+            raise NodeError(josa(f"{t['name']}({t['subclass']})", "은/는") + f" {c['name']}({c['subclass']})보다 위 단계가 아닙니다")
         if rc - rt != 1:  # 한 단계 위로만(지역 > 시설 > 전각 > 구획). 건너뛰면 사이의 곳을 먼저 만든다
-            raise NodeError(josa(f"{c['name']}({c['subclass']})", "은/는") + f" 한 단계 위({PLACE_LEVELS[rc - 1]})의 곳에만 잇는다. "
-                            f"{t['name']}({t['subclass']}) 안이면 그 사이의 곳을 먼저 만들어 잇는다")
+            raise NodeError(josa(f"{c['name']}({c['subclass']})", "은/는") + f" 한 단계 위({PLACE_LEVELS[rc - 1]})의 곳에만 이을 수 있습니다. "
+                            f"{t['name']}({t['subclass']}) 안에 두려면 그 사이의 곳을 먼저 만들어 이으세요")
         if nid in ancestors(to, cons) or nid == to:
-            raise NodeError("돌고 도는 계층이 된다")
+            raise NodeError("그렇게 이으면 계층이 순환합니다. 자기 안에 있는 곳 안에는 둘 수 없습니다.")
     if rel in ("skos:broader", "dcterms:hasPart"):
         seen, stack = set(), [to]
         while stack:  # to에서 rel을 따라가 nid가 나오면 고리
             x = stack.pop()
             if x == nid:
-                raise NodeError("돌고 도는 나무가 된다")
+                raise NodeError("그렇게 이으면 나무가 순환합니다. 자기 아래에 있는 것을 위에 둘 수 없습니다.")
             if x in seen:
                 continue
             seen.add(x)
@@ -281,7 +281,7 @@ def put_link(cons: dict, nid: str, rel: str, to: str, by: str, verification: str
              opened: bool | None = None) -> dict:
     """등록부 cons(잠근 것)에 관계 하나를 넣는다. replace면 같은 rel의 옛 것을 지운다(within · type은 하나만)."""
     if rel not in LINK_RELS:
-        raise NodeError(f"모르는 관계: {rel}")
+        raise NodeError(f"모르는 관계입니다: {rel}")
     _check_link(cons, nid, rel, to)
     c = cons[nid]
     keep = [x for x in c.get("links") or [] if not (x.get("rel") == rel and (replace or x.get("to") == to))]
@@ -307,16 +307,16 @@ def create(by: str, name: str, subclass: str, basis: dict, hanja: str = "", with
     """사람이 노드 하나를 정식으로 만든다(4.8). (노드 id, 만든 노드)를 돌려준다."""
     name = " ".join((name or "").split())[:100]
     if not name:
-        raise NodeError("이름을 넣는다")
+        raise NodeError("이름을 넣으세요")
     if subclass not in SCHEMA.subclasses(True) or SCHEMA.is_media(subclass) or subclass in ("미분류", "모범 예시"):
-        raise NodeError(f"사람이 만들 수 있는 종류가 아니다: {subclass}")
+        raise NodeError(f"사람이 만들 수 있는 종류가 아닙니다: {subclass}")
     period = clean_period(period)
     src, note = basis_source(basis)
     with registry_lock() as reg:
         cons = reg["concepts"]
         dup = find_name(cons, [subclass], name)
         if dup:
-            raise NodeError(f"같은 이름의 {SCHEMA.display_name(subclass)} 노드가 이미 있다: {dup} {cons[dup]['name']}")
+            raise NodeError(f"같은 이름의 {SCHEMA.display_name(subclass)} 노드가 이미 있습니다: {dup} {cons[dup]['name']}")
         nid = _new_id(cons, subclass)
         cons[nid] = {"id": nid, "class": SUBCLASS[subclass][0], "subclass": subclass, "name": name,
                      "hanja": (hanja or "").strip()[:40], "aliases": [], "first_input": "", "basis": "사람",
@@ -343,7 +343,7 @@ def set_period(nid: str, period: str, basis_text: str, by: str) -> tuple[dict, d
     with registry_lock() as reg:
         c = reg["concepts"].get(nid)
         if not c:
-            raise NodeError(f"없는 노드: {nid}")
+            raise NodeError(f"없는 노드입니다: {nid}")
         before = dict(c)
         if period:
             c["period"], c["period_basis"] = period, (basis_text or "").strip()[:300]
@@ -360,11 +360,11 @@ def edit_links(nid: str, rel: str, to: str, by: str, remove: bool = False, conf:
         cons = reg["concepts"]
         c = cons.get(nid)
         if not c:
-            raise NodeError(f"없는 노드: {nid}")
+            raise NodeError(f"없는 노드입니다: {nid}")
         before = {"links": list(c.get("links") or [])}
         if remove:
             if not drop_link(cons, nid, rel, to):
-                raise NodeError("그 관계가 없다")
+                raise NodeError("그 관계가 없습니다")
         else:
             put_link(cons, nid, rel, to, by, "인간 확인", conf, basis, order=order,
                      replace=rel in ("tric:within", "dcterms:type"))

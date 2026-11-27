@@ -159,7 +159,7 @@ class Store:
         with self._lock():
             st = self.get(n)
             if st is None:
-                raise ScoutError(f"없는 찾기다: {n}")
+                raise ScoutError(f"없는 찾기입니다: {n}")
             fn(st)
             write_json(self.dir(n) / "state.json", st)
             return st
@@ -217,7 +217,7 @@ def _ytdlp(args: list[str], timeout: int) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=_env(), cwd=str(Path.home()))
     except subprocess.TimeoutExpired:
-        raise ScoutError(f"유튜브가 {timeout}초 안에 답하지 않았다")
+        raise ScoutError(f"유튜브가 {timeout}초 안에 답하지 않았습니다")
 
 
 def _yt_fail(p: subprocess.CompletedProcess, what: str) -> ScoutError:
@@ -225,10 +225,10 @@ def _yt_fail(p: subprocess.CompletedProcess, what: str) -> ScoutError:
     hint = ""
     low = err.lower()
     if "sign in" in low or "bot" in low or "429" in low:
-        hint = " 유튜브가 이 서버의 요청을 막은 것으로 보인다. 이 영상은 캡처를 떠서 올리기로 올린다."
+        hint = " 유튜브가 이 서버의 요청을 막은 것으로 보입니다. 이 영상은 캡처해서 ‘올리기’로 올리세요."
     elif "private" in low or "unavailable" in low or "removed" in low:
-        hint = " 영상이 비공개이거나 없어졌다."
-    return ScoutError(f"{what}: {err or f'yt-dlp 끝 코드 {p.returncode}'}.{hint}")
+        hint = " 영상이 비공개이거나 없어졌습니다."
+    return ScoutError(f"{what}: {err or f'오류 코드 {p.returncode}'}.{hint}")
 
 
 def pick_format(formats: list[dict]) -> dict | None:
@@ -253,23 +253,23 @@ def pick_format(formats: list[dict]) -> dict | None:
 def fetch_meta(vid: str) -> dict:
     """살펴보기(돈 안 듦): 제목 · 채널 · 길이 · 챕터 · 받을 형식. 영상은 받지 않는다."""
     if not ID_RE.fullmatch(vid or ""):
-        raise ScoutError("유튜브 영상 주소가 아니다")
+        raise ScoutError("유튜브 영상 주소가 아닙니다")
     p = _ytdlp(["--skip-download", "--dump-single-json", watch_url(vid)], META_TIMEOUT)
     if p.returncode != 0 or not p.stdout.strip():
-        raise _yt_fail(p, "영상 정보를 읽지 못했다")
+        raise _yt_fail(p, "영상 정보를 읽지 못했습니다")
     try:
         d = json.loads(p.stdout)
     except json.JSONDecodeError:
-        raise ScoutError("영상 정보를 읽지 못했다(답이 JSON이 아님)")
+        raise ScoutError("영상 정보를 읽지 못했습니다")
     live = d.get("live_status") or ""
     if live in ("is_live", "is_upcoming", "post_live"):
-        raise ScoutError("지금 중계 중이거나 아직 시작하지 않은 영상이다. 다시보기가 올라온 뒤에 한다")
+        raise ScoutError("지금 중계 중이거나 아직 시작하지 않은 영상입니다. 다시보기가 올라온 뒤에 하세요")
     dur = int(d.get("duration") or 0)
     if dur <= 0:
-        raise ScoutError("영상의 길이를 알 수 없다")
+        raise ScoutError("영상의 길이를 알 수 없습니다")
     fmt = pick_format(d.get("formats") or [])
     if fmt is None:
-        raise ScoutError("받을 수 있는 영상 형식이 없다(720p 이하)")
+        raise ScoutError("받을 수 있는 영상 형식이 없습니다(720p 이하)")
     chapters = [{"start": int(c.get("start_time") or 0), "end": int(c.get("end_time") or 0), "title": str(c.get("title") or "")[:100]}
                 for c in (d.get("chapters") or [])[:60]]
     return {"id": vid, "title": str(d.get("title") or "")[:200], "channel": str(d.get("channel") or d.get("uploader") or "")[:100],
@@ -291,7 +291,7 @@ def download(vid: str, fmt: dict, dest: Path) -> Path:
                 "-o", str(dest / "video.%(ext)s"), watch_url(vid)], DOWNLOAD_TIMEOUT)
     got = sorted(x for x in dest.glob("video.*") if x.is_file())
     if p.returncode != 0 or not got:
-        raise _yt_fail(p, "영상을 받지 못했다")
+        raise _yt_fail(p, "영상을 받지 못했습니다")
     return got[0]
 
 
@@ -579,7 +579,7 @@ def estimate(reserved_usd: float = 0.0) -> dict:
     reserved = round(max(0.0, float(reserved_usd or 0)), 3)
     free = None if rem is None else rem - reserved
     ok = free is None or hi * 1.5 <= free
-    why = "" if ok else f"어림 상한의 1.5배({hi * 1.5:.2f}달러)가 남은 돈({(free if free is not None else 0):.2f}달러)보다 크다(결정 43)"
+    why = "" if ok else f"예상 비용 상한의 1.5배({hi * 1.5:.2f}달러)가 남은 돈({(free if free is not None else 0):.2f}달러)보다 큽니다"
     if llm.off():   # LLM을 부르지 않는 사이트(견본, v0.8.4): 훑기는 늘 LLM이라 찾지 않는다(영상도 받지 않음)
         ok, why = False, llm.OFF_WHY
     detail = {"0 씬 훑기": (1, 1), "0 씬 고르기": (0, MAX_SPANS)}
@@ -597,21 +597,21 @@ def check_span(duration: int, start: str, end: str) -> tuple[int, int]:
     s_txt, e_txt = (start or "").strip(), (end or "").strip()
     if not s_txt and not e_txt:
         if duration > MAX_SPAN:
-            raise ScoutError(f"영상이 {tc(duration)}로 길다. 볼 구간을 {MAX_SPAN // 60}분 안으로 적는다")
+            raise ScoutError(f"영상이 {tc(duration)}로 깁니다. 볼 구간을 {MAX_SPAN // 60}분 안으로 적으세요")
         return 0, duration
     a = tc_sec(s_txt) if s_txt else 0
     b = tc_sec(e_txt) if e_txt else None
     if a is None or (e_txt and b is None):
-        raise ScoutError("볼 구간은 분:초 또는 시:분:초 꼴로 적는다(예: 48:00 ~ 62:00)")
+        raise ScoutError("볼 구간은 분:초 또는 시:분:초 형식으로 적으세요(예: 48:00 ~ 62:00)")
     if b is None:
         b = min(duration, a + MAX_SPAN)
     b = min(b, duration)
     if a >= b:
-        raise ScoutError(f"볼 구간의 시작이 끝보다 뒤이거나 영상 길이({tc(duration)}) 밖이다")
+        raise ScoutError(f"볼 구간의 시작이 끝보다 뒤이거나 영상 길이({tc(duration)}) 밖입니다")
     if b - a > MAX_SPAN:
-        raise ScoutError(f"볼 구간은 한 번에 {MAX_SPAN // 60}분까지다(지금 {tc(b - a)})")
+        raise ScoutError(f"볼 구간은 한 번에 {MAX_SPAN // 60}분까지입니다(지금 {tc(b - a)})")
     if b - a < 6:
-        raise ScoutError("볼 구간이 너무 짧다(6초 이상)")
+        raise ScoutError("볼 구간은 6초 이상이어야 합니다")
     return a, b
 
 
@@ -621,7 +621,7 @@ def run(n: int, store: Store | None = None) -> dict:
     store = store or Store()
     st = store.get(n)
     if st is None:
-        raise SystemExit(f"없는 찾기다: {n}")
+        raise SystemExit(f"없는 찾기입니다: {n}")
     d = store.dir(n)
     with contextlib.suppress(Exception):  # 하루가 지난 다른 찾기의 영상을 먼저 치운다(디스크)
         store.sweep()
@@ -629,7 +629,7 @@ def run(n: int, store: Store | None = None) -> dict:
                         store.update(n, lambda s: s.update({"state": "도는 중", "stage": text})))
     try:
         if not st.get("span"):
-            raise ScoutError("볼 구간이 정해지지 않았다")
+            raise ScoutError("볼 구간이 정해지지 않았습니다")
         a, b = st["span"]
         video = store.video(n)
         if video is None:
@@ -647,7 +647,7 @@ def run(n: int, store: Store | None = None) -> dict:
         shutil.rmtree(d / "coarse", ignore_errors=True)
         got = grab_many(video, [float(t) for t in times], d / "coarse", COARSE_SHEET[2])
         if len(got) < 2:
-            raise ScoutError("영상에서 프레임을 뽑지 못했다(영상 파일이 깨졌거나 볼 구간이 영상 밖이다)")
+            raise ScoutError("영상에서 프레임을 뽑지 못했습니다(영상 파일이 깨졌거나 볼 구간이 영상 밖입니다)")
         sheets = make_sheets([(tc(t), p) for t, p in got], d / "coarse", COARSE_SHEET)
         prompt = coarse_prompt(st, a, b, step, len(got), len(sheets))
         say(f"LLM이 구간을 고르는 중(묶음 그림 {len(sheets)}장)")
@@ -668,7 +668,7 @@ def run(n: int, store: Store | None = None) -> dict:
             folder = d / "fine" / f"C{c:02d}"
             fgot = grab_many(video, ftimes, folder, FINE_SHEET[2])
             if len(fgot) < 2:
-                return [], "이 구간에서 프레임을 뽑지 못했다"
+                return [], "이 구간에서 프레임을 뽑지 못했습니다"
             fsheets = make_sheets([(f"{i} · {tc(t)}", p) for i, (t, p) in enumerate(fgot, 1)], folder, FINE_SHEET)
             cuts = scene_cuts(video, fgot[0][0], fgot[-1][0])
             fp = fine_prompt(sp, fgot[0][0], fgot[-1][0], fstep, len(fgot), len(fsheets), cuts, topic)
@@ -725,7 +725,7 @@ def run(n: int, store: Store | None = None) -> dict:
 def _scene(st: dict, k: int) -> dict:
     sc = next((x for x in st.get("scenes") or [] if x.get("k") == k), None)
     if sc is None:
-        raise ScoutError("없는 씬이다")
+        raise ScoutError("없는 씬입니다")
     return sc
 
 
@@ -749,18 +749,18 @@ def nudge(store: Store, n: int, k: int, i: int, delta: float, keep: set[int] | N
     """씬 k의 i번째 프레임을 delta초 옮겨 다시 뽑는다. keep: 그때 화면에서 체크한 프레임(옮긴 프레임은 체크를 그대로 둔다)."""
     video = store.video(n)
     if video is None:
-        raise ScoutError("받은 영상을 이미 지웠다(받고 하루 뒤 지운다). 같은 주소로 다시 찾으면 된다")
+        raise ScoutError("받은 영상을 이미 지웠습니다(받고 하루 뒤에 지웁니다). 같은 주소로 다시 찾으면 됩니다")
     st = store.get(n)
     sc = _scene(st, k)
     if not 1 <= i <= len(sc["frames"]):
-        raise ScoutError("없는 프레임이다")
+        raise ScoutError("없는 프레임입니다")
     dur = int(st["meta"]["duration"])
     t = round(min(max(0.0, sc["frames"][i - 1]["t"] + delta), max(0.0, dur - 0.5)), 1)
     if any(abs(f["t"] - t) < 0.05 for j, f in enumerate(sc["frames"], 1) if j != i):
-        raise ScoutError(f"{tc(t)}의 프레임은 이미 있다")
+        raise ScoutError(f"{tc(t)}의 프레임은 이미 있습니다")
     name = frame_name(k, t)
     if not grab(video, t, store.dir(n) / name):
-        raise ScoutError(f"{tc(t)}의 프레임을 뽑지 못했다")
+        raise ScoutError(f"{tc(t)}의 프레임을 뽑지 못했습니다")
     with Image.open(store.dir(n) / name) as im:
         w, h = im.size
 
@@ -776,19 +776,19 @@ def add_frame(store: Store, n: int, k: int, text: str, keep: set[int] | None = N
     """씬 k에 사람이 적은 시각의 프레임을 더한다(더한 프레임은 체크). keep: 그때 화면에서 체크한 프레임."""
     video = store.video(n)
     if video is None:
-        raise ScoutError("받은 영상을 이미 지웠다(받고 하루 뒤 지운다). 같은 주소로 다시 찾으면 된다")
+        raise ScoutError("받은 영상을 이미 지웠습니다(받고 하루 뒤에 지웁니다). 같은 주소로 다시 찾으면 됩니다")
     st = store.get(n)
     sc = _scene(st, k)
     t = tc_sec(text)
     if t is None or t >= int(st["meta"]["duration"]):
-        raise ScoutError("더할 시각은 영상 안의 분:초로 적는다")
+        raise ScoutError("더할 시각은 영상 안의 분:초로 적으세요")
     if len(sc["frames"]) >= MAX_FRAMES:
-        raise ScoutError(f"프레임은 씬 하나에 {MAX_FRAMES}장까지")
+        raise ScoutError(f"프레임은 씬 하나에 {MAX_FRAMES}장까지입니다")
     if any(abs(f["t"] - t) < 0.05 for f in sc["frames"]):
-        raise ScoutError(f"{tc(t)}의 프레임은 이미 있다")
+        raise ScoutError(f"{tc(t)}의 프레임은 이미 있습니다")
     name = frame_name(k, float(t))
     if not grab(video, float(t), store.dir(n) / name):
-        raise ScoutError(f"{tc(t)}의 프레임을 뽑지 못했다")
+        raise ScoutError(f"{tc(t)}의 프레임을 뽑지 못했습니다")
     with Image.open(store.dir(n) / name) as im:
         w, h = im.size
 

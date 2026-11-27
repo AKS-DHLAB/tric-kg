@@ -275,9 +275,9 @@ class Inputs:
                     hit[iid] = hit.get(iid, 0) + 1
             for iid, n in hit.items():
                 if n == len(files):
-                    block[iid] = f"올린 이미지 {n}장이 모두 {iid}에 이미 있다"
+                    block[iid] = f"올린 이미지 {n}장이 모두 {iid}에 있음"
                 else:
-                    warn.setdefault(iid, []).append(f"이미지 {n}장이 같다")
+                    warn.setdefault(iid, []).append(f"이미지 {n}장이 같음")
         others = self.all()
         if KINDS[kind].get("scene"):
             vk = video_key((meta.get("work") or {}).get("url", ""))
@@ -292,9 +292,9 @@ class Inputs:
                 b0, b1 = tc_sec(os0), tc_sec(os1)
                 a1_, b1_ = (a1 if a1 is not None else a0), (b1 if b1 is not None else b0)
                 if a0 is None or b0 is None:
-                    warn.setdefault(x["id"], []).append("같은 영상이다(구간을 적지 않아 겹치는지 알 수 없다)")
+                    warn.setdefault(x["id"], []).append("같은 영상(구간을 적지 않아 겹치는지 알 수 없음)")
                 elif a0 <= b1_ and b0 <= a1_:
-                    warn.setdefault(x["id"], []).append(f"같은 영상의 겹치는 구간이다({osc.get('start', '')}~{osc.get('end', '')})")
+                    warn.setdefault(x["id"], []).append(f"같은 영상의 겹치는 구간({osc.get('start', '')}~{osc.get('end', '')})")
         else:
             src = video_key((meta.get("source") or {}).get("url", ""))
             fp = text_fp(body) if body else ""
@@ -304,21 +304,21 @@ class Inputs:
                 if "scene" in m or "cut" in m:
                     continue
                 if src and video_key((m.get("source") or {}).get("url", "")) == src:
-                    warn.setdefault(x["id"], []).append("출처 주소가 같다")
+                    warn.setdefault(x["id"], []).append("출처 주소가 같음")
                 for t in m.get("texts") or []:
                     p = x["path"] / t.get("file", "")
                     if not p.is_file():
                         continue
                     if fp and p.suffix == ".md" and text_fp(p.read_text(encoding="utf-8", errors="replace")) == fp:
-                        block[x["id"]] = f"글 본문이 {x['id']}와 같다"
+                        block[x["id"]] = f"글 본문이 {x['id']}와 같음"
                     if urls and p.suffix == ".csv":
                         with open(p, encoding="utf-8-sig", newline="") as fh:
                             have = {video_key(r.get("aks_url", "")) for r in csv.DictReader(fh)} - {""}
                         both = urls & have
                         if both and urls == have:
-                            block[x["id"]] = f"AKS 주소 목록이 {x['id']}와 같다"
+                            block[x["id"]] = f"AKS 주소 목록이 {x['id']}와 같음"
                         elif both:
-                            warn.setdefault(x["id"], []).append(f"AKS 주소 {len(both)}개가 같다")
+                            warn.setdefault(x["id"], []).append(f"AKS 주소 {len(both)}개가 같음")
         return ([{"id": i, "why": w} for i, w in sorted(block.items())],
                 [{"id": i, "why": " · ".join(ws)} for i, ws in sorted(warn.items()) if i not in block])
 
@@ -326,13 +326,13 @@ class Inputs:
 
     def _draft(self, token: str, alias: str) -> tuple[Path, dict]:
         if not re.fullmatch(r"[A-Za-z0-9_-]{16,40}", token or ""):
-            raise InputError("올리기 표가 맞지 않다", 404)
+            raise InputError("올리던 내용을 찾지 못했습니다. 처음부터 다시 올리세요.", 404)
         d = self.drafts / token
         st = read_json(d / "draft.json")
         if not st:
-            raise InputError("올리기 표가 없거나 끝났다(24시간이 지나면 지운다)", 404)
+            raise InputError("올리던 내용이 없거나 기한(24시간)이 지났습니다. 처음부터 다시 올리세요.", 404)
         if st["by"] != alias:
-            raise InputError("다른 사람이 시작한 올리기다", 403)
+            raise InputError("다른 사람이 시작한 올리기입니다", 403)
         return d, st
 
     def _sweep(self) -> None:
@@ -352,7 +352,7 @@ class Inputs:
 
     def start(self, alias: str, kind: str) -> str:
         if kind not in KINDS:
-            raise InputError(f"모르는 종류: {kind}")
+            raise InputError(f"알 수 없는 종류: {kind}")
         with self.lock:  # 동시에 시작해도 다른 요청의 지우기가 짓는 중인 표를 지우지 않게
             self._sweep()
             token = secrets.token_urlsafe(18)
@@ -365,27 +365,27 @@ class Inputs:
         with self.lock:
             d, st = self._draft(token, alias)
             if not KINDS[st["kind"]].get("images"):
-                raise InputError(f"{KINDS[st['kind']]['name']}에는 이미지를 올리지 않는다")
+                raise InputError(f"{KINDS[st['kind']]['name']}에는 이미지를 올릴 수 없습니다")
             if len(st["files"]) >= MAX_FILES:
                 raise InputError(f"이미지는 {MAX_FILES}장까지")
             if not data or len(data) > MAX_FILE:
                 raise InputError(f"이미지 하나는 {MAX_FILE // 1024 // 1024} MiB까지(빈 파일도 안 됨)", 413)
             ext = sniff_image(data)
             if not ext:
-                raise InputError("jpg · png · webp 이미지만 받는다(영상 파일은 받지 않는다, 결정 37)", 415)
+                raise InputError("jpg, png, webp 이미지만 받습니다. 영상 파일은 받지 않습니다.", 415)
             try:
                 with Image.open(io.BytesIO(data)) as im:
                     im.verify()
                 with Image.open(io.BytesIO(data)) as im:
                     w, h = im.size
             except Exception:  # noqa: BLE001 - 압축 폭탄(Pillow의 DecompressionBombError)도 여기서 거절
-                raise InputError("이미지가 열리지 않는다(깨진 파일이거나 너무 큼)", 415)
+                raise InputError("이미지가 열리지 않습니다. 깨진 파일이거나 너무 큽니다.", 415)
             if w * h > MAX_PIXELS:
-                raise InputError(f"이미지가 너무 크다({w}×{h}). 한 장 4,000만 화소까지(정사각이면 한 변 6,300쯤)", 413)
+                raise InputError(f"이미지가 너무 큽니다({w}×{h}). 한 장에 4,000만 화소까지 받습니다(정사각형이면 한 변 약 6,300픽셀).", 413)
             sha = hashlib.sha256(data).hexdigest()
             twin = next((i for i, f in enumerate(st["files"], 1) if f.get("sha256") == sha), 0)
             if twin:
-                raise InputError(f"이 올리기의 {twin}번째 이미지와 같은 이미지다. 같은 이미지는 한 번만 올린다", 409)
+                raise InputError(f"이번에 올린 {twin}번째 이미지와 같습니다. 같은 이미지는 한 번만 올리세요.", 409)
             k = len(st["files"]) + 1
             fname = f"images/I{k:02d}.{ext}"
             (d / fname).write_bytes(data)
@@ -402,23 +402,23 @@ class Inputs:
             spec = KINDS[kind]
             meta = self.build_meta(kind, data, st["files"], alias, today, at)
             if spec.get("images") and not st["files"]:
-                raise InputError("이미지를 한 장 이상 올린다")
+                raise InputError("이미지를 한 장 이상 올리세요.")
             body, rows = "", []
             if spec.get("text"):
                 body = _s(data.get("body"), 90_000)
                 if len(body) < 20:
-                    raise InputError("글(본문)을 20자 이상 넣는다")
+                    raise InputError("본문을 20자 이상 넣으세요.")
             if spec.get("urls"):
                 rows = self.parse_urls(data.get("urls", ""))
                 if not rows:
-                    raise InputError("AKS 레코드 주소를 한 줄에 하나씩 넣는다(이름, 주소 꼴도 됨)")
+                    raise InputError("AKS 레코드 주소를 한 줄에 하나씩 넣으세요. ‘이름, 주소’ 형식도 됩니다.")
             block, warn = self.duplicates(kind, meta, st["files"], body, rows)
             if block:
-                raise InputError("이미 있는 자료와 같아 받지 않았다: " + " · ".join(x["why"] for x in block)
-                                 + ". 쓰임을 바꾸려면 그 자료의 설정에서 바꾼다", 409, same=block)
+                raise InputError("이미 있는 자료와 같아 받지 않았습니다. " + ", ".join(x["why"] for x in block)
+                                 + ". 쓰임을 바꾸려면 그 자료의 설정에서 바꾸세요.", 409, same=block)
             if warn and not data.get("force"):
-                raise InputError("이미 있는 자료와 겹친다: " + " · ".join(f"{x['id']}({x['why']})" for x in warn)
-                                 + ". 다른 자료가 맞으면 '그래도 올리기'를 누른다", 409, same=warn, warn=True)
+                raise InputError("이미 있는 자료와 겹칩니다. " + ", ".join(f"{x['id']}({x['why']})" for x in warn)
+                                 + ". 다른 자료가 맞으면 ‘그래도 올리기’를 누르세요.", 409, same=warn, warn=True)
             if spec.get("text"):
                 (d / "text").mkdir(exist_ok=True)
                 (d / "text" / "body.md").write_text(body + "\n", encoding="utf-8")
@@ -467,7 +467,7 @@ class Inputs:
         spec = KINDS[kind]
         title = _s(data.get("title"), 200)
         if not title:
-            raise InputError("제목을 넣는다")
+            raise InputError("제목을 넣으세요.")
         roles = [r for r in _list(data.get("roles")) if r in ROLES] or spec["roles"]
         meta = {"id": "", "kind": kind, "kind_name": spec["name"], "roles": roles, "title": title,
                 "topic": _list(data.get("topic"), 10)}
@@ -476,9 +476,9 @@ class Inputs:
             sc = data.get("scene") or {}
             url = _s(w.get("url"), 500)
             if url and not URL_RE.match(url):
-                raise InputError("저작 주소(유튜브 등)의 꼴이 이상하다")
+                raise InputError("저작 주소(유튜브 등)의 형식이 맞지 않습니다.")
             if not _s(w.get("title"), 200):
-                raise InputError("저작(영상) 제목을 넣는다")
+                raise InputError("저작(영상) 제목을 넣으세요.")
             h = self.human_from(data)
             meta["work"] = {"medium": "영상", "title": _s(w.get("title"), 200), "nature": _s(w.get("nature"), 100),
                             "channel": _s(w.get("channel"), 100), "date": _s(w.get("date"), 40),
@@ -487,7 +487,7 @@ class Inputs:
             start, end = _s(sc.get("start"), 12), _s(sc.get("end"), 12)
             for v in (start, end):
                 if v and not TC_RE.match(v):
-                    raise InputError(f"타임코드는 분:초 또는 시:분:초 꼴(지금 {v})")
+                    raise InputError(f"타임코드는 분:초 또는 시:분:초 형식으로 적으세요(지금 {v}).")
             meta["scene"] = {"start": start, "end": end, "desc": _s(sc.get("desc"), 2000),
                              "procedure": h["procedure"], "procedure_basis": h["procedure_basis"],
                              "known": {k: h[k] for k in HUMAN_LIST}}
@@ -502,7 +502,7 @@ class Inputs:
             src = data.get("source") or {}
             url = _s(src.get("url"), 500)
             if url and not URL_RE.match(url):
-                raise InputError("출처 주소의 꼴이 이상하다")
+                raise InputError("출처 주소의 형식이 맞지 않습니다.")
             meta["source"] = {"org": _s(src.get("org"), 100), "db": _s(src.get("db"), 60), "url": url, "checked": today}
             it = data.get("item") or {}
             if kind in ("E1", "E2", "E3"):
@@ -519,7 +519,7 @@ class Inputs:
                 if spec.get("timecode"):
                     tc = _s(tcs[i] if i < len(tcs) else "", 12)
                     if not TC_RE.match(tc):
-                        raise InputError(f"{i + 1}번째 이미지의 타임코드가 없거나 꼴이 이상하다(분:초)")
+                        raise InputError(f"{i + 1}번째 이미지의 타임코드가 없거나 형식이 맞지 않습니다(분:초).")
                     row["timecode"] = tc
                 out.append(row)
             meta["files"] = out
@@ -538,7 +538,7 @@ class Inputs:
         with self.lock:
             p = self.source(iid)
             if p is None:
-                raise InputError(f"없는 입력: {iid}", 404)
+                raise InputError(f"없는 자료: {iid}", 404)
             old = read_json(p / "meta.json") or {}
             new = json.loads(json.dumps(old, ensure_ascii=False))
             fn(new)
@@ -548,7 +548,7 @@ class Inputs:
     def set_roles(self, iid: str, roles: list[str]) -> tuple[dict, dict]:
         roles = [r for r in ROLES if r in roles]
         if not roles:
-            raise InputError("쓰임을 하나 이상 고른다(분석 대상 · 근거)")
+            raise InputError("쓰임을 하나 이상 고르세요(분석 대상, 근거).")
 
         def f(m):
             m["roles"] = roles
@@ -563,11 +563,11 @@ class Inputs:
         cons = registry().get("concepts", {})
         miss = [x for x in h["places"] if not find_name(cons, PLACE_LEVELS, x)]
         if miss:
-            raise InputError(f"장소 나무에 없는 곳이다: {' · '.join(miss)}. 홈 > 등록 > 노드 만들기의 장소 계층에서 먼저 만든다(근거와 함께)")
+            raise InputError(f"장소 계층에 없는 곳입니다: {', '.join(miss)}. 홈 > 등록 > 노드 만들기의 장소 계층에서 근거와 함께 먼저 만드세요.")
 
         def f(m):
             if "scene" not in m:
-                raise InputError("사람이 아는 정보는 영상 씬 · 캡처 묶음에만 있다")
+                raise InputError("사람이 아는 정보는 영상 씬과 캡처 묶음에만 있습니다.")
             m["scene"]["procedure"], m["scene"]["procedure_basis"] = h["procedure"], h["procedure_basis"]
             known = m["scene"].setdefault("known", {})
             for k in HUMAN_LIST:

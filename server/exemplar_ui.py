@@ -21,8 +21,8 @@ from pipeline.common import josa, read_json, registry, source_meta
 
 from . import app as A
 
-PRINCIPLE = ("사료가 말하지 않는 것은 오류가 아니다. 사료 기준에 없는 요소는 규범 · 사전과 비교하고, 그것도 없으면 근거 없음이다. "
-             "'없어야 함'은 사료 · 규범 · 시기가 다른 것을 말할 때만 쓴다.")
+PRINCIPLE = ("사료가 말하지 않는 것은 오류가 아닙니다. 사료 기준에 없는 요소는 규범이나 사전과 비교하고, 그것도 없으면 근거 없음입니다. "
+             "‘없어야 함’은 사료, 규범, 시기가 다른 것을 말할 때만 씁니다.")
 ROWS = {"sources": 3, "places": 3, "people": 4, "attire": 3}   # 쓰기 화면에 더 보이는 빈 줄 수
 
 
@@ -141,7 +141,7 @@ def basis_links(ex: dict, basis: list) -> str:
 def field_rows(ex: dict) -> list[tuple[str, str, str, str]]:
     """(칸, 값, 확신도, 근거) 줄."""
     e = ex.get("exemplar") or {}
-    rows = [("갈래", E(e.get("genre", "")) + (" <span class='muted small'>(의례서가 정한 대로의 장면, 어느 날의 일이 아님)</span>"
+    rows = [("갈래", E(e.get("genre", "")) + (" <span class='muted small'>(의례서에 정해진 의례의 한 대목, 어느 날의 일이 아님)</span>"
                                               if e.get("genre") == "의례 규범" else ""), "", "")]
     w = e.get("when") or {}
     rows.append(("때", E(w.get("text", "")) + (f" <span class='muted small'>(연도 {E(w['year'])})</span>" if w.get("year") else ""),
@@ -225,7 +225,7 @@ def scene_metas() -> dict[str, dict]:
 def linked_list(xid: str) -> str:
     rows = X.reenacted_by(xid, scene_metas())
     if not rows:
-        return "<p class='muted small'>아직 이어진 재현이 없다. 재현 장면의 자료 화면에서 '사료 기준에 잇기'로 잇는다.</p>"
+        return "<p class='muted small'>아직 이어진 재현이 없습니다. 재현 장면의 자료 화면에 있는 ‘사료 기준과 비교’에서 이으세요.</p>"
     groups: dict[str, list[str]] = {}
     for iid, x in rows:
         m = scene_metas()[iid]
@@ -245,7 +245,7 @@ def view_one(xid: str, ver: int | None = None) -> bytes | None:
     b = [f"<p class='small'><a href='{A.U('/exemplars')}'>사료 기준</a> › {E(xid)}</p>",
          f"<h1>{E(ex.get('title', ''))} <span class='badge'>{E(xid)}</span>{state_badge(state)}</h1>"]
     if ver:
-        b.append(f"<p class='note'>{josa(f'옛 판 {ver}', '을/를')} 보고 있다. <a href='{A.U('/exemplar/' + xid)}'>지금 판 보기</a></p>")
+        b.append(f"<p class='note'>{josa(f'옛 판 {ver}', '을/를')} 보고 있습니다. <a href='{A.U('/exemplar/' + xid)}'>지금 판 보기</a></p>")
     b.append(f"<p class='muted small'>노드 {nlink(ex.get('node_id', ''))} · 판 {ex.get('version', 1)} · {E(PRINCIPLE)}</p>")
     btn = []
     if (admin() or approver()) and not ver:
@@ -253,7 +253,7 @@ def view_one(xid: str, ver: int | None = None) -> bytes | None:
     if A.cur_side() in ("qa", None):
         btn.append(f"<a class='btn ghost' href='{A.U('/review/approve')}?x={E(xid)}'>승인 창에서 보기</a>")
     else:
-        btn.append(A.cross_note("qa", "승인 · 거부는 승인 탭"))
+        btn.append(A.cross_note("qa", "승인과 거부는 ‘승인’ 탭"))
     if A.is_admin(alias()) and not ver:
         btn.append(f"<a class='btn ghost' href='{A.U(f'/exemplar/{xid}/delete')}'>지우기</a>")
     b.append("<p class='btns'>" + " ".join(btn) + "</p>")
@@ -266,10 +266,9 @@ def view_one(xid: str, ver: int | None = None) -> bytes | None:
 def delete_blocked() -> str:
     """사료 기준을 지금 지울 수 없으면 그 까닭(자료 지우기와 같은 막음)."""
     if not A.is_admin(alias()):
-        return "사료 기준은 관리자만 지운다."
+        return "사료 기준은 관리자만 지울 수 있습니다."
     if any(j["state"] == "도는 중" for j in A._req.app.jobs.all()):
-        return ("지금 도는 작업이 있다. 그래프를 짓는 중에 사료 기준을 옮기면 결과가 어긋나므로, 그 작업이 끝난 뒤에 지운다"
-                "(보통 몇 초에서 몇 분).")
+        return "지금 진행 중인 작업이 있습니다. 끝난 뒤에 지우세요(보통 몇 초에서 몇 분)."
     return ""
 
 
@@ -284,7 +283,7 @@ def view_delete(xid: str) -> bytes | None:
     rs = A.review_state()
     n_cmp = sum(len(rs.compares_of(iid, xid)) for iid, _ in linked) if rs else 0
     b = [f"<p class='small'><a href='{A.U('/exemplars')}'>사료 기준</a> › <a href='{A.U('/exemplar/' + xid)}'>{E(xid)}</a> › 지우기</p>",
-         f"<h1>사료 기준 지우기: {E(xid)} 「{E(title)}」</h1><div class='kv'>"
+         f"<h1>사료 기준 지우기: {E(xid)} ‘{E(title)}’</h1><div class='kv'>"
          f"<div>상태 · 판</div><div>{state_badge(st.state(xid))} 판 {ex.get('version', 1)}</div>"
          f"<div>쓴 사람</div><div>{E(ex.get('added_by', ''))} {E((ex.get('added_at') or '')[:16].replace('T', ' '))}</div>"
          f"<div>이어진 재현</div><div>{len(linked)}개" + (f" · 비교 판정 {n_cmp}건" if n_cmp else "") + "</div></div>"]
@@ -292,14 +291,15 @@ def view_delete(xid: str) -> bytes | None:
     if why:
         b.append(f"<p class='err'>{E(why)}</p><p><a href='{A.U('/exemplar/' + xid)}'>사료 기준으로 돌아가기</a></p>")
         return A.page(f"{xid} 지우기", "".join(b))
-    li = [("지우는 것이 아니라 <b>보관으로 옮긴다</b>. 사료 기준 목록 · 승인 창 · 그래프에서 사라지지만 파일(판마다의 사본 포함)은 남아, "
-           "관리자가 명령줄로 되살릴 수 있다."),
-          "그래프에서 이 사료 기준의 노드와 관계가 빠진다. 그래프는 돈이 들지 않는 작업(5단계)이 곧바로 다시 짓는다.",
-          "작성 · 수정 · 승인 기록과 비교 판정 기록은 지우지 않는다.",
-          f"번호 {E(josa(xid, '은/는'))} 다시 쓰지 않는다. 누가 언제 지웠는지 바뀐 기록에 남는다."]
+    li = [("지우지 않고 <b>보관으로 옮깁니다</b>. 사료 기준 목록, 승인 화면, 그래프에서는 사라지지만 파일은 남아 "
+           "관리자가 되살릴 수 있습니다."),
+          "그래프에서 이 사료 기준의 노드와 관계가 빠집니다. 그래프는 바로 다시 만들어지며 돈이 들지 않습니다.",
+          "작성, 수정, 승인 기록과 비교 판정 기록은 남습니다.",
+          f"번호 {E(josa(xid, '은/는'))} 다시 쓰지 않습니다. 누가 언제 지웠는지 바뀐 기록에 남습니다."]
     if linked:
-        li.insert(2, f"이어진 재현 {len(linked)}개의 잇기는 그 자료에 남지만 그래프에는 들지 않는다. 그 자료 화면의 '사료 기준에 잇기'에서 뗀다: "
-                  + ", ".join(f"<a href='{A.U('/input/' + iid + '#reenacts')}'>{E(iid)}</a>" for iid, _ in linked) + ".")
+        li.insert(2, f"이어진 재현 {len(linked)}개의 잇기는 그 자료에 남지만 그래프에는 반영되지 않습니다. "
+                  "떼려면 그 자료 화면의 ‘사료 기준과 비교’에서 떼세요("
+                  + ", ".join(f"<a href='{A.U('/input/' + iid + '#reenacts')}'>{E(iid)}</a>" for iid, _ in linked) + ").")
     b.append("<div class='danger'><ul>" + "".join(f"<li>{x_}</li>" for x_ in li) + "</ul>"
              f"<form method='post' action='{A.U(f'/exemplar/{xid}/delete')}' class='btns'>{A.csrf_field()}"
              f"<input type='hidden' name='confirm' value='{E(xid)}'>"
@@ -316,7 +316,7 @@ def post_delete(h, xid: str, f: dict, s):
     if why:
         return h._send(403 if "관리자" in why else 409, A.view_message("지우지 않음", why, "/exemplar/" + xid))
     if f.get("confirm") != xid:
-        return h._send(400, A.view_message("지우지 않음", "확인 화면에서 지우기를 누른다.", f"/exemplar/{xid}/delete"))
+        return h._send(400, A.view_message("지우지 않음", "확인 화면에서 ‘지우기’를 누르세요.", f"/exemplar/{xid}/delete"))
     with store().lock:  # 고치기 · 승인과 겹치지 않게
         try:
             row = A._req.app.inputs.remove(xid, s.alias, exemplar=True)
@@ -325,7 +325,7 @@ def post_delete(h, xid: str, f: dict, s):
     job = h._queue_rebuild(s)
     A._req.app.changes.add(s.alias, "모범 예시 지움", xid, f"「{ex.get('title', '')}」 · 판 {ex.get('version', 1)} · 보관 {row['to']}",
                            before=ex, job=job)
-    s.flash = (f"{josa(xid, '을/를')} 지웠다(보관으로 옮김). {josa(f'작업 {job}', '이/가')} 그래프를 다시 짓는다", f"/job/{job}")
+    s.flash = (f"{josa(xid, '을/를')} 보관으로 옮겼습니다. {josa(f'작업 {job}', '이/가')} 그래프를 다시 만듭니다.", f"/job/{job}")
     return h._redirect("/exemplars")
 
 
@@ -334,20 +334,20 @@ def view_list() -> bytes:
     states = st.states()
     exs = st.all()
     b = ["<h1>사료 기준</h1>",
-         "<p class='lead'>한 번 있었던 일(사건)이나 의례서가 정한 의례의 한 대목(의례 규범)을 사람이 사료로 쓴 것이다. 재현 장면을 여기에 이어 "
-         "비교해 판정한다. 승인자가 승인한 것만 다음 판에 LLM에 본보기로 넘긴다.</p>",
+         "<p class='lead'>한 번 있었던 일(사건)이나 의례서가 정한 의례의 한 대목(의례 규범)을 사람이 사료에 근거해 씁니다. "
+         "재현 장면을 여기에 이어 비교하고 판정합니다. 승인자가 승인한 것만 앞으로 LLM에 넘길 본보기로 쓸 예정입니다.</p>",
          f"<p class='muted small'>{E(PRINCIPLE)}</p>"]
     if admin():
         b.append(f"<p><a class='btn' href='{A.U('/exemplars/new')}'>새 사료 기준 쓰기</a> "
-                 + A.cross_note("qa", "승인은 승인자가 승인 탭") + "</p>")
+                 + A.cross_note("qa", "승인은 ‘승인’ 탭") + "</p>")
     else:
-        b.append("<p class='muted small'>쓰기는 관리자가, 고치기는 관리자와 승인자가 한다.</p>")
+        b.append("<p class='muted small'>쓰기는 관리자가, 고치기는 관리자와 승인자가 할 수 있습니다.</p>")
     if not exs:
-        b.append("<p class='muted'>아직 없다.</p>")
+        b.append("<p class='muted'>아직 없음</p>")
         return A.page("사료 기준", "".join(b))
     pick = A.is_admin(alias())   # 골라 지우기(v0.7.0): 모범 예시는 관리자만 지운다(견본의 손님도 아님)
-    btn = ("<p class='btns'><button type='submit' class='bad'>고른 것 지우기</button> <span class='muted small'>체크한 사료 기준을 "
-           "보관으로 옮긴다(다음 화면에서 한 번 더 확인).</span></p>")
+    btn = ("<p class='btns'><button type='submit' class='bad'>고른 것 지우기</button> <span class='muted small'>고른 사료 기준을 "
+           "보관으로 옮깁니다. 다음 화면에서 한 번 더 확인합니다.</span></p>")
     b.append((f"<form method='get' action='{A.U('/inputs/delete')}' class='pickform'>{btn}" if pick else "")
              + "<table><tr>" + ("<th><input type='checkbox' data-check-all title='모두 고르기'></th>" if pick else "")
              + "<th>id</th><th>제목</th><th>갈래</th><th>때</th><th>상태</th><th>이어진 재현</th><th>쓴 사람</th></tr>")
@@ -383,12 +383,12 @@ def form(ex: dict | None, err: str = "", data: dict | None = None) -> bytes:
          f"<h1>{'사료 기준 고치기: ' + E(xid) if xid else '새 사료 기준 쓰기'} {state_badge(st) if st else ''}</h1>"]
     if err:
         b.append(f"<p class='err'>{E(err)}</p>")
-    b.append("<div class='note small'><b>쓰는 법.</b> 원문(실록 · 승정원일기 · 의궤 · 의례서)에서 확인한 것만 쓴다. 모르면 '미상'으로 둔다. "
-             "후보가 있으면 확신도 '추정'으로 적고 메모에 근거를 단다. 칸마다 확신도와 근거(아래 사료 목록의 번호, 예: 1, 3)를 단다. "
-             "사람 · 장소 · 의례 · 복식은 그래프의 노드에서 고른다. 고를 노드가 없으면 "
-             f"<a href='{A.U('/nodes/new')}' target='_blank'>노드 만들기</a>에서 근거와 함께 먼저 만든다(새 창). "
-             "그림(반차도 · 도설)은 근거 자료로 올리고 그 주소를 사료에 적는다. "
-             "새로 쓰면 '승인 대기'가 되고, 승인자가 승인 창에서 승인한다." + f" {E(PRINCIPLE)}</div>")
+    b.append("<div class='note small'><b>쓰는 법.</b> 실록, 승정원일기, 의궤, 의례서 같은 원문에서 확인한 것만 적으세요. 모르면 ‘미상’으로 둡니다. "
+             "후보가 있으면 확신도를 ‘추정’으로 하고 메모에 근거를 적으세요. 칸마다 확신도와 근거(아래 사료 목록의 번호, 예: 1, 3)를 적습니다.<br>"
+             "사람, 장소, 의례, 복식은 그래프의 노드에서 고릅니다. 고를 노드가 없으면 "
+             f"<a href='{A.U('/nodes/new')}' target='_blank'>노드 만들기</a>에서 근거와 함께 먼저 만드세요. "
+             "반차도나 도설 같은 그림은 근거 자료로 올리고 그 주소를 사료에 적으세요. "
+             "새로 쓰면 승인 대기가 되고, 승인자가 승인합니다." + f"<br>{E(PRINCIPLE)}</div>")
     base = (data or {}).get("_base_version") or (ex or {}).get("version") or ""
     b.append(f"<form method='post' action='{act}'>{A.csrf_field()}"
              + (f"<input type='hidden' name='base_version' value='{E(str(base))}'>" if xid else ""))
@@ -401,8 +401,8 @@ def form(ex: dict | None, err: str = "", data: dict | None = None) -> bytes:
              "<div><label>갈래</label>" + "".join(
                  f"<label style='display:inline;color:inherit;margin-right:10px'><input type='radio' name='genre' value='{g}'"
                  f"{' checked' if genre == g else ''}> {g}</label>" for g in X.GENRES) + "</div></div>"
-             "<p class='small muted'>사건: 날짜가 있는 한 번의 일. 의례 규범: 의례서가 정한 대로의 장면(어느 날의 일이 아님). "
-             "의례 규범이면 '때'에 의례서와 그 시기를 적는다(예: 국조속오례의 1744).</p>"
+             "<p class='small muted'>사건은 날짜가 있는 한 번의 일이고, 의례 규범은 의례서에 정해진 의례의 한 대목입니다. "
+             "의례 규범이면 ‘때’에 의례서와 그 시기를 적으세요(예: 국조속오례의 1744).</p>"
              "<div class='rowform'>"
              f"<div><label>때(원문 날짜, 의례 규범이면 의례서와 시기)</label><input name='when_text' value='{E(w.get('text', ''))}' "
              "placeholder='예: 인조 14년 12월 13일 계미'></div>"
@@ -416,9 +416,9 @@ def form(ex: dict | None, err: str = "", data: dict | None = None) -> bytes:
              f"<div><label>근거</label><input name='event_basis' value='{E(basis_text(ev.get('basis')))}'></div></div></fieldset>")
     # 사료
     srcs = e.get("sources") or []
-    b.append("<fieldset class='ex'><legend>사료(번호가 칸의 근거가 된다)</legend>"
-             "<p class='small muted'>기사 · 대목마다 한 줄. 이름에 출처와 기사(예: 인조실록 33권 14년 12월 13일 계미 1번째 기사), 주소, "
-             "인용(원문이나 번역의 발췌)을 적는다. 저장하면 서버가 주소를 열어 본다. 줄을 비우면 그 번호는 빠진다(번호는 다시 매기지 않는다).</p>")
+    b.append("<fieldset class='ex'><legend>사료(번호를 칸의 근거로 씀)</legend>"
+             "<p class='small muted'>기사나 대목마다 한 줄씩 적습니다. 이름에는 출처와 기사(예: 인조실록 33권 14년 12월 13일 계미 1번째 기사)를, "
+             "인용에는 원문이나 번역의 발췌를 적으세요. 저장하면 주소가 열리는지 확인합니다. 줄을 비우면 그 번호는 빠지고, 번호는 다시 매기지 않습니다.</p>")
     n_src = max([s.get("no", 0) for s in srcs] + [0]) + ROWS["sources"]
     by_no = {s.get("no"): s for s in srcs}
     for i in range(1, min(n_src, 30) + 1):
@@ -436,8 +436,8 @@ def form(ex: dict | None, err: str = "", data: dict | None = None) -> bytes:
              f"<div><label>확신도</label>{conf_select('ritual_conf', r.get('conf', ''))}</div>"
              f"<div><label>근거</label><input name='ritual_basis' value='{E(basis_text(r.get('basis')))}'></div>"
              f"<div><label>메모</label><input name='ritual_note' value='{E(r.get('note', ''))}' placeholder='원문의 말(예: 인견)'></div></div>"
-             "<p class='small muted'>장소: 확정이면 확실, 후보면 추정으로 여러 줄. 계층(지역 > 시설 > 전각 > 구획)의 고유한 곳에서 고른다. "
-             f"없으면 <a href='{A.U('/graph/places')}' target='_blank'>장소 계층</a>에서 만든다.</p>")
+             "<p class='small muted'>장소는 확정이면 확실, 후보면 추정으로 적고 여러 줄을 쓸 수 있습니다. 지역 > 시설 > 전각 > 구획 계층의 고유 장소에서 고르고, "
+             f"없으면 <a href='{A.U('/graph/places')}' target='_blank'>장소 계층</a>에서 만드세요.</p>")
     pls = list(e.get("places") or [])
     for i in range(1, len(pls) + ROWS["places"] + 1):
         p = pls[i - 1] if i <= len(pls) else {}
@@ -449,8 +449,8 @@ def form(ex: dict | None, err: str = "", data: dict | None = None) -> bytes:
     b.append(f"<div class='rowform'><div style='grid-column:1/-1'><label>장소 메모(예: 전각 미상, 후보 문정전 · 숭문당)</label>"
              f"<input name='place_note' value='{E(e.get('place_note', ''))}'></div></div></fieldset>")
     # 사람
-    b.append("<fieldset class='ex'><legend>사람</legend><p class='small muted'>줄마다 인물(있으면), 그때의 신분(관직 · 품계 포함), 그 일에서 맡은 역할, "
-             "인원. 인물 노드가 없으면 이름만 적어도 된다(그래프에는 신분 · 역할로 든다).</p>")
+    b.append("<fieldset class='ex'><legend>사람</legend><p class='small muted'>줄마다 인물, 그때의 신분(관직과 품계 포함), 그 일에서 맡은 역할, "
+             "인원을 적습니다. 인물 노드가 없으면 이름만 적어도 됩니다. 그래프에는 신분과 역할로 반영됩니다.</p>")
     pps = list(e.get("people") or [])
     for i in range(1, len(pps) + ROWS["people"] + 1):
         p = pps[i - 1] if i <= len(pps) else {}
@@ -465,7 +465,7 @@ def form(ex: dict | None, err: str = "", data: dict | None = None) -> bytes:
                  f"<div><label>메모</label><input name='pp_note_{i}' value='{E(p.get('note', ''))}'></div></div>")
     b.append("</fieldset>")
     # 복식
-    b.append("<fieldset class='ex'><legend>복식</legend><p class='small muted'>줄마다 입은 사람(신분이나 역할)과 복식 · 복장. 원문이 말하지 않으면 비워 둔다.</p>")
+    b.append("<fieldset class='ex'><legend>복식</legend><p class='small muted'>줄마다 입은 사람(신분이나 역할)과 복식이나 복장을 고릅니다. 원문에 없으면 비워 두세요.</p>")
     ats = list(e.get("attire") or [])
     for i in range(1, len(ats) + ROWS["attire"] + 1):
         a = ats[i - 1] if i <= len(ats) else {}
@@ -478,7 +478,7 @@ def form(ex: dict | None, err: str = "", data: dict | None = None) -> bytes:
     b.append("</fieldset>")
     lay = e.get("layout") or {}
     b.append("<fieldset class='ex'><legend>배치 · 인원 · 자세 · 메모</legend><div class='rowform'>"
-             f"<div style='grid-column:1/-1'><label>배치 · 인원 · 자세(원문이 말하는 것. 말하지 않으면 비우고 확신도 미상)</label>"
+             f"<div style='grid-column:1/-1'><label>배치 · 인원 · 자세(원문에 있는 것만, 없으면 비우고 확신도 미상)</label>"
              f"<textarea name='layout_text' style='min-height:70px;font:inherit'>{E(lay.get('text', ''))}</textarea></div>"
              f"<div><label>확신도</label>{conf_select('layout_conf', lay.get('conf', '미상'))}</div>"
              f"<div><label>근거</label><input name='layout_basis' value='{E(basis_text(lay.get('basis')))}'></div>"
@@ -488,9 +488,9 @@ def form(ex: dict | None, err: str = "", data: dict | None = None) -> bytes:
     if approver():
         btns.append("<button type='submit' name='action' value='approve' class='btn'>" + ("고치고 승인" if xid else "작성하고 승인") + "</button>")
     b.append("<p class='btns'>" + " ".join(btns) + f" <a class='btn ghost' href='{A.U('/exemplar/' + xid if xid else '/exemplars')}'>그만두기</a></p>"
-             "<p class='muted small'>" + ("승인자가 고치면 상태가 그대로이거나(고친 것 저장) 승인이 된다(고치고 승인). " if approver() else
-                                          "승인된 것 · 거부된 것을 고치면 다시 승인 대기가 된다. ")
-             + "고칠 때마다 옛 판이 남고, 누가 언제 무엇을 고쳤는지 기록에 남는다.</p></form>")
+             "<p class='muted small'>" + ("승인자가 고칠 때 ‘고친 것 저장’은 상태를 그대로 두고, ‘고치고 승인’은 승인합니다. " if approver() else
+                                          "승인되거나 거부된 것을 고치면 다시 승인 대기가 됩니다. ")
+             + "고칠 때마다 옛 판이 남고, 누가 언제 무엇을 고쳤는지 기록됩니다.</p></form>")
     return A.page("사료 기준 쓰기", "".join(b))
 
 
@@ -534,7 +534,7 @@ def _keep_checked(data: dict, old: dict | None) -> dict:
 
 def post_save(h, xid: str | None, f: dict, s):
     if not (admin() or (xid and approver())):  # 새로 쓰기는 관리자, 고치기는 관리자 · 승인자
-        return h._send(403, A.view_message("거절", "사료 기준은 관리자가 쓰고, 관리자 · 승인자가 고친다.", "/exemplars"))
+        return h._send(403, A.view_message("거절", "사료 기준은 관리자가 쓰고, 관리자와 승인자가 고칠 수 있습니다.", "/exemplars"))
     st = store()
     old = st.get(xid) if xid else None
     if xid and not old:
@@ -555,8 +555,8 @@ def post_save(h, xid: str | None, f: dict, s):
     A._req.app.changes.add(s.alias, "모범 예시 " + ("고침" if b4 else "씀"), nid, f"{nid} 「{af['title']}」 · {st.state(nid)}",
                            before=b4, after=af, job=h._queue_rebuild(s))
     bad = [x for x in af["exemplar"]["sources"] if x.get("url") and not (x.get("checked") or {}).get("opened")]
-    s.flash = (f"{josa(nid, '을/를')} {'고쳤다' if b4 else '저장했다'} · {st.state(nid)}"
-               + (f" · 사료 주소 {len(bad)}개가 열리지 않았다(주소를 확인한다)" if bad else ""), None)
+    s.flash = (f"{josa(nid, '을/를')} {'고쳤습니다' if b4 else '저장했습니다'} · {st.state(nid)}"
+               + (f" · 사료 주소 {len(bad)}개가 열리지 않았습니다. 주소를 확인하세요." if bad else ""), None)
     return h._redirect("/exemplar/" + nid)
 
 
@@ -567,10 +567,10 @@ def view_approve(qs: dict) -> bytes:
     states = st.states()
     exs = st.all()
     b = ["<h1>사료 기준 승인</h1>",
-         f"<p class='lead'>모두가 같은 화면을 보지만 승인 · 거부 단추는 승인자({E(' · '.join(approvers()) or '정하지 않음')})만 누른다. "
-         "한 번에 하나씩 보고, 누르면 다음 승인 대기로 넘어간다. 거부는 사유를 적는다.</p>"]
+         f"<p class='lead'>승인과 거부는 승인자({E(', '.join(approvers()) or '정하지 않음')})만 할 수 있습니다. "
+         "누르면 다음 승인 대기로 넘어갑니다.</p>"]
     if not exs:
-        b.append("<p class='muted'>아직 사료 기준이 없다.</p>")
+        b.append("<p class='muted'>아직 사료 기준 없음</p>")
         return A.page("사료 기준 승인", "".join(b))
     ids = [m["id"] for m in exs]
     cur = qs.get("x") if qs.get("x") in ids else next((i for i in ids if states.get(i, X.WAIT) == X.WAIT), ids[0])
@@ -585,19 +585,19 @@ def view_approve(qs: dict) -> bytes:
     nxt = f"<a class='btn ghost' href='{A.U('/review/approve')}?x={E(ids[k + 1])}'>다음 →</a>" if k < len(ids) - 1 else ""
     ex = st.get(cur)
     b.append(f"<div class='inav'>{prev}<b>{k + 1} / {len(ids)}</b>{nxt}</div>"
-             f"<h2>{E(cur)} 「{E(ex.get('title', ''))}」 {state_badge(states.get(cur, X.WAIT))}</h2>")
+             f"<h2>{E(cur)} ‘{E(ex.get('title', ''))}’ {state_badge(states.get(cur, X.WAIT))}</h2>")
     b.append(render(ex))
     b.append("<h3>기록</h3>" + history(cur))
     b.append("<h3>이어진 재현</h3>" + linked_list(cur))
-    dis = "" if approver() else f" disabled title='승인 · 거부는 승인자({E(' · '.join(approvers()) or '정하지 않음')})만 누른다'"
+    dis = "" if approver() else f" disabled title='승인과 거부는 승인자({E(', '.join(approvers()) or '정하지 않음')})만 할 수 있습니다'"
     b.append(f"<form method='post' action='{A.U(f'/exemplar/{cur}/decide')}' class='judge'>{A.csrf_field()}"
              f"<input type='hidden' name='version' value='{E(str(ex.get('version', 1)))}'>"
-             "<h2>판단 <span class='small muted'>사유는 거부에 꼭 적는다. 승인에도 적을 수 있다.</span></h2>"
+             "<h2>판단 <span class='small muted'>거부할 때는 사유를 꼭 적어 주세요. 승인할 때도 적을 수 있습니다.</span></h2>"
              f"<textarea name='reason' maxlength='2000' style='min-height:60px;font:inherit' placeholder='사유'{dis}></textarea>"
              f"<div class='btns'><button type='submit' name='action' value='approve' class='btn'{dis}>승인</button>"
              f"<button type='submit' name='action' value='reject' class='btn ghost'{dis}>거부</button>"
              + (f"<a class='btn ghost' href='{A.U(f'/exemplar/{cur}/edit')}'>고치기</a>" if approver() or admin() else "")
-             + "</div>" + ("" if approver() else "<p class='muted small'>승인 · 거부는 승인자만 누른다. 고치기는 관리자와 승인자(승인자가 아닌 사람이 고치면 다시 승인 대기).</p>")
+             + "</div>" + ("" if approver() else "<p class='muted small'>고치기는 관리자와 승인자가 할 수 있습니다. 승인자가 아닌 사람이 고치면 다시 승인 대기가 됩니다.</p>")
              + "</form>")
     return A.page("사료 기준 승인", "".join(b))
 
@@ -612,7 +612,7 @@ def post_decide(h, xid: str, f: dict, s):
     A._req.app.changes.add(s.alias, f"모범 예시 {ev['what'][:2]}", xid, X.history_line(ev), job=h._queue_rebuild(s))
     states = st.states()
     nxt = next((m["id"] for m in st.all() if states.get(m["id"], X.WAIT) == X.WAIT), None)
-    s.flash = (f"{xid}: {ev['what']}" + ("" if nxt else " · 승인 대기가 더 없다"), None)
+    s.flash = (f"{xid}: {ev['what']}" + ("" if nxt else " · 남은 승인 대기 없음"), None)
     return h._redirect(f"/review/approve?x={nxt or xid}")
 
 
@@ -651,7 +651,7 @@ def input_section(iid: str, meta: dict) -> str:
     links = X.links_of(source_meta(iid) or meta)
     b = ["<h2 id='reenacts'>사료 기준과 비교</h2>"]
     if not admin():  # 회색 단추의 까닭
-        b.append("<p class='muted small'>잇기 · 떼기와 극 중 시기 · 신분과 역할 저장은 관리자만 한다(비교 화면은 누구나 연다).</p>")
+        b.append("<p class='muted small'>잇기와 떼기, 극 중 시기와 신분 · 역할 저장은 관리자만 할 수 있습니다. 비교 화면은 누구나 열 수 있습니다.</p>")
     if links:
         b.append("<ul class='tight'>")
         for x in links:
@@ -663,7 +663,7 @@ def input_section(iid: str, meta: dict) -> str:
                          f"class='quiet'{'' if admin() else ' disabled'}>떼기</button></form></li>")
                 continue
             dis = "" if admin() else " disabled"
-            b.append(f"<li><a href='{A.U('/exemplar/' + ex['id'])}'>{E(ex['id'])} 「{E(ex.get('title', ''))}」</a> "
+            b.append(f"<li><a href='{A.U('/exemplar/' + ex['id'])}'>{E(ex['id'])} ‘{E(ex.get('title', ''))}’</a> "
                      f"{state_badge(st.state(ex['id']))} {conf_tag(x.get('conf', ''))} "
                      f"<a class='btn' href='{A.U(f'/input/{iid}/compare/{ex[chr(105) + chr(100)]}')}'>비교 화면</a> "
                      f"<form method='post' action='{A.U(f'/input/{iid}/reenacts')}' class='inline'>{A.csrf_field()}"
@@ -671,8 +671,8 @@ def input_section(iid: str, meta: dict) -> str:
                      + (f" <span class='small muted'>{E(x['note'])}</span>" if x.get("note") else "") + "</li>")
         b.append("</ul>")
     else:
-        b.append("<p class='muted small'>아직 이어진 사료 기준이 없다. 이 장면이 재현하려 한 일(사건 · 의례서의 대목)의 사료 기준에 이으면, "
-                 "검수 항목에 그 사료 기준이 기준으로 나오고 비교 화면에서 배치 · 인원 · 자세까지 판정한다.</p>")
+        b.append("<p class='muted small'>아직 이어진 사료 기준이 없습니다. 이 장면이 재현하려 한 사건이나 의례서 대목의 사료 기준에 이으면, "
+                 "검수 항목에 그 사료 기준이 나오고 비교 화면에서 배치, 인원, 자세까지 판정할 수 있습니다.</p>")
     if admin():
         opts = "".join(f"<option value='{E(m['id'])}'>{E(m['id'])} {E(m.get('title', ''))} ({E(st.state(m['id']))})</option>"
                        for m in st.all() if st.state(m["id"]) != X.NO)
@@ -682,10 +682,10 @@ def input_section(iid: str, meta: dict) -> str:
                      f"<div><label>확신도</label>{conf_select('conf', '추정', False)}</div>"
                      "<div style='grid-column:span 2'><label>메모(왜 이 일의 재현으로 보나)</label><input name='note'></div>"
                      "<div><button type='submit' class='btn'>잇기</button></div></form>"
-                     "<p class='muted small'>드라마는 여러 사건을 합치므로 한 장면을 여러 사료 기준에 이을 수 있다. 잇기는 돈이 들지 않는다"
-                     "(그래프만 다시 짓는다).</p>")
+                     "<p class='muted small'>드라마는 여러 사건을 합치기도 하므로 한 장면을 여러 사료 기준에 이을 수 있습니다. "
+                     "잇기는 돈이 들지 않습니다.</p>")
         else:
-            b.append(f"<p class='small'>이을 사료 기준이 없다. <a href='{A.U('/exemplars/new')}'>새로 쓰기</a></p>")
+            b.append(f"<p class='small'>이을 사료 기준이 없습니다. <a href='{A.U('/exemplars/new')}'>새로 쓰기</a></p>")
     # 극 중 시기 · 신분과 역할(영상 씬 · 캡처 묶음만)
     if "scene" not in meta:
         return "".join(b)
@@ -703,19 +703,19 @@ def input_section(iid: str, meta: dict) -> str:
              "<h3>극 중 시기 · 사람의 신분과 역할</h3><div class='rowform'>"
              f"<div><label>극 중 시기(연도: 1636 · 1721-1724)</label><input name='period' value='{E(sc.get('period', ''))}'{dis} "
              f"placeholder='{E(period)}'></div><div class='small muted' style='grid-column:span 2'>지금: {E(period) or '없음'}"
-             + (f"({E(where)})" if where else "") + ". 비우면 이어진 사료 기준의 연도를 쓴다.</div></div>"
-             + (rows or "<p class='muted small'>사람이 아는 정보에 인물을 적으면 여기서 그 인물의 신분 · 역할을 고를 수 있다.</p>")
-             + f"<p><button type='submit' class='btn ghost'{dis}>저장(그래프만 다시 짓는다, 돈 들지 않음)</button></p></form>")
+             + (f"({E(where)})" if where else "") + ". 비우면 이어진 사료 기준의 연도를 씁니다.</div></div>"
+             + (rows or "<p class='muted small'>사람이 아는 정보에 인물을 적으면 여기서 그 인물의 신분과 역할을 고를 수 있습니다.</p>")
+             + f"<p><button type='submit' class='btn ghost'{dis}>저장(돈 들지 않음)</button></p></form>")
     return "".join(b)
 
 
 def post_reenacts(h, iid: str, f: dict, s):
     if not admin():
-        return h._send(403, A.view_message("거절", "잇기는 관리자만 한다.", f"/input/{iid}"))
+        return h._send(403, A.view_message("거절", "잇기는 관리자만 할 수 있습니다.", f"/input/{iid}"))
     xid = f.get("exemplar", "")
     remove = f.get("remove") == "1"
     if not store().get(xid) and not (remove and X.ID_RE.match(xid)):  # 지운 모범 예시에 걸린 잇기는 뗄 수 있다
-        return h._send(400, A.view_message("저장하지 않음", "사료 기준을 고른다.", f"/input/{iid}"))
+        return h._send(400, A.view_message("저장하지 않음", "사료 기준을 고르세요.", f"/input/{iid}"))
     try:
         old, new = A._req.app.inputs.update_meta(iid, lambda m: X.apply_link(m, xid, s.alias, f.get("conf", "추정"), f.get("note", ""), remove))
     except X.ExemplarError as e:
@@ -725,14 +725,14 @@ def post_reenacts(h, iid: str, f: dict, s):
     job = h._queue_rebuild(s)
     A._req.app.changes.add(s.alias, "재현 " + ("뗌" if remove else "이음"), iid, f"{iid} -> {xid}",
                            before=X.links_of(old), after=X.links_of(new), job=job)
-    s.flash = ((f"{josa(iid, '을/를')} {xid}에 이었다" if not remove else f"{iid}에서 {josa(xid, '을/를')} 뗐다")
-               + " · 그래프를 다시 짓는다", f"/job/{job}")
+    s.flash = ((f"{josa(iid, '을/를')} {xid}에 이었습니다" if not remove else f"{iid}에서 {josa(xid, '을/를')} 뗐습니다")
+               + ". 그래프를 다시 만듭니다.", f"/job/{job}")
     return h._redirect(f"/input/{iid}?step=3#reenacts")
 
 
 def post_scene_extra(h, iid: str, f: dict, s):
     if not admin():
-        return h._send(403, A.view_message("거절", "관리자만 고친다.", f"/input/{iid}"))
+        return h._send(403, A.view_message("거절", "관리자만 고칠 수 있습니다.", f"/input/{iid}"))
     try:
         period = NODES.clean_period(f.get("period", ""))
     except NODES.NodeError as e:
@@ -745,13 +745,13 @@ def post_scene_extra(h, iid: str, f: dict, s):
         stt, rl = f.get(f"status_{i}", ""), f.get(f"role_{i}", "")
         for nid, sub in ((stt, NODES.STATUS), (rl, NODES.ROLE)):
             if nid and (cons().get(nid) or {}).get("subclass") != sub:
-                return h._send(400, A.view_message("저장하지 않음", f"{josa(nid, '은/는')} {josa(SCHEMA.display_name(sub), '이/가')} 아니다", f"/input/{iid}"))
+                return h._send(400, A.view_message("저장하지 않음", f"{josa(nid, '은/는')} {josa(SCHEMA.display_name(sub), '이/가')} 아닙니다.", f"/input/{iid}"))
         if stt or rl:
             pr[p] = {"status": stt, "role": rl}
 
     def fn(m):
         if "scene" not in m:
-            raise A.inputs.InputError("영상 씬 · 캡처 묶음에만 있다")
+            raise A.inputs.InputError("영상 씬과 캡처 묶음에만 있습니다.")
         m["scene"]["period"] = period
         m["scene"].setdefault("known", {})["people_roles"] = pr
     try:
@@ -761,7 +761,7 @@ def post_scene_extra(h, iid: str, f: dict, s):
     job = h._queue_rebuild(s)
     A._req.app.changes.add(s.alias, "극 중 시기 · 신분과 역할", iid, f"시기 {period or '비움'} · 사람 {len(pr)}",
                            before=old.get("scene"), after=new.get("scene"), job=job)
-    s.flash = ("저장했다 · 그래프를 다시 짓는다", f"/job/{job}")
+    s.flash = ("저장했습니다. 그래프를 다시 만듭니다.", f"/job/{job}")
     return h._redirect(f"/input/{iid}?step=3#reenacts")
 
 
@@ -832,7 +832,7 @@ def item_exemplar_pane(iid: str, e: dict, t: dict) -> str:
     for ex, x in linked:
         st = store().state(ex["id"])
         rows = matches(ex, target)
-        head = (f"<h3>비교할 근거: 사료 기준 <a href='{A.U('/exemplar/' + ex['id'])}'>{E(ex['id'])} 「{E(ex.get('title', ''))}」</a> "
+        head = (f"<h3>비교할 근거: 사료 기준 <a href='{A.U('/exemplar/' + ex['id'])}'>{E(ex['id'])} ‘{E(ex.get('title', ''))}’</a> "
                 f"{state_badge(st)}</h3>")
         body = []
         if rows:
@@ -851,11 +851,11 @@ def item_exemplar_pane(iid: str, e: dict, t: dict) -> str:
             if pn and any(f == "places" for f, _, _ in rows):
                 body.append(f"<p class='small'>장소 메모: {E(pn)}</p>")
         else:
-            body.append("<p class='small muted'>사료 기준에 이 요소의 짝이 없다(사료가 말하지 않음). 사전 · 규범과 비교한다. "
-                        "사료가 말하지 않는 것은 오류가 아니다.</p>")
+            body.append("<p class='small muted'>사료 기준에 이 요소의 짝이 없습니다. 사전이나 규범과 비교하세요. "
+                        "사료가 말하지 않는 것은 오류가 아닙니다.</p>")
         body.append(f"<details class='memo'><summary>사료 기준 전체 보기</summary>{render(ex)}</details>")
         body.append(f"<p class='small'><a href='{A.U(f'/input/{iid}/compare/{ex[chr(105) + chr(100)]}')}'>비교 화면에서 칸마다 보기</a>"
-                    + (" · 승인 대기: 아직 승인되지 않은 기준이다" if st == X.WAIT else "") + "</p>")
+                    + (" · 아직 승인되지 않은 기준" if st == X.WAIT else "") + "</p>")
         b.append(f"<div class='pane exrow'>{head}{''.join(body)}</div>")
     return "".join(b)
 
@@ -903,8 +903,8 @@ def view_compare(iid: str, xid: str) -> bytes | None:
     reg = c["reg"]
     e = ex.get("exemplar") or {}
     b = [f"<p class='small'><a href='{A.U('/input/' + iid)}'>{E(iid)} {E(reg.get('title', ''))}</a> › 사료 기준과 비교</p>",
-         f"<h1>비교: {E(iid)} ↔ <a href='{A.U('/exemplar/' + xid)}'>{E(xid)} 「{E(ex.get('title', ''))}」</a> {state_badge(store().state(xid))}</h1>",
-         f"<p class='note small'>{E(PRINCIPLE)} 판정은 검수 항목 한 곳에만 둔다(아래 단추로 간다). 배치 · 인원 · 자세와 짝이 없는 줄만 여기서 판정한다.</p>"]
+         f"<h1>비교: {E(iid)} ↔ <a href='{A.U('/exemplar/' + xid)}'>{E(xid)} ‘{E(ex.get('title', ''))}’</a> {state_badge(store().state(xid))}</h1>",
+         f"<p class='note small'>{E(PRINCIPLE)} 짝이 있는 줄은 검수 항목에서 판정합니다. 여기서는 배치 · 인원 · 자세와 짝이 없는 줄만 판정합니다.</p>"]
     b.append("<div class='imgs'>")
     for im in reg.get("images", []):
         b.append(f"<figure><a href='{A.img_url(iid, im['file'])}' target='_blank'><img src='{A.img_url(iid, im['file'])}' loading='lazy'></a>"
@@ -944,12 +944,12 @@ def view_compare(iid: str, xid: str) -> bytes | None:
     lay = e.get("layout") or {}
     rows.append(f"<tr><td><b>배치 · 인원 · 자세</b><br>{E(lay.get('text', '')).replace(chr(10), '<br>') or '<span class=muted>원문이 말하지 않음</span>'} "
                 f"{conf_tag(lay.get('conf', ''))} {basis_links(ex, lay.get('basis'))}</td>"
-                f"<td class='small muted'>위의 프레임이 재현 쪽 자료다</td><td>{layout_form(iid, xid, cmp.get('layout'))}</td></tr>")
+                f"<td class='small muted'>위의 프레임과 비교</td><td>{layout_form(iid, xid, cmp.get('layout'))}</td></tr>")
     b.append("<table><tr><th>사료가 말하는 것</th><th>재현의 짝(검수 항목)</th><th>판정</th></tr>" + "".join(rows) + "</table>")
     rest = [(k, it) for k, it in enumerate(items, 1) if it["target"] not in used
             and reviews.judged_kind(c["nodes"].get(it["target"], {}).get("subclass", ""))]
     b.append(f"<h2>재현에 있는데 사료가 말하지 않는 요소 ({len(rest)})</h2>"
-             "<p class='small muted'>지금 검수 그대로 사전 · 규범과 비교한다. 오류가 아니다.</p><ul class='tight'>"
+             "<p class='small muted'>평소 검수처럼 사전이나 규범과 비교합니다. 오류가 아닙니다.</p><ul class='tight'>"
              + "".join(f"<li>{item_cell(k, it)}</li>" for k, it in rest) + "</ul>")
     return A.page(f"{iid} 비교 {xid}", "".join(b))
 
@@ -978,14 +978,14 @@ def post_compare(h, iid: str, xid: str, f: dict, s):
     row = f.get("row", "")
     ex = store().get(xid)
     if not any(x.get("exemplar") == xid for x in X.links_of(source_meta(iid) or {})):
-        return h._send(400, A.view_message("저장하지 않음", f"{josa(iid, '은/는')} {xid}에 이어져 있지 않다", f"/input/{iid}"))
+        return h._send(400, A.view_message("저장하지 않음", f"{josa(iid, '은/는')} {xid}에 이어져 있지 않습니다.", f"/input/{iid}"))
     c = A.load_cut(iid)
     paired = row_pairs(ex, c, A.depicts_items(c) if c["nodes"] else [])
     if row != "layout" and row not in paired:  # 없는 줄 · 미상인 줄은 받지 않는다
-        return h._send(400, A.view_message("저장하지 않음", "모르는 줄(사료 기준이 바뀌었으면 비교 화면을 다시 연다)",
+        return h._send(400, A.view_message("저장하지 않음", "알 수 없는 줄입니다. 사료 기준이 바뀌었으면 비교 화면을 다시 여세요.",
                                            f"/input/{iid}/compare/{xid}"))
     if row != "layout" and paired[row] and f.get("value"):  # 짝이 있는 줄은 검수 항목 한 곳에서 판정한다(지우기만 받음)
-        return h._send(400, A.view_message("저장하지 않음", "이 줄은 재현 쪽에 짝이 있어 검수 항목에서 판정한다",
+        return h._send(400, A.view_message("저장하지 않음", "이 줄은 재현 쪽에 짝이 있으니 검수 항목에서 판정하세요.",
                                            f"/input/{iid}/compare/{xid}"))
     try:
         A._req.app.reviews.compare(s.alias, iid, xid, row, f.get("value", ""), f.get("memo", ""))
@@ -993,7 +993,7 @@ def post_compare(h, iid: str, xid: str, f: dict, s):
         return h._send(e.code, A.view_message("저장하지 않음", e.msg, f"/input/{iid}/compare/{xid}"))
     if row.startswith("miss:"):
         h._queue_rebuild(s)  # 재현에 없음은 잇기 관계의 누락 칸에 든다
-    s.flash = ("저장했다", None)
+    s.flash = ("저장했습니다", None)
     return h._redirect(f"/input/{iid}/compare/{xid}")
 
 
@@ -1036,24 +1036,24 @@ def view_places() -> bytes:
         n_ex, n_sc = counts_for_place(nid)
         lv = f"<span class='badge'>{E(c['subclass'])}</span>"
         tt = f"<span class='badge b-meta'>{E(nname(t))}</span>" if t else ""
-        cnt = (f" <span class='small muted' title='사료 기준: 이 곳(과 그 아래)을 장소로 적은 사료 기준 수. 같은 유형의 장면: "
-               f"이 곳이나 이 곳과 유형이 같은 곳을 보여 주는 재현 장면 수(이 곳에서 찍은 장면이 아니다)'>"
+        cnt = (f" <span class='small muted' title='사료 기준: 이곳이나 그 아래를 장소로 적은 사료 기준 수. 같은 유형의 장면: "
+               f"이곳이나 이곳과 유형이 같은 곳을 보여 주는 재현 장면 수(이곳에서 찍은 장면이라는 뜻은 아님)'>"
                f"사료 기준 {n_ex} · 같은 유형의 장면 {n_sc}</span>") if n_ex or n_sc else ""
         sub = "".join(li(k, depth + 1) for k in kids.get(nid, []))
         add = (f" <a class='small' href='{A.U('/nodes/new')}?sub={urllib.parse.quote(_child_level(c['subclass']))}&within={E(nid)}'>+ 아래에 만들기</a>"
                if admin() and _child_level(c["subclass"]) and making() else "")
         return f"<li>{lv}{nlink(nid)} {tt}{cnt}{add}" + (f"<ul class='tree'>{sub}</ul>" if sub else "") + "</li>"
     types = [c for c in cs.values() if c.get("subclass") == NODES.PLACE_TYPE and NODES.active(c)]
-    b = [make_nav("places"), "<h1>장소 계층</h1><p class='lead'>고유한 곳을 지역 > 시설 > 전각 > 구획으로 잇는다(TRIC 고유 공간 계층, tric:within). "
-         "LLM은 화면에서 장소 유형(정전 · 편전 · 대청)만 고르고, 고유한 곳은 사람이 고른다(사람이 아는 정보 · 사료 기준).</p>"]
+    b = [make_nav("places"), "<h1>장소 계층</h1><p class='lead'>고유 장소를 지역 > 시설 > 전각 > 구획 순서로 연결합니다. "
+         "LLM은 화면에서 정전, 편전, 대청 같은 장소 유형만 고르고, 고유 장소는 사람이 아는 정보나 사료 기준에서 사람이 고릅니다.</p>"]
     if admin() and making():
         b.append(f"<p><a class='btn' href='{A.U('/nodes/new')}?sub=%EC%8B%9C%EC%84%A4'>곳 만들기</a> "
-                 "<span class='muted small'>근거(AKS 레코드 주소 · 근거 자료 · 사료 기준의 사료) 하나가 꼭 있어야 한다. 줄의 「+ 아래에 만들기」는 "
-                 "그 곳 안에 한 단계 아래 곳을 만든다.</span></p>")
+                 "<span class='muted small'>AKS 레코드 주소, 근거 자료, 사료 기준의 사료 가운데 근거가 하나 꼭 있어야 합니다. ‘+ 아래에 만들기’는 "
+                 "그 곳 안에 한 단계 아래 곳을 만듭니다.</span></p>")
     elif not making():
-        b.append("<p class='small muted'>곳을 만들거나 잇는 것은 " + A.cross_note("reg", "노드 만들기") + "</p>")
+        b.append("<p class='small muted'>곳을 만들거나 이으려면 " + A.cross_note("reg", "노드 만들기") + "</p>")
     b.append("<ul class='tree top'>" + "".join(li(r) for r in roots) + "</ul>")
-    b.append(f"<h2>장소 유형 ({len(types)})</h2><p class='small muted'>어떤 구실의 곳인가를 말하는 일반 이름. 고유한 곳이 이 유형을 가리킨다.</p><ul class='tight'>")
+    b.append(f"<h2>장소 유형 ({len(types)})</h2><p class='small muted'>장소의 쓰임을 나타내는 일반 이름입니다. 고유 장소가 이 유형을 가리킵니다.</p><ul class='tight'>")
     for c in sorted(types, key=lambda c: c["name"]):
         users = [k for k, v in cs.items() if c["id"] in NODES.link_targets(v, "dcterms:type") and NODES.active(v)]
         b.append(f"<li>{nlink(c['id'])} <span class='small muted'>" + (" · ".join(nname(u) for u in users) or "이 유형의 곳 없음") + "</span></li>")
@@ -1080,14 +1080,14 @@ def view_rituals() -> bytes:
         add = (f" <a class='small' href='{A.U('/nodes/new')}?sub={urllib.parse.quote(NODES.RITUAL)}&broader={E(nid)}'>+ 아래 갈래 만들기</a>"
                if admin() and making() else "")
         return f"<li>{nlink(nid)}{pt}{add}" + (f"<ul class='tree'>{sub}</ul>" if sub else "") + "</li>"
-    b = [make_nav("rituals"), "<h1>의례 나무</h1><p class='lead'>의례의 상위 유형(skos:broader, 상참 → 조회)으로 나무를 짓고, 줄마다 구성 절차(dcterms:hasPart, 차례대로)를 붙인다. "
-         "씨앗은 지금 있는 의례 노드의 상위와 절차만 넣었다(검증 LLM 초안: 사람이 확인한다).</p>",
+    b = [make_nav("rituals"), "<h1>의례 나무</h1><p class='lead'>의례를 상위 유형(예: 상참 → 조회)으로 묶어 나무로 보이고, 줄마다 구성 절차를 차례대로 붙입니다. "
+         "처음 넣은 상위와 절차는 LLM 초안이니 사람이 확인해 주세요.</p>",
          "<ul class='tree top'>" + "".join(li(r) for r in roots) + "</ul>"]
     if admin() and making():
         b.append(f"<p><a class='btn' href='{A.U('/nodes/new')}?sub={urllib.parse.quote(NODES.RITUAL)}'>의례 만들기</a> "
-                 "<span class='small muted'>상위 · 절차를 고치려면 노드 화면의 '나무 고치기'를 쓴다.</span></p>")
+                 "<span class='small muted'>상위와 절차는 노드 화면의 ‘나무 고치기’에서 고칩니다.</span></p>")
     elif not making():
-        b.append("<p class='small muted'>의례를 만들거나 나무를 고치는 것은 " + A.cross_note("reg", "노드 만들기") + "</p>")
+        b.append("<p class='small muted'>의례를 만들거나 나무를 고치려면 " + A.cross_note("reg", "노드 만들기") + "</p>")
     return A.page("의례 나무", "".join(b))
 
 
@@ -1105,10 +1105,10 @@ def basis_choices(cur: str = "") -> str:
     for x in A._req.app.inputs.all():
         m = x["meta"]
         if (m.get("kind") or "").startswith("E"):
-            opts.append(opt(f"input:{x['id']}", f"근거 자료 {E(x['id'])} 「{E(m.get('title', ''))}」"))
+            opts.append(opt(f"input:{x['id']}", f"근거 자료 {E(x['id'])} ‘{E(m.get('title', ''))}’"))
     for m in store().all():
         for s in (m.get("exemplar") or {}).get("sources") or []:
-            opts.append(opt(f"exemplar:{m['id']}:{s['no']}", f"사료 기준 {E(m['id'])}의 사료 {s['no']} 「{E(s['title'][:60])}」"))
+            opts.append(opt(f"exemplar:{m['id']}:{s['no']}", f"사료 기준 {E(m['id'])}의 사료 {s['no']} ‘{E(s['title'][:60])}’"))
     return "".join(opts)
 
 
@@ -1131,10 +1131,10 @@ def view_node_new(qs: dict, err: str = "", data: dict | None = None) -> bytes:
     if not d and qs.get("broader"):
         d = {"broader": qs["broader"]}
     b = [make_nav("new"), "<h1>노드 만들기</h1>",
-         "<p class='lead'>정식 노드는 바른 출처에서만 생긴다. 근거 하나(AKS 레코드 주소 · 근거 자료 · 사료 기준의 사료 기사)를 꼭 가리킨다. "
-         "AKS 주소는 서버가 열어 표제어를 확인한다.</p>"]
+         "<p class='lead'>정식 노드는 근거가 있어야 만들 수 있습니다. AKS 레코드 주소, 근거 자료, 사료 기준의 사료 기사 가운데 하나를 꼭 가리키세요. "
+         "AKS 주소는 열어서 표제어를 확인합니다.</p>"]
     if not admin():
-        b.append("<p class='err'>노드 만들기는 관리자만 한다.</p>")
+        b.append("<p class='err'>노드 만들기는 관리자만 할 수 있습니다.</p>")
         return A.page("노드 만들기", "".join(b))
     if err:
         b.append(f"<p class='err'>{E(err)}</p>")
@@ -1146,8 +1146,8 @@ def view_node_new(qs: dict, err: str = "", data: dict | None = None) -> bytes:
              "<fieldset class='ex'><legend>근거(하나)</legend><div class='rowform'>"
              f"<div style='grid-column:span 2'><label>AKS 레코드 주소</label><input name='url' value='{E(d.get('url', ''))}' placeholder='https://encykorea.aks.ac.kr/Article/E…'></div>"
              f"<div style='grid-column:span 2'><label>또는 근거 자료 · 사료 기준의 사료</label><select name='basis'>{basis_choices(d.get('basis', ''))}</select></div></div>"
-             f"<p class='small muted'>근거 자료를 새로 올리려면 <a href='{A.U('/upload')}' target='_blank'>올리기</a>, 사료 기사로 하려면 "
-             f"<a href='{A.U('/exemplars/new')}' target='_blank'>사료 기준 쓰기</a>를 먼저 한다(새 창).</p></fieldset>"
+             f"<p class='small muted'>근거 자료를 새로 올리려면 <a href='{A.U('/upload')}' target='_blank'>올리기</a>, 사료 기사를 근거로 하려면 "
+             f"<a href='{A.U('/exemplars/new')}' target='_blank'>사료 기준 쓰기</a>를 먼저 하세요.</p></fieldset>"
              "<fieldset class='ex'><legend>잇기(선택)</legend><div class='rowform'>"
              f"<div style='grid-column:span 2'><label>안에 있음(공간: 한 단계 위)</label><select name='within' data-levels='{E(' '.join(NODES.PLACE_LEVELS))}'>"
              f"{within_options(within)}</select></div>"
@@ -1165,7 +1165,7 @@ def _basis_from_form(h, f: dict) -> tuple[dict | None, str]:
     if u:
         rec = h._fetch(u)
         if not rec.get("opened"):
-            return None, rec.get("error") or "주소가 열리지 않는다"
+            return None, rec.get("error") or "주소가 열리지 않습니다."
         return {"kind": "aks", "rec": rec}, ""
     v = f.get("basis") or ""
     if v.startswith("input:"):
@@ -1173,12 +1173,12 @@ def _basis_from_form(h, f: dict) -> tuple[dict | None, str]:
     m = re.fullmatch(r"exemplar:(M1-\d{2,4}):(\d{1,2})", v)
     if m:
         return {"kind": "exemplar", "id": m.group(1), "no": int(m.group(2))}, ""
-    return None, "근거를 하나 고른다(AKS 레코드 주소 · 근거 자료 · 사료 기준의 사료)."
+    return None, "AKS 레코드 주소, 근거 자료, 사료 기준의 사료 가운데 근거를 하나 고르세요."
 
 
 def post_node_new(h, f: dict, s):
     if not admin():
-        return h._send(403, A.view_message("거절", "노드 만들기는 관리자만 한다.", "/graph/places"))
+        return h._send(403, A.view_message("거절", "노드 만들기는 관리자만 할 수 있습니다.", "/graph/places"))
     basis, err = _basis_from_form(h, f)
     if not basis:
         return h._send(400, view_node_new({}, err, f))
@@ -1186,8 +1186,8 @@ def post_node_new(h, f: dict, s):
         from pipeline.common import norm_name
         hw = basis["rec"].get("headword", "")
         if norm_name(hw) != norm_name(f.get("name", "")):
-            hw_q, nm_q = "「" + hw + "」", "「" + f.get("name", "") + "」"
-            return h._send(200, view_node_new({}, f"주소의 표제어가 {josa(hw_q, '으로/로')} 이름 {josa(nm_q, '과/와')} 다르다. 같은 대상이면 아래 단추로 만든다.",
+            hw_q, nm_q = "‘" + hw + "’", "‘" + f.get("name", "") + "’"
+            return h._send(200, view_node_new({}, f"주소의 표제어 {josa(hw_q, '이/가')} 이름 {josa(nm_q, '과/와')} 다릅니다. 같은 대상이면 아래 단추로 만드세요.",
                                               {**f, "_ask": True}))
     try:
         nid, c = NODES.create(s.alias, f.get("name", ""), f.get("sub", ""), basis, f.get("hanja", ""), f.get("within", ""),
@@ -1196,7 +1196,7 @@ def post_node_new(h, f: dict, s):
         return h._send(400, view_node_new({}, str(e), f))
     job = h._queue_rebuild(s)
     A._req.app.changes.add(s.alias, "노드 만듦", "", NODES.summary_line(c), after=c, job=job)
-    s.flash = (f"노드 {nid} {josa(c['name'], '을/를')} 만들었다", f"/id/{nid}")
+    s.flash = (f"노드 {nid} {josa(c['name'], '을/를')} 만들었습니다", f"/id/{nid}")
     return h._redirect(f"/id/{nid}")
 
 
@@ -1229,7 +1229,7 @@ def node_extra(nid: str, n: dict) -> str:
         exs = [m for m in store().all() if any(p.get("node") in under for p in (m.get("exemplar") or {}).get("places") or [])]
         b.append(f"<h3>여기(아래 포함)에서 있었던 일: 사료 기준 ({len(exs)})</h3>")
         b.append("<ul class='tight'>" + "".join(
-            f"<li><a href='{A.U('/exemplar/' + m['id'])}'>{E(m['id'])} 「{E(m.get('title', ''))}」</a> "
+            f"<li><a href='{A.U('/exemplar/' + m['id'])}'>{E(m['id'])} ‘{E(m.get('title', ''))}’</a> "
             f"{state_badge(store().state(m['id']))}</li>" for m in exs) + "</ul>" if exs else "<p class='muted small'>없음</p>")
         edges_ = edges()
         shown = sorted({e["source"] for e in edges_ if e["relation"] == "ekc:depicts" and (e["target"] in under or (t and e["target"] == t))})
@@ -1256,7 +1256,7 @@ def node_extra(nid: str, n: dict) -> str:
         if admin():
             b.append(f"<form method='post' action='{A.U(f'/id/{nid}/period')}' class='rowform'>{A.csrf_field()}"
                      f"<div><label>사용 시기(1636 · 1721-1724, 비우면 지움)</label><input name='period' value='{E(c.get('period', ''))}'></div>"
-                     f"<div style='grid-column:span 2'><label>근거(문헌 기록인가 현존 유물인가를 함께)</label><input name='basis' value='{E(c.get('period_basis', ''))}'></div>"
+                     f"<div style='grid-column:span 2'><label>근거(문헌 기록인지 현존 유물인지도 함께)</label><input name='basis' value='{E(c.get('period_basis', ''))}'></div>"
                      "<div><button type='submit' class='btn ghost'>저장</button></div></form>")
     if admin() and (sub in NODES.PLACE_SUBS or sub == NODES.RITUAL):
         rels = (["tric:within", "dcterms:type"] if sub in NODES.PLACE_LEVELS else
@@ -1281,26 +1281,26 @@ def node_extra(nid: str, n: dict) -> str:
                             + ("<div><label>차례</label><input name='order' size=3></div>" if r == "dcterms:hasPart" else "")
                             + "<div><button type='submit' class='btn ghost'>잇기</button></div></form>" for r in rels)
             b.append(f"<details class='fold'><summary>나무 고치기(관리자)</summary><ul class='tight'>{cur}</ul>{forms}"
-                     "<p class='small muted'>사람이 고친 관계는 검증 '인간 확인'이 된다. 씨앗(LLM 초안)을 확인했으면 떼고 다시 이어도 된다.</p></details>")
+                     "<p class='small muted'>사람이 고친 관계는 검증이 ‘인간 확인’이 됩니다. LLM 초안이 맞으면 떼었다가 다시 이어 ‘인간 확인’으로 바꿀 수 있습니다.</p></details>")
     return "".join(b)
 
 
 def post_node_period(h, nid: str, f: dict, s):
     if not admin():
-        return h._send(403, A.view_message("거절", "관리자만 고친다.", f"/id/{nid}"))
+        return h._send(403, A.view_message("거절", "관리자만 고칠 수 있습니다.", f"/id/{nid}"))
     try:
         b4, af = NODES.set_period(nid, f.get("period", ""), f.get("basis", ""), s.alias)
     except NODES.NodeError as e:
         return h._send(400, A.view_message("저장하지 않음", str(e), f"/id/{nid}"))
     job = h._queue_rebuild(s)
     A._req.app.changes.add(s.alias, "사용 시기", "", f"{nid} {af['name']}: {af.get('period', '지움')}", before=b4, after=af, job=job)
-    s.flash = ("사용 시기를 저장했다", None)
+    s.flash = ("사용 시기를 저장했습니다", None)
     return h._redirect(f"/id/{nid}")
 
 
 def post_node_link(h, nid: str, f: dict, s):
     if not admin():
-        return h._send(403, A.view_message("거절", "관리자만 고친다.", f"/id/{nid}"))
+        return h._send(403, A.view_message("거절", "관리자만 고칠 수 있습니다.", f"/id/{nid}"))
     try:
         order = int(f["order"]) if (f.get("order") or "").strip().isdigit() else None
         b4, af = NODES.edit_links(nid, f.get("rel", ""), f.get("to", ""), s.alias, remove=f.get("remove") == "1", order=order)
@@ -1309,7 +1309,7 @@ def post_node_link(h, nid: str, f: dict, s):
     job = h._queue_rebuild(s)
     A._req.app.changes.add(s.alias, "나무 고침", "", f"{nid} {f.get('rel')} {f.get('to')}" + (" 뗌" if f.get("remove") == "1" else ""),
                            before=b4, after=af, job=job)
-    s.flash = ("고쳤다 · 그래프를 다시 짓는다", None)
+    s.flash = ("고쳤습니다. 그래프를 다시 만듭니다.", None)
     return h._redirect(f"/id/{nid}")
 
 
@@ -1322,18 +1322,18 @@ def proposal_basis_box(nid: str, name: str) -> str:
              f"<a href='{A.U('/upload')}?kind=E1&element={q}' target='_blank'>그림 올리기</a> · "
              f"<a href='{A.U('/exemplars/new')}' target='_blank'>사료 기준 쓰기(사료 기사)</a>")
     if not admin():
-        return ("<div class='act'><h3>③ 근거를 가리켜 정식으로</h3><p class='small'>근거 자료나 사료 기준의 사료 기사를 가리켜 정식으로 올린다. "
-                f"관리자만 한다. 근거를 더하는 창: {links}</p></div>")
+        return ("<div class='act'><h3>③ 근거를 가리켜 정식으로</h3><p class='small'>근거 자료나 사료 기준의 사료 기사를 가리켜 정식으로 올립니다. "
+                f"관리자만 할 수 있습니다. 근거 더하기: {links}</p></div>")
     return (f"<form method='post' action='{A.U('/proposals/' + nid + '/promote')}' class='act'>{A.csrf_field()}"
-            "<h3>③ 근거를 가리켜 정식으로</h3><p class='small'>사전에 항목이 없을 때, 이 대상이 실제로 있다는 근거(근거 자료 · 사료 기준의 사료 기사)를 "
-            "하나 골라 정식으로 올린다. 근거 없이 정식이 되는 길은 없다. 근거가 아직 없으면 먼저 더한다: " + links + "(새 창, 돌아와 새로 고침)."
-            " 재현이 지어낸 것으로 보이면 제안으로 두고 그 검수 항목을 '없어야 함'으로 판정한다.</p>"
+            "<h3>③ 근거를 가리켜 정식으로</h3><p class='small'>사전에 항목이 없으면, 이 대상이 실제로 있다는 근거(근거 자료나 사료 기준의 사료 기사)를 "
+            "하나 골라 정식으로 올립니다. 근거 없이는 정식이 될 수 없습니다. 근거가 아직 없으면 먼저 더하고(" + links + "), 이 화면을 새로 고치세요."
+            " 재현이 지어낸 것으로 보이면 제안으로 두고 그 검수 항목을 ‘근거 없음’으로 판정하세요.</p>"
             f"<p><select name='basis' required>{basis_choices()}</select></p><button type='submit' class='btn'>근거를 가리켜 정식으로</button></form>")
 
 
 def post_promote(h, nid: str, f: dict, s):
     if not admin():
-        return h._send(403, A.view_message("거절", "근거를 가리켜 정식으로 올리기는 관리자만 한다.", f"/proposals/{nid}"))
+        return h._send(403, A.view_message("거절", "근거를 가리켜 정식으로 올리기는 관리자만 할 수 있습니다.", f"/proposals/{nid}"))
     why = A.registry_blocked()
     if why:  # 분석이 등록부를 쓰는 중이면 기다린다(다른 제안 처리와 같게)
         return h._send(409, A.view_message("처리하지 않음", why, f"/proposals/{nid}"))
@@ -1346,7 +1346,7 @@ def post_promote(h, nid: str, f: dict, s):
         return h._send(400, A.view_message("처리하지 않음", str(e), f"/proposals/{nid}"))
     job = A._req.app.jobs.submit(f"{nid} 제안 처리 뒤 다시 짓기(5단계)", [["stage", "5"]], s.alias, [], None, True, True)
     A._req.app.changes.add(s.alias, "제안 정식으로", "", f"노드 {af['name']}({nid}): {af['status_note']}", before=b4, after=af, job=job)
-    s.flash = (f"「{af['name']}」{A.particle(af['name'], '을/를')} 근거를 가리켜 정식 노드로 올렸다", f"/job/{job}")
+    s.flash = (f"‘{af['name']}’{A.particle(af['name'], '을/를')} 근거를 가리켜 정식 노드로 올렸습니다", f"/job/{job}")
     return h._redirect("/proposals")
 
 
@@ -1359,7 +1359,7 @@ def home_todo() -> str:
     if not wait:
         return ""
     return (f"<li>사료 기준 <b>승인 대기 {len(wait)}</b> · <a href='{A.U('/review/approve')}'>이어서 승인</a>"
-            + (" <span class='small muted'>(승인자가 누른다)</span>" if not approver() else "") + "</li>")
+            + (" <span class='small muted'>(승인은 승인자만)</span>" if not approver() else "") + "</li>")
 
 
 # ---------- 길잡이(app.py의 _get · _post에서 부름) ----------
@@ -1383,7 +1383,7 @@ def _get(h, path: str):
         return h._send(200, view_list())
     if path == "/exemplars/new":
         if not admin():
-            return h._send(200, A.view_message("관리자만", "사료 기준은 관리자만 쓴다. 관리자에게 부탁한다.", "/exemplars"))
+            return h._send(200, A.view_message("관리자만", "사료 기준은 관리자만 쓸 수 있습니다. 관리자에게 부탁하세요.", "/exemplars"))
         return h._send(200, form(None))
     m = re.fullmatch(r"/exemplar/(M1-\d{2,4})", path)
     if m:
@@ -1403,7 +1403,7 @@ def _get(h, path: str):
         if not ex:
             return h._notfound()
         if not (admin() or approver()):
-            return h._send(200, A.view_message("관리자 · 승인자만", "사료 기준은 관리자와 승인자가 고친다.", "/exemplar/" + ex["id"]))
+            return h._send(200, A.view_message("관리자 · 승인자만", "사료 기준은 관리자와 승인자만 고칠 수 있습니다.", "/exemplar/" + ex["id"]))
         return h._send(200, form(ex))
     if path == "/review/approve":
         return h._send(200, view_approve(qs))

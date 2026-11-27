@@ -20,6 +20,14 @@ from PIL import Image
 from .common import (cut_dir, now, read_json, registry_lock, tc_norm, write_json)
 from .images import REGISTER_NOTE
 
+# 근거 자료 목록의 비고(종류마다 하나). 등록 기록에 적고, 화면은 기록에 적힌 옛 글 대신 늘 이것을 보인다(server/app.py evidence_note)
+REGISTER_NOTES = {
+    "E1": REGISTER_NOTE, "E2": REGISTER_NOTE,
+    "E3": "글자를 읽어(OCR) 둡니다. 그래프에는 넣지 않습니다.",
+    "E4": "근거 후보를 찾을 때 먼저 씁니다. 본문에 요소 이름이 나오면 그 출처 주소가 근거 후보가 됩니다.",
+    "E5": "근거 후보를 찾을 때 먼저 씁니다. 이름이 같으면 이 주소를 열어 표제어를 확인합니다.",
+}
+
 
 def _tree_hash(folder: Path) -> str:
     h = hashlib.sha256()
@@ -35,7 +43,7 @@ def stage_input(src: Path) -> str:
     src = src.resolve()
     meta = read_json(src / "meta.json")
     if not meta or "id" not in meta:
-        raise SystemExit(f"meta.json이 없거나 id가 없다: {src}")
+        raise SystemExit(f"meta.json이 없거나 id가 없습니다: {src}")
     iid = meta["id"]
     dst = cut_dir(iid) / "input"
     if dst.exists() and _tree_hash(dst) == _tree_hash(src):
@@ -124,7 +132,7 @@ def register_scene(iid: str, meta: dict) -> dict:
     for i, f in enumerate(meta.get("files", []), 1):
         p = d / "input" / f["file"]
         if not p.exists():
-            raise SystemExit(f"이미지 파일이 없다: {p}")
+            raise SystemExit(f"이미지 파일이 없습니다: {p}")
         with Image.open(p) as im:
             w, h = im.size
         iid_img = f"{kid}-I{i:02d}"
@@ -166,28 +174,28 @@ def register_evidence(iid: str, meta: dict) -> dict:
            "source": meta.get("source", {}), "related_elements": meta.get("related_elements", []),
            "files": [f["file"] for f in meta.get("files", [])], "texts": [], "urls": []}
     if kind in ("E1", "E2"):
-        rec["note"] = REGISTER_NOTE
+        rec["note"] = REGISTER_NOTES[kind]
     elif kind == "E3":
-        rec["note"] = "OCR로 글을 뽑아 둔다(ocr 단계). 그래프에는 넣지 않는다."
+        rec["note"] = REGISTER_NOTES[kind]
     elif kind == "E4":
         for t in meta.get("texts", []):
             body = (d / t["file"]).read_text(encoding="utf-8")
             rec["texts"].append({"file": t["file"], "body": body})
-        rec["note"] = "4단계가 근거 후보를 찾을 때 먼저 쓴다(본문에 요소 이름이 나오면 그 출처 주소를 근거 후보로)."
+        rec["note"] = REGISTER_NOTES[kind]
     elif kind == "E5":
         for t in meta.get("texts", []):
             with open(d / t["file"], encoding="utf-8-sig", newline="") as f:
                 for row in csv.DictReader(f):
                     rec["urls"].append({"name": row.get("name", ""), "subclass": row.get("subclass", ""),
                                         "url": row.get("aks_url", ""), "note": row.get("note", "")})
-        rec["note"] = "4단계가 근거 후보를 찾을 때 먼저 쓴다(이름이 같으면 이 주소를 열어 표제어를 확인)."
+        rec["note"] = REGISTER_NOTES[kind]
     return rec
 
 
 def run(iid: str) -> dict:
     meta = read_json(cut_dir(iid) / "input" / "meta.json")
     if meta is None:
-        raise SystemExit(f"입력이 없다: data/{iid}/input/meta.json")
+        raise SystemExit(f"입력이 없습니다: data/{iid}/input/meta.json")
     rec = register_scene(iid, _picture_meta(meta)) if is_target(meta) else register_evidence(iid, meta)
     write_json(cut_dir(iid) / "01_register.json", rec)
     if rec["graph"]:

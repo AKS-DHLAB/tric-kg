@@ -36,10 +36,10 @@ VIDEO_RE = re.compile(r"scout/[^/]+/video\.[^/]+")   # 영상에서 찾기가 �
 VAR_CLEAR = ["reviews", "exemplars", "changes", "jobs", "scout", "inputs", "uploads"]   # 초기화가 비우는 var/ 아래
 OUT_KEEP = {"llm_calls.jsonl", "aks_cache.json", ".registry.lock"}                    # 초기화가 남기는 out/ 안
 NAME_RE = re.compile(r"\d{6}-\d{6}(-\d{1,2})?\.tar\.gz")
-KEEP_TEXT = ["접근 키와 로그인", "건의함(쌓이기만 한다)", "LLM 비용 장부(남은 돈의 셈)", "AKS 응답 캐시", "AKS 덤프와 검색 색인",
+KEEP_TEXT = ["접근 키와 로그인", "건의 목록(지우지 않음)", "LLM 비용 기록(남은 돈 계산용)", "AKS 응답 캐시", "AKS 덤프와 검색 색인",
              "스키마 · 설정", "서버 기록", "백업"]
-CLEAR_TEXT = ["자료(분석 대상 · 근거 자료, 표준 입력 포함)와 그 분석 결과", "사료 기준과 그 기록", "노드 · 장소와 의례 나무 · 노드에 이은 그림",
-              "판정 · 맡기 · 맞는 노드로 바꾸기", "작업 기록", "바뀐 기록", "영상에서 찾기의 결과", "지운 자료의 보관(보관/지운-자료)",
+CLEAR_TEXT = ["자료(분석 대상 · 근거 자료, 표준 입력 포함)와 그 분석 결과", "사료 기준과 그 기록", "노드 · 장소와 의례 나무 · 노드에 연결한 그림",
+              "판정 · 맡기 · 맞는 노드로 바꾸기", "작업 기록", "바뀐 기록", "영상에서 찾기의 결과", "보관으로 옮긴 지운 자료",
               "그래프 파일과 내려받기 꾸러미"]
 
 
@@ -153,7 +153,7 @@ def make(by: str, why: str = "", root: Path | None = None, var: Path | None = No
         with tarfile.open(tmp, "r:gz") as tf:
             got = sum(1 for m in tf.getmembers() if m.isfile() and m.name != MANIFEST)
         if got != n:
-            raise BackupError(f"백업을 다시 읽으니 파일 수가 다르다({n} → {got}). 백업하지 않았다.", 500)
+            raise BackupError(f"백업을 다시 읽으니 파일 수가 다릅니다({n} → {got}). 백업하지 않았습니다.", 500)
         tmp.replace(d / name)
     finally:
         if tmp.exists():
@@ -250,10 +250,10 @@ def restore(name: str, by: str, root: Path | None = None, var: Path | None = Non
     root, var = _roots(root, var)
     src = find(name, root)
     if src is None:
-        raise BackupError(f"없는 백업: {name}", 404)
+        raise BackupError(f"없는 백업입니다: {name}", 404)
     p = backup_dir(root) / src["file"]
     if src.get("sha256") and _sha256(p) != src["sha256"]:
-        raise BackupError(f"백업 파일이 목록에 적은 것과 다르다(sha256): {name}. 되살리지 않았다.", 409)
+        raise BackupError(f"백업 파일이 목록에 적은 것과 다릅니다(sha256): {name}. 되살리지 않았습니다.", 409)
     stage = backup_dir(root) / f".되살리기-{_stamp(clock())}"
     if stage.exists():
         shutil.rmtree(stage)

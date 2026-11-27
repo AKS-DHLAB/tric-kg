@@ -173,7 +173,7 @@ def run_ocr(iid: str) -> dict:
 def run(iid: str) -> dict:
     reg = read_json(cut_dir(iid) / "01_register.json")
     if reg is None:
-        raise SystemExit(f"1단계가 먼저다: {iid}")
+        raise SystemExit(f"1단계가 먼저입니다: {iid}")
     if reg["graph"]:
         return run_scene(iid)
     if reg["kind"] == "E3":

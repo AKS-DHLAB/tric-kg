@@ -12,14 +12,14 @@
     var body = new URLSearchParams(new FormData(ext)); body.append('ajax', '1');
     fetch(ext.action + '?ajax=1', { method: 'POST', body: body, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (d) {
       if (typeof d.left === 'number') { end = Date.now() + d.left * 1000; ext.hidden = true; el.style.color = ''; }
-      else { el.textContent = d.error || '늘리지 못했다'; }
-    }).catch(function () { el.textContent = '늘리지 못했다(연결). 화면을 새로 고친다'; });
+      else { el.textContent = d.error || '연장하지 못했습니다'; }
+    }).catch(function () { el.textContent = '연결 문제로 연장하지 못했습니다. 화면을 새로 고치세요.'; });
   });
   function tick() {
     var s = Math.max(0, Math.round((end - Date.now()) / 1000));
     if (s <= 0) {
       if (ext) ext.hidden = true;
-      el.textContent = '세션이 끝났다 · ';
+      el.textContent = '세션이 끝났습니다 · ';
       var a = document.createElement('a');
       a.href = el.getAttribute('data-login');
       a.textContent = '다시 로그인';
@@ -29,12 +29,12 @@
       var btns = document.querySelectorAll('form[method=post] button');
       for (var i = 0; i < btns.length; i++) {
         if (btns[i].closest('header')) continue;  // 로그아웃 단추는 둔다
-        btns[i].disabled = true; btns[i].title = '세션이 끝났다. 글을 복사해 두고 다시 로그인한다';
+        btns[i].disabled = true; btns[i].title = '세션이 끝났습니다. 글을 복사해 두고 다시 로그인하세요.';
       }
       var memo = document.querySelector('form.judge-form textarea');
       if (memo && memo.value.trim()) {
         var w = document.createElement('p'); w.className = 'err small';
-        w.textContent = '세션이 끝나 판정을 저장할 수 없다. 메모를 복사해 두고 다시 로그인한 뒤 이 항목을 다시 연다.';
+        w.textContent = '세션이 끝나 판정을 저장할 수 없습니다. 메모를 복사해 두고 다시 로그인한 뒤 이 항목을 다시 여세요.';
         memo.parentNode.insertBefore(w, memo);
       }
       return;
@@ -78,18 +78,18 @@
     var body = new URLSearchParams(new FormData(f)); body.append('ajax', '1');
     var btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     fetch(f.action + '?ajax=1', { method: 'POST', body: body, credentials: 'same-origin' }).then(function (r) {
-      return r.json().then(function (d) { return { ok: r.ok, d: d }; }, function () { return { ok: false, d: { error: '서버 답을 읽지 못했다(HTTP ' + r.status + ')' } }; });
+      return r.json().then(function (d) { return { ok: r.ok, d: d }; }, function () { return { ok: false, d: { error: '서버의 답을 읽지 못했습니다(HTTP ' + r.status + ')' } }; });
     }).then(function (x) {
       btn.disabled = false;
       if (x.ok && x.d.id) {
         f.text.value = '';
-        msg.textContent = '받았다(#' + x.d.id + '). 닫아도 된다.';
+        msg.textContent = '받았습니다(#' + x.d.id + '). 닫아도 됩니다.';
         msg.style.color = '#2f6b3a';
       } else {
-        msg.textContent = (x.d && x.d.error) || '보내지 못했다';
+        msg.textContent = (x.d && x.d.error) || '보내지 못했습니다';
         msg.style.color = '#a33';
       }
-    }).catch(function () { btn.disabled = false; msg.textContent = '보내지 못했다(연결). 글을 복사해 두고 다시 한다.'; msg.style.color = '#a33'; });
+    }).catch(function () { btn.disabled = false; msg.textContent = '연결 문제로 보내지 못했습니다. 글을 복사해 두고 다시 보내세요.'; msg.style.color = '#a33'; });
   });
 })();
 
@@ -118,7 +118,7 @@
         go.innerHTML = '';
         var p = document.createElement('p');
         p.className = 'warnline small';
-        p.textContent = '"' + name + '" 판정에는 ' + need + ' 메모를 꼭 적는다. 위에 적은 뒤 아래 단추를 누른다. ';
+        p.textContent = '‘' + name + '’ 판정에는 ' + need + ' 메모를 꼭 적어 주세요. 위에 적은 뒤 아래 단추를 누르세요. ';
         var sb = document.createElement('button');
         sb.type = 'submit'; sb.name = 'value'; sb.value = b.value; sb.className = 'btn';
         sb.setAttribute('data-need-memo', need);
@@ -180,7 +180,7 @@
       var w = f.querySelector('.reject-warn');
       if (!w) {
         w = document.createElement('p'); w.className = 'warnline small reject-warn';
-        w.textContent = '거부는 사유를 적는다. 사유를 적은 뒤 다시 거부를 누른다.';
+        w.textContent = '거부할 때는 사유를 적어 주세요. 사유를 적은 뒤 다시 ‘거부’를 누르세요.';
         f.reason.parentNode.insertBefore(w, f.reason.nextSibling);
       }
       f.reason.focus();
@@ -304,7 +304,7 @@ document.querySelectorAll('input[data-check-all]').forEach(function (all) {
     var p = document.createElement('p');
     p.id = 'auto-refresh-band'; p.className = 'warnline';
     p.style.position = 'sticky'; p.style.top = '0'; p.style.zIndex = '20';
-    p.textContent = '작업 상태가 바뀌었다. 적던 글을 마친 뒤 ';
+    p.textContent = '작업 상태가 바뀌었습니다. 적던 글을 마친 뒤 ';
     var a = document.createElement('a');
     a.href = location.href; a.textContent = '새로 고치기';
     a.addEventListener('click', function (ev) { ev.preventDefault(); location.reload(); });

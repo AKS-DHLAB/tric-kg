@@ -41,7 +41,7 @@ class Jobs:
         # 서버가 다시 뜨면 도는 중이던 작업은 실패로(하위 프로세스는 함께 끝났다)
         for j in self._jobs.values():
             if j["state"] == "도는 중":
-                self._event(j["id"], state="실패", note="서버가 다시 떠서 끊김")
+                self._event(j["id"], state="실패", note="서버가 다시 시작되어 끊김")
         if autostart:
             self.start()
 
@@ -119,7 +119,7 @@ class Jobs:
         with self.lock:
             j = self._jobs.get(n)
             if not j or j["state"] != "승인 대기":
-                raise ValueError("승인 대기인 작업만 시작할 수 있다")
+                raise ValueError("승인 대기인 작업만 시작할 수 있습니다")
             self._event(n, state="기다림", approved_by=by)
         self.wake.set()
 
@@ -127,7 +127,7 @@ class Jobs:
         with self.lock:
             j = self._jobs.get(n)
             if not j or j["state"] not in ("승인 대기", "기다림"):
-                raise ValueError("기다리는 작업만 취소할 수 있다(도는 작업은 끝까지 간다)")
+                raise ValueError("대기 중인 작업만 취소할 수 있습니다. 진행 중인 작업은 끝까지 실행됩니다.")
             self._event(n, state="취소", note=f"{josa(by, '이/가')} 취소")
 
     # ----- 일꾼 -----
@@ -199,5 +199,5 @@ class Jobs:
                 p = subprocess.run([sys.executable, "-m", "pipeline.cli", *cmd], cwd=ROOT, env=env,
                                    stdout=log, stderr=subprocess.STDOUT, timeout=6 * 3600)
                 if p.returncode != 0:
-                    return False, f"tric {' '.join(cmd)}: 끝 코드 {p.returncode}"
+                    return False, f"종료 코드 {p.returncode}"
         return True, ""

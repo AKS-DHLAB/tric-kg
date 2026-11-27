@@ -109,9 +109,9 @@ def estimate(items: list[tuple[str, bool, str]], reserved_usd: float = 0.0) -> d
     reserved = round(max(0.0, float(reserved_usd or 0)), 3)
     free = None if rem is None else rem - reserved
     ok = free is None or hi * 1.5 <= free
-    why = "" if ok else (f"어림 상한의 1.5배({hi * 1.5:.2f}달러)가 남은 돈({rem:.2f}달러"
-                         + (f"에서 줄 선 작업의 어림 상한 {reserved:.2f}달러를 뺀 {free:.2f}달러" if reserved else "")
-                         + ")보다 크다(결정 43)")
+    why = "" if ok else (f"남은 돈이 모자랍니다. 예상 비용 상한의 1.5배는 {hi * 1.5:.2f}달러이고, 남은 돈은 {free:.2f}달러입니다"
+                         + (f"(대기 중인 작업의 예상 비용 상한 {reserved:.2f}달러를 뺀 값)" if reserved else "")
+                         + ".")
     if llm.off() and chi:   # LLM을 부르지 않는 사이트(견본, v0.8.4): 캐시로 다 되는 것(0회)만 돈다
         ok, why = False, llm.OFF_WHY
     return {"route": route, "model": model, "unit_usd": unit, "inputs": per, "calls_min": clo, "calls_max": chi,

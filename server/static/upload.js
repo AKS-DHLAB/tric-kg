@@ -68,7 +68,7 @@
     var body = Object.keys(params).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
     var r = await fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body });
     var d = {};
-    try { d = await r.json(); } catch (e) { d = { error: '서버 답을 읽지 못함(HTTP ' + r.status + ')' }; }
+    try { d = await r.json(); } catch (e) { d = { error: '서버의 답을 읽지 못했습니다(HTTP ' + r.status + ')' }; }
     if (!r.ok || d.error) { var er = new Error(d.error || ('HTTP ' + r.status)); er.info = d; throw er; }
     return d;
   }
@@ -77,7 +77,7 @@
     st.textContent = '마치는 중…';
     try {
       var fin = await post('/' + t + '/finish', { csrf: CSRF, data: JSON.stringify(data) });
-      st.textContent = fin.id + '로 올렸다. 자료 화면으로 간다…';
+      st.textContent = fin.id + '로 올렸습니다. 자료 화면으로 갑니다…';
       location.href = fin.url;
     } catch (e) {
       var info = e.info || {};
@@ -87,7 +87,7 @@
         dupLine(e.message, ids);
         pending = { t: t, data: data };
         go.textContent = '그래도 올리기';
-        st.textContent = '겹치는 자료가 있어 멈췄다. 위의 자료를 확인한 뒤, 다른 자료가 맞으면 다시 누른다.';
+        st.textContent = '겹치는 자료가 있어 아직 올리지 않았습니다. 위의 자료를 확인하고, 다른 자료가 맞으면 ‘그래도 올리기’를 누르세요.';
         st.style.color = '#9a6b00';
         go.disabled = false;
         return;
@@ -100,7 +100,7 @@
   async function send() {
     var k = KINDS[kindSel.value];
     var list = Array.prototype.slice.call(files.files || []);
-    if (k.images && !list.length) { st.textContent = '이미지를 고른다'; return; }
+    if (k.images && !list.length) { st.textContent = '이미지를 고르세요'; return; }
     go.disabled = true;
     if (pending) {  // "그래도 올리기": 겹침을 알고도 올린다
       var p = pending;
@@ -121,7 +121,7 @@
         var d = {};
         try { d = await r.json(); } catch (e) { d = { error: 'HTTP ' + r.status }; }
         if (!r.ok || d.error) throw new Error(list[i].name + ': ' + (d.error || r.status));
-        if (d.same && d.same.length) dupLine((i + 1) + '번째 이미지(' + list[i].name + ')는 이미 있는 자료의 이미지와 같다:', d.same);
+        if (d.same && d.same.length) dupLine((i + 1) + '번째 이미지(' + list[i].name + ')는 이미 있는 자료의 이미지와 같습니다.', d.same);
       }
       var topic = checked('topic').concat(val('topic_more').split(/[,·]/).map(function (s) { return s.trim(); }).filter(Boolean));
       var nature = val('w_nature') + (val('w_nature_more') ? '(' + val('w_nature_more') + ')' : '');

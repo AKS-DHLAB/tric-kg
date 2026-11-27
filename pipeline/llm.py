@@ -51,7 +51,7 @@ class NoLLM(LLMError):
     """TRIC_NO_LLM=1이거나 LLM을 부르지 않는 사이트(off)인데 캐시에 없는 호출을 하려 함."""
 
 
-OFF_WHY = "이 사이트(견본)는 LLM을 부르지 않는다"
+OFF_WHY = "이 사이트(견본)는 LLM을 부르지 않습니다"
 
 
 def off() -> bool:
@@ -128,7 +128,7 @@ def route_and_model() -> tuple[str, str]:
     c = config()["llm"]
     route = c["route"]
     if route not in ("subscription", "key"):
-        raise LLMError(f"config.toml [llm] route는 subscription 또는 key: {route!r}")
+        raise LLMError(f"config.toml [llm] route는 subscription 또는 key여야 합니다: {route!r}")
     return route, c[route]["model"]
 
 
@@ -155,7 +155,7 @@ def call(cache_file: Path, system: str, text: str, images: list[Path], schema: d
         _log({"at": now(), "label": label, "route": route, "model": model, "cached": True})
         return cached["result"]
     if os.environ.get("TRIC_NO_LLM") == "1":
-        raise NoLLM(f"{label}: 캐시에 없는 LLM 호출이라 멈춘다(이 작업은 돈이 들지 않아야 한다)")
+        raise NoLLM(f"{label}: 캐시에 없는 LLM 호출이라 멈춥니다(이 작업은 돈이 들지 않아야 합니다)")
     if off():
         raise NoLLM(f"{label}: {OFF_WHY}")
 
@@ -180,7 +180,7 @@ def call(cache_file: Path, system: str, text: str, images: list[Path], schema: d
                       "input_tokens": u.get("input_tokens"), "output_tokens": u.get("output_tokens")})
             time.sleep(5 * (attempt + 1))
     else:
-        raise LLMError(f"{label}: LLM 호출이 {retries + 1}번 모두 실패 - {last}")
+        raise LLMError(f"{label}: LLM 호출이 {retries + 1}번 모두 실패했습니다: {last}")
 
     record = {
         "at": now(), "label": label, "route": route, "model_requested": model,
@@ -250,9 +250,9 @@ def _call_subscription(model: str, system: str, blocks: list[dict], schema: dict
         p = subprocess.run(cmd, input=json.dumps(msg, ensure_ascii=False) + "\n", cwd=cwd, env=env,
                            capture_output=True, text=True, timeout=int(c.get("timeout_sec", 900)))
     except subprocess.TimeoutExpired:
-        raise LLMError("claude -p 시간 초과")
+        raise LLMError("claude -p 시간이 초과되었습니다")
     except FileNotFoundError:
-        raise LLMError("claude 명령을 찾지 못함(PATH)")
+        raise LLMError("claude 명령을 찾지 못했습니다(PATH)")
     events = []
     for line in p.stdout.splitlines():
         line = line.strip()
@@ -263,7 +263,7 @@ def _call_subscription(model: str, system: str, blocks: list[dict], schema: dict
                 pass
     results = [e for e in events if e.get("type") == "result"]
     if not results:
-        raise LLMError(f"claude -p 결과 없음(코드 {p.returncode}): {p.stderr.strip()[:300]}")
+        raise LLMError(f"claude -p 결과가 없습니다(코드 {p.returncode}): {p.stderr.strip()[:300]}")
     r = results[-1]
     billed = {"model_used": model, "cost_usd": r.get("total_cost_usd"), "usage": r.get("usage")} \
         if r.get("total_cost_usd") else None
@@ -274,7 +274,7 @@ def _call_subscription(model: str, system: str, blocks: list[dict], schema: dict
         try:
             out = json.loads(r.get("result") or "")
         except json.JSONDecodeError:
-            raise LLMError("구조화된 출력이 없음", billed)
+            raise LLMError("구조화된 출력이 없습니다", billed)
     used = [m for m in (r.get("modelUsage") or {}) if "haiku" not in m] or list(r.get("modelUsage") or {})
     weekly = None
     for e in events:
@@ -304,8 +304,8 @@ def key_file(route: str = "key", provider: str = "anthropic") -> Path:
 def _load_key(route: str = "key", provider: str = "anthropic") -> str:
     kf = key_file(route, provider)
     if not kf.exists() or kf.stat().st_size == 0:
-        raise LLMError(f"키 파일이 없거나 비었다: {kf.relative_to(ROOT) if kf.is_relative_to(ROOT) else kf.name}"
-                       f"(사용자가 직접 둔다 · config.toml [llm.{route}] key_file)")
+        raise LLMError(f"키 파일이 없거나 비어 있습니다: {kf.relative_to(ROOT) if kf.is_relative_to(ROOT) else kf.name}"
+                       f"(사용자가 직접 두세요. config.toml [llm.{route}] key_file)")
     text = kf.read_text().strip()
     return text.split("=", 1)[1].strip().strip("'\"") if "=" in text else text
 
@@ -353,20 +353,20 @@ def _call_key(model: str, system: str, blocks: list[dict], schema: dict) -> tupl
     except anthropic.APIStatusError as e:
         raise LLMError(f"API 오류({e.status_code}): {e.message}")
     except anthropic.APIConnectionError as e:
-        raise LLMError(f"연결 실패: {e}")
+        raise LLMError(f"연결에 실패했습니다: {e}")
     usage = resp.usage.model_dump() if hasattr(resp.usage, "model_dump") else dict(resp.usage)
     usage = {k: v for k, v in usage.items() if isinstance(v, (int, float, str)) or v is None}
     billed = {"model_used": resp.model, "cost_usd": price_usd(resp.model, usage), "usage": usage}
     if resp.stop_reason == "refusal":
-        raise LLMError(f"모델이 거절함(refusal: {getattr(resp.stop_details, 'category', None)})", billed)
+        raise LLMError(f"모델이 거절했습니다(refusal: {getattr(resp.stop_details, 'category', None)})", billed)
     if resp.stop_reason == "max_tokens":
-        raise LLMError("max_tokens에 닿아 응답이 잘림(config.toml [llm.key] max_tokens를 늘린다)", billed)
+        raise LLMError("max_tokens에 닿아 응답이 잘렸습니다(config.toml [llm.key] max_tokens를 늘리세요)", billed)
     text = next((b.text for b in resp.content if getattr(b, "type", "") == "text"), None)
     if text is None:
-        raise LLMError(f"글 응답이 없음(stop_reason={resp.stop_reason})", billed)
+        raise LLMError(f"글 응답이 없습니다(stop_reason={resp.stop_reason})", billed)
     try:
         out = json.loads(text)
     except json.JSONDecodeError:
-        raise LLMError("JSON이 아닌 응답", billed)
+        raise LLMError("응답이 JSON이 아닙니다", billed)
     return out, {"model_used": resp.model, "cost_usd": price_usd(resp.model, usage), "usage": usage,
                  "price_basis": "키(정가표로 계산)"}
