@@ -1,0 +1,24 @@
+[project]
+name = "tric-kg"
+version = "0.9.3"
+description = "TRIC 지식그래프 자동화 파이프라인과 결과 보기 서버(시연판)"
+requires-python = ">=3.12"
+dependencies = [
+    "rdflib>=7.0",
+    "pillow>=10.0",
+    "anthropic>=0.40",
+    # 영상에서 씬 찾기(결정 45): 유튜브 받기 · 프레임 뽑기. deno는 yt-dlp가 쓰는 JS 실행기, imageio-ffmpeg는 ffmpeg 실행 파일
+    "yt-dlp[default]>=2026.10",
+    "imageio-ffmpeg>=0.6",
+    "deno>=2.5",
+]
+
+[project.scripts]
+tric = "pipeline.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["pipeline", "server"]

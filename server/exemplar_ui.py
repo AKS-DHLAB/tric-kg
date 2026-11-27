@@ -1,0 +1,1467 @@
+"""v0.5.0의 화면(결정 46, 개발/v0.5.0-계획.md 4절): 사료 기준 쓰기 · 승인 창 · 재현 잇기 · 비교 · 장소와 의례 나무 · 노드 만들기.
+
+app.py의 도우미(page · U · E · csrf_field · session …)를 그대로 쓴다. app.py가 이 모듈을 읽어 들이고, 이 모듈은 함수 안에서만
+app의 것을 부른다(서로 읽어 들이는 순서 때문에).
+
+권한(물음 13): 새로 짓는 쓰기(사료 기준 쓰기 · 고치기, 재현 잇기, 노드 만들기, 제안을 근거로 정식으로, 나무 고치기)는 관리자만
+(열린 사이트(견본, v0.8.4, D-0014)에서는 손님도, app.can_make). 사료 기준 지우기 · 골라 지우기는 관리자만.
+승인 · 거부는 승인자(config.toml [server] exemplar_approvers)만. 보기와 비교 판정은 로그인한 누구나.
+"""
+from __future__ import annotations
+
+import json
+import re
+import urllib.parse
+
+from pipeline import exemplar as X
+from pipeline import nodes as NODES
+from pipeline import reviews
+from pipeline import schema as SCHEMA
+from pipeline.common import josa, read_json, registry, source_meta
+
+from . import app as A
+
+PRINCIPLE = ("사료가 말하지 않는 것은 오류가 아니다. 사료 기준에 없는 요소는 규범 · 사전과 비교하고, 그것도 없으면 근거 없음이다. "
+             "'없어야 함'은 사료 · 규범 · 시기가 다른 것을 말할 때만 쓴다.")
+ROWS = {"sources": 3, "places": 3, "people": 4, "attire": 3}   # 쓰기 화면에 더 보이는 빈 줄 수
+
+
+def E(x) -> str:
+    return A.E(str(x if x is not None else ""))
+
+
+def cons() -> dict:
+    got = getattr(A._req, "cons", None)
+    if got is None:
+        got = A._req.cons = registry().get("concepts", {})
+    return got
+
+
+def edges() -> list[dict]:
+    """그래프의 관계(요청 하나에 한 번 읽는다)."""
+    got = getattr(A._req, "x_edges", None)
+    if got is None:
+        got = A._req.x_edges = A.all_edges()
+    return got
+
+
+def store() -> X.Store:
+    return A._req.app.exemplars
+
+
+def approvers() -> list[str]:
+    return A._req.app.approvers()
+
+
+def alias() -> str:
+    s = A.session()
+    return s.alias if s else ""
+
+
+def admin() -> bool:
+    """새로 짓는 쓰기를 하는 사람(관리자, 견본의 손님). 이름은 옛 그대로다."""
+    return A.can_make(alias())
+
+
+def approver() -> bool:
+    return alias() in approvers()
+
+
+def state_badge(st: str) -> str:
+    return f"<span class='badge b-{E(st.replace(' ', ''))}'>{E(st)}</span>"
+
+
+def nname(nid: str) -> str:
+    return (cons().get(nid) or {}).get("name", nid) if nid else ""
+
+
+def nlink(nid: str, place_label: bool = False) -> str:
+    if not nid:
+        return ""
+    c = cons().get(nid)
+    if not c:
+        return E(nid)
+    name = NODES.label(nid, cons()) if place_label and c.get("subclass") in NODES.PLACE_LEVELS else c.get("name", nid)
+    prop = " <span class='badge b-prop'>제안</span>" if c.get("status") == "제안" else ""
+    return f"<a href='{A.U('/id/' + nid)}'>{E(name)}</a>{prop}"
+
+
+def conf_tag(c: str) -> str:
+    cls = {"확실": "b-확실", "추정": "b-추정", "미상": "b-old"}.get(c, "")
+    return f"<span class='badge {cls}'>{E(c)}</span>" if c else ""
+
+
+def options(subs: list[str], cur: str = "", empty: str = "고르기…", formal_first: bool = True,
+            exclude: set[str] | frozenset = frozenset()) -> str:
+    """노드 고르기: 공간 개체는 '창경궁 > 문정전'처럼 위를 붙여 보인다. exclude: 고를 수 없는 노드(자기 자신 · 자기 아래)."""
+    cs = cons()
+    rows = [c for c in cs.values() if c.get("subclass") in subs and NODES.active(c) and c["id"] not in exclude]
+    rows.sort(key=lambda c: (c.get("status") != "정식" if formal_first else False,
+                             NODES.label(c["id"], cs) if c["subclass"] in NODES.PLACE_LEVELS else c.get("name", "")))
+    out = [f"<option value=''>{E(empty)}</option>"]
+    for c in rows:
+        lab = NODES.label(c["id"], cs) if c["subclass"] in NODES.PLACE_LEVELS else c.get("name", "")
+        tag = f" · {SCHEMA.display_name(c['subclass'])}" if len(subs) > 1 else ""
+        tag += " · 제안" if c.get("status") == "제안" else ""
+        out.append(f"<option value='{E(c['id'])}'{' selected' if c['id'] == cur else ''}>{E(lab)} ({E(c['id'])}{E(tag)})</option>")
+    if cur and cur not in {c["id"] for c in rows}:
+        out.append(f"<option value='{E(cur)}' selected>{E(cur)}(지금은 없는 노드)</option>")
+    return "".join(out)
+
+
+def conf_select(name: str, cur: str, allow_unknown: bool = True) -> str:
+    vals = X.CONF if allow_unknown else ("확실", "추정")
+    return (f"<select name='{E(name)}'>" + "".join(f"<option{' selected' if v == (cur or '확실') else ''}>{E(v)}</option>" for v in vals)
+            + "</select>")
+
+
+def basis_text(b) -> str:
+    """근거 번호 목록 -> "1, 2". 저장에 실패해 다시 채운 폼은 사람이 친 글 그대로(글을 낱자로 쪼개지 않게)."""
+    if isinstance(b, str):
+        return b
+    return ", ".join(str(x) for x in b or [])
+
+
+def basis_links(ex: dict, basis: list) -> str:
+    """근거 번호 -> 사료 링크(새 창)."""
+    src = {s["no"]: s for s in (ex.get("exemplar") or {}).get("sources") or []}
+    out = []
+    for no in basis or []:
+        s = src.get(no)
+        if not s:
+            continue
+        t = f"[{no}]"
+        out.append(f"<a href='{A.H(s['url'])}' target='_blank' rel='noopener noreferrer' title='{E(s.get('title', ''))}'>{t}</a>"
+                   if s.get("url") else f"<span title='{E(s.get('title', ''))}'>{t}</span>")
+    return " ".join(out)
+
+
+# ---------- 모범 예시 한 장(보기) ----------
+
+def field_rows(ex: dict) -> list[tuple[str, str, str, str]]:
+    """(칸, 값, 확신도, 근거) 줄."""
+    e = ex.get("exemplar") or {}
+    rows = [("갈래", E(e.get("genre", "")) + (" <span class='muted small'>(의례서가 정한 대로의 장면, 어느 날의 일이 아님)</span>"
+                                              if e.get("genre") == "의례 규범" else ""), "", "")]
+    w = e.get("when") or {}
+    rows.append(("때", E(w.get("text", "")) + (f" <span class='muted small'>(연도 {E(w['year'])})</span>" if w.get("year") else ""),
+                 w.get("conf", ""), basis_links(ex, w.get("basis"))))
+    ev = e.get("event") or {}
+    if ev.get("node"):
+        rows.append(("속한 사건", nlink(ev["node"]), ev.get("conf", ""), basis_links(ex, ev.get("basis"))))
+    r = e.get("ritual") or {}
+    rows.append(("일의 유형", nlink(r.get("node", "")) or "<span class='muted'>미상</span>" + (f" {E(r.get('note', ''))}" if r.get("note") else ""),
+                 r.get("conf", "") if r.get("node") else "미상", basis_links(ex, r.get("basis"))))
+    for p in e.get("places") or []:
+        t = NODES.place_type_of(p["node"], cons())
+        rows.append(("장소", nlink(p["node"], True) + (f" <span class='muted small'>유형 {E(nname(t))}</span>" if t else "")
+                     + (f" <span class='small'>{E(p['note'])}</span>" if p.get("note") else ""), p.get("conf", ""), basis_links(ex, p.get("basis"))))
+    if e.get("place_note"):
+        rows.append(("장소 메모", E(e["place_note"]), "", ""))
+    for p in e.get("people") or []:
+        who = nlink(p.get("person", "")) or E(p.get("name", ""))
+        tags = []
+        if p.get("status"):
+            tags.append("신분 " + nlink(p["status"]))
+        if p.get("role"):
+            tags.append("역할 " + nlink(p["role"]))
+        if p.get("count"):
+            tags.append("인원 " + E(p["count"]))
+        rows.append(("사람", (who + " " if who else "") + " · ".join(tags) + (f" <span class='small'>{E(p['note'])}</span>" if p.get("note") else ""),
+                     p.get("conf", ""), basis_links(ex, p.get("basis"))))
+    for a in e.get("attire") or []:
+        rows.append(("복식", f"{nlink(a['wearer'])}: {nlink(a['item'])}" + (f" <span class='small'>{E(a['note'])}</span>" if a.get("note") else ""),
+                     a.get("conf", ""), basis_links(ex, a.get("basis"))))
+    lay = e.get("layout") or {}
+    rows.append(("배치 · 인원 · 자세", (E(lay.get("text", "")).replace("\n", "<br>") or "<span class='muted'>원문이 말하지 않음</span>"),
+                 lay.get("conf", "미상"), basis_links(ex, lay.get("basis"))))
+    if e.get("note"):
+        rows.append(("메모", E(e["note"]).replace("\n", "<br>"), "", ""))
+    return rows
+
+
+def render(ex: dict, with_sources: bool = True) -> str:
+    b = ["<table><tr><th style='width:150px'>칸</th><th>값</th><th style='width:80px'>확신도</th><th style='width:110px'>근거(사료)</th></tr>"]
+    for k, v, c, bs in field_rows(ex):
+        b.append(f"<tr><td>{E(k)}</td><td>{v}</td><td>{conf_tag(c)}</td><td class='small'>{bs}</td></tr>")
+    b.append("</table>")
+    if with_sources:
+        srcs = (ex.get("exemplar") or {}).get("sources") or []
+        b.append(f"<h3>사료 ({len(srcs)})</h3><ol class='small' style='padding-left:22px'>")
+        for s in srcs:
+            ck = s.get("checked") or {}
+            mark = "" if not s.get("url") else (" <span class='badge b-확실'>열림</span>" if ck.get("opened")
+                                                 else " <span class='badge b-none'>열어 보지 못함</span>")
+            link = (f"<a href='{A.H(s['url'])}' target='_blank' rel='noopener noreferrer'>{E(s['title'])}</a>" if s.get("url") else E(s["title"]))
+            b.append(f"<li value='{s['no']}'>{link}{mark}" + (f"<br><span class='muted'>{E(s['quote'])}</span>" if s.get("quote") else "") + "</li>")
+        b.append("</ol>")
+    return "".join(b)
+
+
+def history(xid: str) -> str:
+    evs = store().events(xid)
+    if not evs:
+        return "<p class='muted small'>기록 없음</p>"
+    li = []
+    for ev in evs:
+        v = ev.get("version")
+        link = f" <a class='small' href='{A.U(f'/exemplar/{xid}/v/{v}')}'>판 {v}</a>" if v and ev.get("ev") == "save" else ""
+        li.append(f"<li>{E(X.history_line(ev))}{link}</li>")
+    return "<ul class='hist'>" + "".join(li) + "</ul>"
+
+
+def scene_metas() -> dict[str, dict]:
+    got = getattr(A._req, "scene_metas", None)
+    if got is None:
+        got = {}
+        for x in A._req.app.inputs.all():
+            m = x["meta"]
+            if X.link_holder(m) is not None:  # 재현 장면 · 분석 대상 그림
+                got[x["id"]] = m
+        A._req.scene_metas = got
+    return got
+
+
+def linked_list(xid: str) -> str:
+    rows = X.reenacted_by(xid, scene_metas())
+    if not rows:
+        return "<p class='muted small'>아직 이어진 재현이 없다. 재현 장면의 자료 화면에서 '사료 기준에 잇기'로 잇는다.</p>"
+    groups: dict[str, list[str]] = {}
+    for iid, x in rows:
+        m = scene_metas()[iid]
+        nat = (m.get("work") or {}).get("nature") or "그 밖에"
+        groups.setdefault(nat, []).append(
+            f"<li><a href='{A.U('/input/' + iid)}'>{E(iid)}</a> {E(m.get('title', ''))} {conf_tag(x.get('conf', ''))} "
+            f"<a class='small' href='{A.U(f'/input/{iid}/compare/{xid}')}'>비교 화면</a></li>")
+    return "".join(f"<h3>{E(k)} ({len(v)})</h3><ul class='tight'>{''.join(v)}</ul>" for k, v in sorted(groups.items()))
+
+
+def view_one(xid: str, ver: int | None = None) -> bytes | None:
+    st = store()
+    ex = st.version(xid, ver) if ver else st.get(xid)
+    if not ex:
+        return None
+    state = st.state(xid)
+    b = [f"<p class='small'><a href='{A.U('/exemplars')}'>사료 기준</a> › {E(xid)}</p>",
+         f"<h1>{E(ex.get('title', ''))} <span class='badge'>{E(xid)}</span>{state_badge(state)}</h1>"]
+    if ver:
+        b.append(f"<p class='note'>{josa(f'옛 판 {ver}', '을/를')} 보고 있다. <a href='{A.U('/exemplar/' + xid)}'>지금 판 보기</a></p>")
+    b.append(f"<p class='muted small'>노드 {nlink(ex.get('node_id', ''))} · 판 {ex.get('version', 1)} · {E(PRINCIPLE)}</p>")
+    btn = []
+    if (admin() or approver()) and not ver:
+        btn.append(f"<a class='btn' href='{A.U(f'/exemplar/{xid}/edit')}'>고치기</a>")
+    if A.cur_side() in ("qa", None):
+        btn.append(f"<a class='btn ghost' href='{A.U('/review/approve')}?x={E(xid)}'>승인 창에서 보기</a>")
+    else:
+        btn.append(A.cross_note("qa", "승인 · 거부는 승인 탭"))
+    if A.is_admin(alias()) and not ver:
+        btn.append(f"<a class='btn ghost' href='{A.U(f'/exemplar/{xid}/delete')}'>지우기</a>")
+    b.append("<p class='btns'>" + " ".join(btn) + "</p>")
+    b.append(render(ex))
+    b.append("<h2>기록</h2>" + history(xid))
+    b.append("<h2>이어진 재현</h2>" + linked_list(xid))
+    return A.page(f"사료 기준 {xid}", "".join(b))
+
+
+def delete_blocked() -> str:
+    """사료 기준을 지금 지울 수 없으면 그 까닭(자료 지우기와 같은 막음)."""
+    if not A.is_admin(alias()):
+        return "사료 기준은 관리자만 지운다."
+    if any(j["state"] == "도는 중" for j in A._req.app.jobs.all()):
+        return ("지금 도는 작업이 있다. 그래프를 짓는 중에 사료 기준을 옮기면 결과가 어긋나므로, 그 작업이 끝난 뒤에 지운다"
+                "(보통 몇 초에서 몇 분).")
+    return ""
+
+
+def view_delete(xid: str) -> bytes | None:
+    """사료 기준 지우기의 확인 화면(v0.5.1, 감사 C3). 잘못 쓴 사료 기준을 거부 말고도 치울 길."""
+    st = store()
+    ex = st.get(xid)
+    if not ex:
+        return None
+    title = ex.get("title", "")
+    linked = X.reenacted_by(xid, scene_metas())
+    rs = A.review_state()
+    n_cmp = sum(len(rs.compares_of(iid, xid)) for iid, _ in linked) if rs else 0
+    b = [f"<p class='small'><a href='{A.U('/exemplars')}'>사료 기준</a> › <a href='{A.U('/exemplar/' + xid)}'>{E(xid)}</a> › 지우기</p>",
+         f"<h1>사료 기준 지우기: {E(xid)} 「{E(title)}」</h1><div class='kv'>"
+         f"<div>상태 · 판</div><div>{state_badge(st.state(xid))} 판 {ex.get('version', 1)}</div>"
+         f"<div>쓴 사람</div><div>{E(ex.get('added_by', ''))} {E((ex.get('added_at') or '')[:16].replace('T', ' '))}</div>"
+         f"<div>이어진 재현</div><div>{len(linked)}개" + (f" · 비교 판정 {n_cmp}건" if n_cmp else "") + "</div></div>"]
+    why = delete_blocked()
+    if why:
+        b.append(f"<p class='err'>{E(why)}</p><p><a href='{A.U('/exemplar/' + xid)}'>사료 기준으로 돌아가기</a></p>")
+        return A.page(f"{xid} 지우기", "".join(b))
+    li = [("지우는 것이 아니라 <b>보관으로 옮긴다</b>. 사료 기준 목록 · 승인 창 · 그래프에서 사라지지만 파일(판마다의 사본 포함)은 남아, "
+           "관리자가 명령줄로 되살릴 수 있다."),
+          "그래프에서 이 사료 기준의 노드와 관계가 빠진다. 그래프는 돈이 들지 않는 작업(5단계)이 곧바로 다시 짓는다.",
+          "작성 · 수정 · 승인 기록과 비교 판정 기록은 지우지 않는다.",
+          f"번호 {E(josa(xid, '은/는'))} 다시 쓰지 않는다. 누가 언제 지웠는지 바뀐 기록에 남는다."]
+    if linked:
+        li.insert(2, f"이어진 재현 {len(linked)}개의 잇기는 그 자료에 남지만 그래프에는 들지 않는다. 그 자료 화면의 '사료 기준에 잇기'에서 뗀다: "
+                  + ", ".join(f"<a href='{A.U('/input/' + iid + '#reenacts')}'>{E(iid)}</a>" for iid, _ in linked) + ".")
+    b.append("<div class='danger'><ul>" + "".join(f"<li>{x_}</li>" for x_ in li) + "</ul>"
+             f"<form method='post' action='{A.U(f'/exemplar/{xid}/delete')}' class='btns'>{A.csrf_field()}"
+             f"<input type='hidden' name='confirm' value='{E(xid)}'>"
+             f"<button type='submit' class='bad'>{E(xid)} 지우기(보관으로 옮김)</button> "
+             f"<a class='btn ghost' href='{A.U('/exemplar/' + xid)}'>그만두기</a></form></div>")
+    return A.page(f"{xid} 지우기", "".join(b))
+
+
+def post_delete(h, xid: str, f: dict, s):
+    ex = store().get(xid)
+    if not ex:
+        return h._notfound()
+    why = delete_blocked()
+    if why:
+        return h._send(403 if "관리자" in why else 409, A.view_message("지우지 않음", why, "/exemplar/" + xid))
+    if f.get("confirm") != xid:
+        return h._send(400, A.view_message("지우지 않음", "확인 화면에서 지우기를 누른다.", f"/exemplar/{xid}/delete"))
+    with store().lock:  # 고치기 · 승인과 겹치지 않게
+        try:
+            row = A._req.app.inputs.remove(xid, s.alias, exemplar=True)
+        except A.inputs.InputError as e:
+            return h._send(e.code, A.view_message("지우지 않음", e.msg, "/exemplars"))
+    job = h._queue_rebuild(s)
+    A._req.app.changes.add(s.alias, "모범 예시 지움", xid, f"「{ex.get('title', '')}」 · 판 {ex.get('version', 1)} · 보관 {row['to']}",
+                           before=ex, job=job)
+    s.flash = (f"{josa(xid, '을/를')} 지웠다(보관으로 옮김). {josa(f'작업 {job}', '이/가')} 그래프를 다시 짓는다", f"/job/{job}")
+    return h._redirect("/exemplars")
+
+
+def view_list() -> bytes:
+    st = store()
+    states = st.states()
+    exs = st.all()
+    b = ["<h1>사료 기준</h1>",
+         "<p class='lead'>한 번 있었던 일(사건)이나 의례서가 정한 의례의 한 대목(의례 규범)을 사람이 사료로 쓴 것이다. 재현 장면을 여기에 이어 "
+         "비교해 판정한다. 승인자가 승인한 것만 다음 판에 LLM에 본보기로 넘긴다.</p>",
+         f"<p class='muted small'>{E(PRINCIPLE)}</p>"]
+    if admin():
+        b.append(f"<p><a class='btn' href='{A.U('/exemplars/new')}'>새 사료 기준 쓰기</a> "
+                 + A.cross_note("qa", "승인은 승인자가 승인 탭") + "</p>")
+    else:
+        b.append("<p class='muted small'>쓰기는 관리자가, 고치기는 관리자와 승인자가 한다.</p>")
+    if not exs:
+        b.append("<p class='muted'>아직 없다.</p>")
+        return A.page("사료 기준", "".join(b))
+    pick = A.is_admin(alias())   # 골라 지우기(v0.7.0): 모범 예시는 관리자만 지운다(견본의 손님도 아님)
+    btn = ("<p class='btns'><button type='submit' class='bad'>고른 것 지우기</button> <span class='muted small'>체크한 사료 기준을 "
+           "보관으로 옮긴다(다음 화면에서 한 번 더 확인).</span></p>")
+    b.append((f"<form method='get' action='{A.U('/inputs/delete')}' class='pickform'>{btn}" if pick else "")
+             + "<table><tr>" + ("<th><input type='checkbox' data-check-all title='모두 고르기'></th>" if pick else "")
+             + "<th>id</th><th>제목</th><th>갈래</th><th>때</th><th>상태</th><th>이어진 재현</th><th>쓴 사람</th></tr>")
+    sm = scene_metas()
+    for m in exs:
+        e = m.get("exemplar") or {}
+        n = len(X.reenacted_by(m["id"], sm))
+        box = f"<td><input type='checkbox' name='id' value='{E(m['id'])}'></td>" if pick else ""
+        b.append(f"<tr>{box}<td><a href='{A.U('/exemplar/' + m['id'])}'>{E(m['id'])}</a></td><td>{E(m.get('title', ''))}</td>"
+                 f"<td>{E(e.get('genre', ''))}</td><td class='small'>{E((e.get('when') or {}).get('text', ''))}</td>"
+                 f"<td>{state_badge(states.get(m['id'], X.WAIT))}</td><td>{n}</td><td class='small'>{E(m.get('added_by', ''))}</td></tr>")
+    b.append("</table>" + (f"{btn}</form>" if pick else ""))
+    return A.page("사료 기준", "".join(b))
+
+
+# ---------- 쓰기 · 고치기(근거 등록 창) ----------
+
+def _row_inputs(prefix: str, i: int, fields: list[tuple[str, str, str]]) -> str:
+    out = []
+    for key, lab, html_ in fields:
+        out.append(f"<div><label>{E(lab)}</label>{html_}</div>")
+    return f"<div class='rowform'>{''.join(out)}</div>"
+
+
+def form(ex: dict | None, err: str = "", data: dict | None = None) -> bytes:
+    """사료 기준 쓰기 · 고치기 화면. data는 저장하지 못했을 때 사람이 적은 것을 다시 채우는 데 쓴다."""
+    xid = (ex or {}).get("id", "")
+    e = (data or (ex or {}).get("exemplar") or {})
+    title = (data or {}).get("title", (ex or {}).get("title", ""))
+    act = A.U(f"/exemplar/{xid}/edit" if xid else "/exemplars/new")
+    st = store().state(xid) if xid else ""
+    b = [f"<p class='small'><a href='{A.U('/exemplars')}'>사료 기준</a> › {E(xid) + ' › 고치기' if xid else '새로 쓰기'}</p>",
+         f"<h1>{'사료 기준 고치기: ' + E(xid) if xid else '새 사료 기준 쓰기'} {state_badge(st) if st else ''}</h1>"]
+    if err:
+        b.append(f"<p class='err'>{E(err)}</p>")
+    b.append("<div class='note small'><b>쓰는 법.</b> 원문(실록 · 승정원일기 · 의궤 · 의례서)에서 확인한 것만 쓴다. 모르면 '미상'으로 둔다. "
+             "후보가 있으면 확신도 '추정'으로 적고 메모에 근거를 단다. 칸마다 확신도와 근거(아래 사료 목록의 번호, 예: 1, 3)를 단다. "
+             "사람 · 장소 · 의례 · 복식은 그래프의 노드에서 고른다. 고를 노드가 없으면 "
+             f"<a href='{A.U('/nodes/new')}' target='_blank'>노드 만들기</a>에서 근거와 함께 먼저 만든다(새 창). "
+             "그림(반차도 · 도설)은 근거 자료로 올리고 그 주소를 사료에 적는다. "
+             "새로 쓰면 '승인 대기'가 되고, 승인자가 승인 창에서 승인한다." + f" {E(PRINCIPLE)}</div>")
+    base = (data or {}).get("_base_version") or (ex or {}).get("version") or ""
+    b.append(f"<form method='post' action='{act}'>{A.csrf_field()}"
+             + (f"<input type='hidden' name='base_version' value='{E(str(base))}'>" if xid else ""))
+    # 기본
+    genre = e.get("genre", "사건")
+    w = e.get("when") or {}
+    b.append("<fieldset class='ex'><legend>무엇</legend><div class='rowform'>"
+             f"<div style='grid-column:1/-1'><label>제목</label><input name='title' value='{E(title)}' maxlength='200' required "
+             "placeholder='예: 인조가 창경궁에서 대신 · 비변사 당상 · 양사 장관을 인견하다'></div>"
+             "<div><label>갈래</label>" + "".join(
+                 f"<label style='display:inline;color:inherit;margin-right:10px'><input type='radio' name='genre' value='{g}'"
+                 f"{' checked' if genre == g else ''}> {g}</label>" for g in X.GENRES) + "</div></div>"
+             "<p class='small muted'>사건: 날짜가 있는 한 번의 일. 의례 규범: 의례서가 정한 대로의 장면(어느 날의 일이 아님). "
+             "의례 규범이면 '때'에 의례서와 그 시기를 적는다(예: 국조속오례의 1744).</p>"
+             "<div class='rowform'>"
+             f"<div><label>때(원문 날짜, 의례 규범이면 의례서와 시기)</label><input name='when_text' value='{E(w.get('text', ''))}' "
+             "placeholder='예: 인조 14년 12월 13일 계미'></div>"
+             f"<div><label>연도(비교용: 1636 · 1721-1724)</label><input name='when_year' value='{E(w.get('year', ''))}' placeholder='1636'></div>"
+             f"<div><label>확신도</label>{conf_select('when_conf', w.get('conf', ''))}</div>"
+             f"<div><label>근거(사료 번호)</label><input name='when_basis' value='{E(basis_text(w.get('basis')))}' placeholder='1, 2'></div></div>")
+    ev = e.get("event") or {}
+    b.append("<div class='rowform'>"
+             f"<div><label>속한 사건(선택)</label><select name='event_node'>{options(['사건'], ev.get('node', ''), '없음')}</select></div>"
+             f"<div><label>확신도</label>{conf_select('event_conf', ev.get('conf', ''))}</div>"
+             f"<div><label>근거</label><input name='event_basis' value='{E(basis_text(ev.get('basis')))}'></div></div></fieldset>")
+    # 사료
+    srcs = e.get("sources") or []
+    b.append("<fieldset class='ex'><legend>사료(번호가 칸의 근거가 된다)</legend>"
+             "<p class='small muted'>기사 · 대목마다 한 줄. 이름에 출처와 기사(예: 인조실록 33권 14년 12월 13일 계미 1번째 기사), 주소, "
+             "인용(원문이나 번역의 발췌)을 적는다. 저장하면 서버가 주소를 열어 본다. 줄을 비우면 그 번호는 빠진다(번호는 다시 매기지 않는다).</p>")
+    n_src = max([s.get("no", 0) for s in srcs] + [0]) + ROWS["sources"]
+    by_no = {s.get("no"): s for s in srcs}
+    for i in range(1, min(n_src, 30) + 1):
+        s = by_no.get(i, {})
+        b.append(f"<div class='rowform'><div style='max-width:40px'><label>번호</label><b>{i}</b></div>"
+                 f"<div style='grid-column:span 2'><label>이름</label><input name='src_title_{i}' value='{E(s.get('title', ''))}'></div>"
+                 f"<div style='grid-column:span 2'><label>주소</label><input name='src_url_{i}' value='{E(s.get('url', ''))}' placeholder='https://'></div>"
+                 f"<div style='grid-column:1/-1'><label>인용</label><textarea name='src_quote_{i}' style='min-height:44px;font:inherit;font-size:13.5px'>"
+                 f"{E(s.get('quote', ''))}</textarea></div></div>")
+    b.append("</fieldset>")
+    # 일의 유형 · 장소
+    r = e.get("ritual") or {}
+    b.append("<fieldset class='ex'><legend>일의 유형 · 장소</legend><div class='rowform'>"
+             f"<div><label>일의 유형(의례)</label><select name='ritual_node'>{options([NODES.RITUAL], r.get('node', ''), '미상')}</select></div>"
+             f"<div><label>확신도</label>{conf_select('ritual_conf', r.get('conf', ''))}</div>"
+             f"<div><label>근거</label><input name='ritual_basis' value='{E(basis_text(r.get('basis')))}'></div>"
+             f"<div><label>메모</label><input name='ritual_note' value='{E(r.get('note', ''))}' placeholder='원문의 말(예: 인견)'></div></div>"
+             "<p class='small muted'>장소: 확정이면 확실, 후보면 추정으로 여러 줄. 계층(지역 > 시설 > 전각 > 구획)의 고유한 곳에서 고른다. "
+             f"없으면 <a href='{A.U('/graph/places')}' target='_blank'>장소 계층</a>에서 만든다.</p>")
+    pls = list(e.get("places") or [])
+    for i in range(1, len(pls) + ROWS["places"] + 1):
+        p = pls[i - 1] if i <= len(pls) else {}
+        b.append("<div class='rowform'>"
+                 f"<div style='grid-column:span 2'><label>장소 {i}</label><select name='pl_node_{i}'>{options(NODES.PLACE_LEVELS, p.get('node', ''), '없음')}</select></div>"
+                 f"<div><label>확신도</label>{conf_select(f'pl_conf_{i}', p.get('conf', ''))}</div>"
+                 f"<div><label>근거</label><input name='pl_basis_{i}' value='{E(basis_text(p.get('basis')))}'></div>"
+                 f"<div><label>메모</label><input name='pl_note_{i}' value='{E(p.get('note', ''))}'></div></div>")
+    b.append(f"<div class='rowform'><div style='grid-column:1/-1'><label>장소 메모(예: 전각 미상, 후보 문정전 · 숭문당)</label>"
+             f"<input name='place_note' value='{E(e.get('place_note', ''))}'></div></div></fieldset>")
+    # 사람
+    b.append("<fieldset class='ex'><legend>사람</legend><p class='small muted'>줄마다 인물(있으면), 그때의 신분(관직 · 품계 포함), 그 일에서 맡은 역할, "
+             "인원. 인물 노드가 없으면 이름만 적어도 된다(그래프에는 신분 · 역할로 든다).</p>")
+    pps = list(e.get("people") or [])
+    for i in range(1, len(pps) + ROWS["people"] + 1):
+        p = pps[i - 1] if i <= len(pps) else {}
+        b.append("<div class='rowform'>"
+                 f"<div><label>인물</label><select name='pp_person_{i}'>{options(['인물'], p.get('person', ''), '없음')}</select></div>"
+                 f"<div><label>이름(노드가 없을 때)</label><input name='pp_name_{i}' value='{E(p.get('name', ''))}'></div>"
+                 f"<div><label>신분</label><select name='pp_status_{i}'>{options([NODES.STATUS], p.get('status', ''), '없음')}</select></div>"
+                 f"<div><label>역할</label><select name='pp_role_{i}'>{options([NODES.ROLE], p.get('role', ''), '없음')}</select></div>"
+                 f"<div><label>인원</label><input name='pp_count_{i}' value='{E(p.get('count', ''))}'></div>"
+                 f"<div><label>확신도</label>{conf_select(f'pp_conf_{i}', p.get('conf', ''))}</div>"
+                 f"<div><label>근거</label><input name='pp_basis_{i}' value='{E(basis_text(p.get('basis')))}'></div>"
+                 f"<div><label>메모</label><input name='pp_note_{i}' value='{E(p.get('note', ''))}'></div></div>")
+    b.append("</fieldset>")
+    # 복식
+    b.append("<fieldset class='ex'><legend>복식</legend><p class='small muted'>줄마다 입은 사람(신분이나 역할)과 복식 · 복장. 원문이 말하지 않으면 비워 둔다.</p>")
+    ats = list(e.get("attire") or [])
+    for i in range(1, len(ats) + ROWS["attire"] + 1):
+        a = ats[i - 1] if i <= len(ats) else {}
+        b.append("<div class='rowform'>"
+                 f"<div><label>입은 사람</label><select name='at_wearer_{i}'>{options([NODES.STATUS, NODES.ROLE], a.get('wearer', ''), '없음')}</select></div>"
+                 f"<div><label>복식 · 복장</label><select name='at_item_{i}'>{options(['복식', '복장'], a.get('item', ''), '없음')}</select></div>"
+                 f"<div><label>확신도</label>{conf_select(f'at_conf_{i}', a.get('conf', ''))}</div>"
+                 f"<div><label>근거</label><input name='at_basis_{i}' value='{E(basis_text(a.get('basis')))}'></div>"
+                 f"<div><label>메모</label><input name='at_note_{i}' value='{E(a.get('note', ''))}'></div></div>")
+    b.append("</fieldset>")
+    lay = e.get("layout") or {}
+    b.append("<fieldset class='ex'><legend>배치 · 인원 · 자세 · 메모</legend><div class='rowform'>"
+             f"<div style='grid-column:1/-1'><label>배치 · 인원 · 자세(원문이 말하는 것. 말하지 않으면 비우고 확신도 미상)</label>"
+             f"<textarea name='layout_text' style='min-height:70px;font:inherit'>{E(lay.get('text', ''))}</textarea></div>"
+             f"<div><label>확신도</label>{conf_select('layout_conf', lay.get('conf', '미상'))}</div>"
+             f"<div><label>근거</label><input name='layout_basis' value='{E(basis_text(lay.get('basis')))}'></div>"
+             f"<div style='grid-column:1/-1'><label>메모(줄거리 · 사료끼리의 차이 · 후보의 근거)</label>"
+             f"<textarea name='note' style='min-height:90px;font:inherit'>{E(e.get('note', ''))}</textarea></div></div></fieldset>")
+    btns = ["<button type='submit' name='action' value='save' class='btn'>" + ("고친 것 저장" if xid else "저장(승인 대기)") + "</button>"]
+    if approver():
+        btns.append("<button type='submit' name='action' value='approve' class='btn'>" + ("고치고 승인" if xid else "작성하고 승인") + "</button>")
+    b.append("<p class='btns'>" + " ".join(btns) + f" <a class='btn ghost' href='{A.U('/exemplar/' + xid if xid else '/exemplars')}'>그만두기</a></p>"
+             "<p class='muted small'>" + ("승인자가 고치면 상태가 그대로이거나(고친 것 저장) 승인이 된다(고치고 승인). " if approver() else
+                                          "승인된 것 · 거부된 것을 고치면 다시 승인 대기가 된다. ")
+             + "고칠 때마다 옛 판이 남고, 누가 언제 무엇을 고쳤는지 기록에 남는다.</p></form>")
+    return A.page("사료 기준 쓰기", "".join(b))
+
+
+def parse_form(f: dict) -> dict:
+    def rows(prefix: str, keys: list[str]) -> list[dict]:
+        out = []
+        for i in range(1, 41):
+            r = {k: f.get(f"{prefix}_{k}_{i}", "") for k in keys}
+            if any(str(v).strip() for k, v in r.items() if k not in ("conf",)):
+                out.append(r)
+        return out
+    srcs = []
+    for i in range(1, 31):
+        s = {"no": i, "title": f.get(f"src_title_{i}", ""), "url": f.get(f"src_url_{i}", ""), "quote": f.get(f"src_quote_{i}", "")}
+        if any(str(s[k]).strip() for k in ("title", "url", "quote")):
+            srcs.append(s)
+    return {"title": f.get("title", ""), "genre": f.get("genre", ""),
+            "when": {"text": f.get("when_text", ""), "year": f.get("when_year", ""), "conf": f.get("when_conf", ""),
+                     "basis": f.get("when_basis", "")},
+            "event": {"node": f.get("event_node", ""), "conf": f.get("event_conf", ""), "basis": f.get("event_basis", "")},
+            "sources": srcs,
+            "ritual": {"node": f.get("ritual_node", ""), "conf": f.get("ritual_conf", ""), "basis": f.get("ritual_basis", ""),
+                       "note": f.get("ritual_note", "")},
+            "places": [r for r in rows("pl", ["node", "conf", "basis", "note"]) if r["node"]],
+            "place_note": f.get("place_note", ""),
+            "people": rows("pp", ["person", "name", "status", "role", "count", "conf", "basis", "note"]),
+            "attire": [r for r in rows("at", ["wearer", "item", "conf", "basis", "note"]) if r["wearer"] or r["item"]],
+            "layout": {"text": f.get("layout_text", ""), "conf": f.get("layout_conf", ""), "basis": f.get("layout_basis", "")},
+            "note": f.get("note", "")}
+
+
+def _keep_checked(data: dict, old: dict | None) -> dict:
+    """옛 판에서 이미 열어 본 사료 주소는 다시 열지 않는다."""
+    prev = {s.get("url"): s.get("checked") for s in ((old or {}).get("exemplar") or {}).get("sources") or [] if s.get("url")}
+    for s in data.get("sources") or []:
+        ck = prev.get(s.get("url"))
+        if ck and ck.get("opened"):
+            s["checked"] = ck
+    return data
+
+
+def post_save(h, xid: str | None, f: dict, s):
+    if not (admin() or (xid and approver())):  # 새로 쓰기는 관리자, 고치기는 관리자 · 승인자
+        return h._send(403, A.view_message("거절", "사료 기준은 관리자가 쓰고, 관리자 · 승인자가 고친다.", "/exemplars"))
+    st = store()
+    old = st.get(xid) if xid else None
+    if xid and not old:
+        return h._notfound()
+    data = parse_form(f)
+    approve = f.get("action") == "approve"
+    base = int(f["base_version"]) if (f.get("base_version") or "").isdigit() else None
+    try:
+        X.clean(data, cons())  # 주소를 열기 전에 먼저 칸을 확인한다
+        X.check_sources(_keep_checked(data, old))
+        nid, b4, af = st.save(s.alias, data, approvers(), xid=xid, approve=approve, base_version=base)
+    except X.ExemplarError as e:
+        if e.code == 409:  # 다른 사람이 먼저 고침: 적은 것을 다시 채우되, 다시 저장하면 지금 판을 덮는다(경고를 본 뒤의 선택)
+            data["_base_version"] = (st.get(xid) or {}).get("version", "")
+        else:
+            data["_base_version"] = base or ""
+        return h._send(e.code if e.code != 404 else 400, form(st.get(xid) if xid else old, e.msg, data))
+    A._req.app.changes.add(s.alias, "모범 예시 " + ("고침" if b4 else "씀"), nid, f"{nid} 「{af['title']}」 · {st.state(nid)}",
+                           before=b4, after=af, job=h._queue_rebuild(s))
+    bad = [x for x in af["exemplar"]["sources"] if x.get("url") and not (x.get("checked") or {}).get("opened")]
+    s.flash = (f"{josa(nid, '을/를')} {'고쳤다' if b4 else '저장했다'} · {st.state(nid)}"
+               + (f" · 사료 주소 {len(bad)}개가 열리지 않았다(주소를 확인한다)" if bad else ""), None)
+    return h._redirect("/exemplar/" + nid)
+
+
+# ---------- 승인 창 ----------
+
+def view_approve(qs: dict) -> bytes:
+    st = store()
+    states = st.states()
+    exs = st.all()
+    b = ["<h1>사료 기준 승인</h1>",
+         f"<p class='lead'>모두가 같은 화면을 보지만 승인 · 거부 단추는 승인자({E(' · '.join(approvers()) or '정하지 않음')})만 누른다. "
+         "한 번에 하나씩 보고, 누르면 다음 승인 대기로 넘어간다. 거부는 사유를 적는다.</p>"]
+    if not exs:
+        b.append("<p class='muted'>아직 사료 기준이 없다.</p>")
+        return A.page("사료 기준 승인", "".join(b))
+    ids = [m["id"] for m in exs]
+    cur = qs.get("x") if qs.get("x") in ids else next((i for i in ids if states.get(i, X.WAIT) == X.WAIT), ids[0])
+    bar = "".join(f"<a href='{A.U('/review/approve')}?x={E(i)}' class='v-{E(states.get(i, X.WAIT).replace(' ', ''))}"
+                  f"{' now' if i == cur else ''}' title='{E(i)} {E(states.get(i, X.WAIT))}'></a>" for i in ids)
+    n_wait = sum(1 for i in ids if states.get(i, X.WAIT) == X.WAIT)
+    b.append(f"<div class='pbar'>{bar}</div><div class='plegend'><span><i></i>승인 대기 {n_wait}</span>"
+             f"<span><i style='background:#7dbb88'></i>승인 {sum(1 for i in ids if states.get(i) == X.OK)}</span>"
+             f"<span><i style='background:#dc8b82'></i>거부 {sum(1 for i in ids if states.get(i) == X.NO)}</span></div>")
+    k = ids.index(cur)
+    prev = f"<a class='btn ghost' href='{A.U('/review/approve')}?x={E(ids[k - 1])}'>← 앞</a>" if k > 0 else ""
+    nxt = f"<a class='btn ghost' href='{A.U('/review/approve')}?x={E(ids[k + 1])}'>다음 →</a>" if k < len(ids) - 1 else ""
+    ex = st.get(cur)
+    b.append(f"<div class='inav'>{prev}<b>{k + 1} / {len(ids)}</b>{nxt}</div>"
+             f"<h2>{E(cur)} 「{E(ex.get('title', ''))}」 {state_badge(states.get(cur, X.WAIT))}</h2>")
+    b.append(render(ex))
+    b.append("<h3>기록</h3>" + history(cur))
+    b.append("<h3>이어진 재현</h3>" + linked_list(cur))
+    dis = "" if approver() else f" disabled title='승인 · 거부는 승인자({E(' · '.join(approvers()) or '정하지 않음')})만 누른다'"
+    b.append(f"<form method='post' action='{A.U(f'/exemplar/{cur}/decide')}' class='judge'>{A.csrf_field()}"
+             f"<input type='hidden' name='version' value='{E(str(ex.get('version', 1)))}'>"
+             "<h2>판단 <span class='small muted'>사유는 거부에 꼭 적는다. 승인에도 적을 수 있다.</span></h2>"
+             f"<textarea name='reason' maxlength='2000' style='min-height:60px;font:inherit' placeholder='사유'{dis}></textarea>"
+             f"<div class='btns'><button type='submit' name='action' value='approve' class='btn'{dis}>승인</button>"
+             f"<button type='submit' name='action' value='reject' class='btn ghost'{dis}>거부</button>"
+             + (f"<a class='btn ghost' href='{A.U(f'/exemplar/{cur}/edit')}'>고치기</a>" if approver() or admin() else "")
+             + "</div>" + ("" if approver() else "<p class='muted small'>승인 · 거부는 승인자만 누른다. 고치기는 관리자와 승인자(승인자가 아닌 사람이 고치면 다시 승인 대기).</p>")
+             + "</form>")
+    return A.page("사료 기준 승인", "".join(b))
+
+
+def post_decide(h, xid: str, f: dict, s):
+    st = store()
+    try:
+        ver = int(f["version"]) if (f.get("version") or "").isdigit() else None
+        ev = st.decide(s.alias, xid, f.get("action") == "approve", f.get("reason", ""), approvers(), version=ver)
+    except X.ExemplarError as e:
+        return h._send(e.code, A.view_message("저장하지 않음", e.msg, f"/review/approve?x={xid}"))
+    A._req.app.changes.add(s.alias, f"모범 예시 {ev['what'][:2]}", xid, X.history_line(ev), job=h._queue_rebuild(s))
+    states = st.states()
+    nxt = next((m["id"] for m in st.all() if states.get(m["id"], X.WAIT) == X.WAIT), None)
+    s.flash = (f"{xid}: {ev['what']}" + ("" if nxt else " · 승인 대기가 더 없다"), None)
+    return h._redirect(f"/review/approve?x={nxt or xid}")
+
+
+# ---------- 재현 잇기(자료 화면) ----------
+
+def linked_exemplars(iid: str) -> list[tuple[dict, dict]]:
+    """그 장면에 이어진 (사료 기준, 잇기). 거부된 것은 기준으로 쓰지 않는다."""
+    m = source_meta(iid) or {}
+    st = store()
+    out = []
+    for x in X.links_of(m):
+        ex = st.get(x["exemplar"])
+        if ex and st.state(ex["id"]) != X.NO:
+            out.append((ex, x))
+    return out
+
+
+def scene_period(iid: str) -> tuple[str, str]:
+    """(극 중 시기, 어디서): 사람이 적은 것이 먼저, 없으면 이어진 사료 기준의 연도."""
+    m = source_meta(iid) or {}
+    p = ((m.get("scene") or {}).get("period") or "").strip()
+    if p:
+        return p, "사람이 아는 정보"
+    for ex, _ in linked_exemplars(iid):
+        y = ((ex.get("exemplar") or {}).get("when") or {}).get("year", "")
+        if y:
+            return y, f"이어진 사료 기준 {ex['id']}"
+    return "", ""
+
+
+def input_section(iid: str, meta: dict) -> str:
+    """장면 자료 화면의 'v0.5.0' 칸: 사료 기준 잇기 · 극 중 시기 · 사람의 신분과 역할(그림은 잇기만)."""
+    if X.link_holder(meta) is None:
+        return ""
+    st = store()
+    links = X.links_of(source_meta(iid) or meta)
+    b = ["<h2 id='reenacts'>사료 기준과 비교</h2>"]
+    if not admin():  # 회색 단추의 까닭
+        b.append("<p class='muted small'>잇기 · 떼기와 극 중 시기 · 신분과 역할 저장은 관리자만 한다(비교 화면은 누구나 연다).</p>")
+    if links:
+        b.append("<ul class='tight'>")
+        for x in links:
+            ex = st.get(x["exemplar"])
+            if not ex:
+                b.append(f"<li>{E(x['exemplar'])}(없는 사료 기준) "
+                         f"<form method='post' action='{A.U(f'/input/{iid}/reenacts')}' class='inline'>{A.csrf_field()}"
+                         f"<input type='hidden' name='exemplar' value='{E(x['exemplar'])}'><button type='submit' name='remove' value='1' "
+                         f"class='quiet'{'' if admin() else ' disabled'}>떼기</button></form></li>")
+                continue
+            dis = "" if admin() else " disabled"
+            b.append(f"<li><a href='{A.U('/exemplar/' + ex['id'])}'>{E(ex['id'])} 「{E(ex.get('title', ''))}」</a> "
+                     f"{state_badge(st.state(ex['id']))} {conf_tag(x.get('conf', ''))} "
+                     f"<a class='btn' href='{A.U(f'/input/{iid}/compare/{ex[chr(105) + chr(100)]}')}'>비교 화면</a> "
+                     f"<form method='post' action='{A.U(f'/input/{iid}/reenacts')}' class='inline'>{A.csrf_field()}"
+                     f"<input type='hidden' name='exemplar' value='{E(ex['id'])}'><button type='submit' name='remove' value='1' class='quiet'{dis}>떼기</button></form>"
+                     + (f" <span class='small muted'>{E(x['note'])}</span>" if x.get("note") else "") + "</li>")
+        b.append("</ul>")
+    else:
+        b.append("<p class='muted small'>아직 이어진 사료 기준이 없다. 이 장면이 재현하려 한 일(사건 · 의례서의 대목)의 사료 기준에 이으면, "
+                 "검수 항목에 그 사료 기준이 기준으로 나오고 비교 화면에서 배치 · 인원 · 자세까지 판정한다.</p>")
+    if admin():
+        opts = "".join(f"<option value='{E(m['id'])}'>{E(m['id'])} {E(m.get('title', ''))} ({E(st.state(m['id']))})</option>"
+                       for m in st.all() if st.state(m["id"]) != X.NO)
+        if opts:
+            b.append(f"<form method='post' action='{A.U(f'/input/{iid}/reenacts')}' class='rowform'>{A.csrf_field()}"
+                     f"<div style='grid-column:span 2'><label>사료 기준</label><select name='exemplar' required>{opts}</select></div>"
+                     f"<div><label>확신도</label>{conf_select('conf', '추정', False)}</div>"
+                     "<div style='grid-column:span 2'><label>메모(왜 이 일의 재현으로 보나)</label><input name='note'></div>"
+                     "<div><button type='submit' class='btn'>잇기</button></div></form>"
+                     "<p class='muted small'>드라마는 여러 사건을 합치므로 한 장면을 여러 사료 기준에 이을 수 있다. 잇기는 돈이 들지 않는다"
+                     "(그래프만 다시 짓는다).</p>")
+        else:
+            b.append(f"<p class='small'>이을 사료 기준이 없다. <a href='{A.U('/exemplars/new')}'>새로 쓰기</a></p>")
+    # 극 중 시기 · 신분과 역할(영상 씬 · 캡처 묶음만)
+    if "scene" not in meta:
+        return "".join(b)
+    sc = (source_meta(iid) or meta).get("scene") or {}
+    period, where = scene_period(iid)
+    people = (sc.get("known") or {}).get("people") or []
+    roles = (sc.get("known") or {}).get("people_roles") or {}
+    dis = "" if admin() else " disabled"
+    rows = "".join(
+        f"<div class='rowform'><div><label>인물</label><b>{E(p)}</b><input type='hidden' name='person_{i}' value='{E(p)}'></div>"
+        f"<div><label>화면에서의 신분</label><select name='status_{i}'{dis}>{options([NODES.STATUS], (roles.get(p) or {}).get('status', ''), '없음')}</select></div>"
+        f"<div><label>역할</label><select name='role_{i}'{dis}>{options([NODES.ROLE], (roles.get(p) or {}).get('role', ''), '없음')}</select></div></div>"
+        for i, p in enumerate(people, 1))
+    b.append(f"<form method='post' action='{A.U(f'/input/{iid}/scene-extra')}'>{A.csrf_field()}"
+             "<h3>극 중 시기 · 사람의 신분과 역할</h3><div class='rowform'>"
+             f"<div><label>극 중 시기(연도: 1636 · 1721-1724)</label><input name='period' value='{E(sc.get('period', ''))}'{dis} "
+             f"placeholder='{E(period)}'></div><div class='small muted' style='grid-column:span 2'>지금: {E(period) or '없음'}"
+             + (f"({E(where)})" if where else "") + ". 비우면 이어진 사료 기준의 연도를 쓴다.</div></div>"
+             + (rows or "<p class='muted small'>사람이 아는 정보에 인물을 적으면 여기서 그 인물의 신분 · 역할을 고를 수 있다.</p>")
+             + f"<p><button type='submit' class='btn ghost'{dis}>저장(그래프만 다시 짓는다, 돈 들지 않음)</button></p></form>")
+    return "".join(b)
+
+
+def post_reenacts(h, iid: str, f: dict, s):
+    if not admin():
+        return h._send(403, A.view_message("거절", "잇기는 관리자만 한다.", f"/input/{iid}"))
+    xid = f.get("exemplar", "")
+    remove = f.get("remove") == "1"
+    if not store().get(xid) and not (remove and X.ID_RE.match(xid)):  # 지운 모범 예시에 걸린 잇기는 뗄 수 있다
+        return h._send(400, A.view_message("저장하지 않음", "사료 기준을 고른다.", f"/input/{iid}"))
+    try:
+        old, new = A._req.app.inputs.update_meta(iid, lambda m: X.apply_link(m, xid, s.alias, f.get("conf", "추정"), f.get("note", ""), remove))
+    except X.ExemplarError as e:
+        return h._send(400, A.view_message("저장하지 않음", e.msg, f"/input/{iid}"))
+    except A.inputs.InputError as e:
+        return h._send(e.code, A.view_message("저장하지 않음", e.msg, f"/input/{iid}"))
+    job = h._queue_rebuild(s)
+    A._req.app.changes.add(s.alias, "재현 " + ("뗌" if remove else "이음"), iid, f"{iid} -> {xid}",
+                           before=X.links_of(old), after=X.links_of(new), job=job)
+    s.flash = ((f"{josa(iid, '을/를')} {xid}에 이었다" if not remove else f"{iid}에서 {josa(xid, '을/를')} 뗐다")
+               + " · 그래프를 다시 짓는다", f"/job/{job}")
+    return h._redirect(f"/input/{iid}?step=3#reenacts")
+
+
+def post_scene_extra(h, iid: str, f: dict, s):
+    if not admin():
+        return h._send(403, A.view_message("거절", "관리자만 고친다.", f"/input/{iid}"))
+    try:
+        period = NODES.clean_period(f.get("period", ""))
+    except NODES.NodeError as e:
+        return h._send(400, A.view_message("저장하지 않음", str(e), f"/input/{iid}"))
+    pr: dict[str, dict] = {}
+    for i in range(1, 41):
+        p = (f.get(f"person_{i}") or "").strip()
+        if not p:
+            continue
+        stt, rl = f.get(f"status_{i}", ""), f.get(f"role_{i}", "")
+        for nid, sub in ((stt, NODES.STATUS), (rl, NODES.ROLE)):
+            if nid and (cons().get(nid) or {}).get("subclass") != sub:
+                return h._send(400, A.view_message("저장하지 않음", f"{josa(nid, '은/는')} {josa(SCHEMA.display_name(sub), '이/가')} 아니다", f"/input/{iid}"))
+        if stt or rl:
+            pr[p] = {"status": stt, "role": rl}
+
+    def fn(m):
+        if "scene" not in m:
+            raise A.inputs.InputError("영상 씬 · 캡처 묶음에만 있다")
+        m["scene"]["period"] = period
+        m["scene"].setdefault("known", {})["people_roles"] = pr
+    try:
+        old, new = A._req.app.inputs.update_meta(iid, fn)
+    except A.inputs.InputError as e:
+        return h._send(e.code, A.view_message("저장하지 않음", e.msg, f"/input/{iid}"))
+    job = h._queue_rebuild(s)
+    A._req.app.changes.add(s.alias, "극 중 시기 · 신분과 역할", iid, f"시기 {period or '비움'} · 사람 {len(pr)}",
+                           before=old.get("scene"), after=new.get("scene"), job=job)
+    s.flash = ("저장했다 · 그래프를 다시 짓는다", f"/job/{job}")
+    return h._redirect(f"/input/{iid}?step=3#reenacts")
+
+
+# ---------- 비교(검수 항목 · 비교 화면) ----------
+
+def related_rituals(a: str, b: str) -> bool:
+    if a == b:
+        return True
+    cs = cons()
+
+    def ups(x):
+        out, stack = set(), [x]
+        while stack:
+            y = stack.pop()
+            for z in NODES.link_targets(cs.get(y) or {}, "skos:broader"):
+                if z not in out:
+                    out.add(z)
+                    stack.append(z)
+        return out
+    return b in ups(a) or a in ups(b)
+
+
+def matches(ex: dict, target: str) -> list[tuple[str, int, dict]]:
+    """검수 항목의 끝 노드와 짝이 되는 사료 기준의 줄: (칸, 번호, 줄)."""
+    cs = cons()
+    sub = (cs.get(target) or {}).get("subclass", "")
+    e = ex.get("exemplar") or {}
+    out = []
+    if sub == NODES.RITUAL and (e.get("ritual") or {}).get("node"):
+        out.append(("ritual", 0, e["ritual"]))
+    if sub in NODES.PLACE_SUBS:
+        for i, p in enumerate(e.get("places") or []):
+            out.append(("places", i, p))
+    if sub in (NODES.STATUS, NODES.ROLE, "인물"):
+        for i, p in enumerate(e.get("people") or []):
+            if target in (p.get("person"), p.get("status"), p.get("role")):
+                out.append(("people", i, p))
+    if sub in ("복식", "복장", "물품"):
+        for i, a in enumerate(e.get("attire") or []):
+            if a.get("item") == target:
+                out.append(("attire", i, a))
+    return out
+
+
+def row_text(ex: dict, f: str, row: dict) -> str:
+    if f == "ritual":
+        return "일의 유형 " + nlink(row.get("node", ""))
+    if f == "places":
+        t = NODES.place_type_of(row["node"], cons())
+        return "장소 " + nlink(row["node"], True) + (f" (유형 {E(nname(t))})" if t else "")
+    if f == "people":
+        who = nlink(row.get("person", "")) or E(row.get("name", ""))
+        tags = " · ".join(x for x in (("신분 " + nlink(row["status"])) if row.get("status") else "",
+                                      ("역할 " + nlink(row["role"])) if row.get("role") else "") if x)
+        return f"사람 {who} {tags}".strip()
+    if f == "attire":
+        return f"복식 {nlink(row.get('wearer', ''))}: {nlink(row.get('item', ''))}"
+    return ""
+
+
+def item_exemplar_pane(iid: str, e: dict, t: dict) -> str:
+    """검수 항목 화면의 '비교할 근거' 맨 위: 이어진 사료 기준의 해당 칸."""
+    linked = linked_exemplars(iid)
+    if not linked:
+        return ""
+    target = e["target"]
+    b = []
+    for ex, x in linked:
+        st = store().state(ex["id"])
+        rows = matches(ex, target)
+        head = (f"<h3>비교할 근거: 사료 기준 <a href='{A.U('/exemplar/' + ex['id'])}'>{E(ex['id'])} 「{E(ex.get('title', ''))}」</a> "
+                f"{state_badge(st)}</h3>")
+        body = []
+        if rows:
+            for f, i, row in rows:
+                warn = ""
+                if f == "places":
+                    t_ex = NODES.place_type_of(row["node"], cons())
+                    t_sc = NODES.place_type_of(target, cons())
+                    if t_ex and t_sc and t_ex != t_sc:
+                        warn = " <span class='badge b-없어야함'>장소 유형이 다름</span>"
+                if f == "ritual" and row.get("node") and not related_rituals(target, row["node"]):
+                    warn = " <span class='badge b-없어야함'>일의 유형이 다름</span>"
+                body.append(f"<p>{row_text(ex, f, row)} {conf_tag(row.get('conf', ''))} {basis_links(ex, row.get('basis'))}{warn}"
+                            + (f"<br><span class='small muted'>{E(row['note'])}</span>" if row.get("note") else "") + "</p>")
+            pn = (ex.get("exemplar") or {}).get("place_note")
+            if pn and any(f == "places" for f, _, _ in rows):
+                body.append(f"<p class='small'>장소 메모: {E(pn)}</p>")
+        else:
+            body.append("<p class='small muted'>사료 기준에 이 요소의 짝이 없다(사료가 말하지 않음). 사전 · 규범과 비교한다. "
+                        "사료가 말하지 않는 것은 오류가 아니다.</p>")
+        body.append(f"<details class='memo'><summary>사료 기준 전체 보기</summary>{render(ex)}</details>")
+        body.append(f"<p class='small'><a href='{A.U(f'/input/{iid}/compare/{ex[chr(105) + chr(100)]}')}'>비교 화면에서 칸마다 보기</a>"
+                    + (" · 승인 대기: 아직 승인되지 않은 기준이다" if st == X.WAIT else "") + "</p>")
+        b.append(f"<div class='pane exrow'>{head}{''.join(body)}</div>")
+    return "".join(b)
+
+
+def period_line(iid: str, e: dict, t: dict) -> str:
+    """검수 항목 화면: 장면의 시기 · 노드의 사용 시기를 한 줄에, 어긋나면 표시(4.4)."""
+    sp, where = scene_period(iid)
+    up = (cons().get(e["target"]) or {}).get("period", "")
+    if not sp and not up:
+        return ""
+    bad = NODES.periods_overlap(sp, up) is False
+    return (f"<p class='small'><span class='muted'>시기:</span> 장면 {E(sp) or '모름'}"
+            + (f"({E(where)})" if where else "") + f" · 이 요소의 사용 시기 {E(up) or '적지 않음'}"
+            + (" <span class='badge b-없어야함'>시기가 어긋남(없어야 함의 후보)</span>" if bad else "") + "</p>")
+
+
+def row_pairs(ex: dict, c: dict, items: list[dict]) -> dict[str, list[tuple[int, dict]]]:
+    """비교 줄(열쇠)마다 재현 쪽의 짝(검수 항목 번호, 항목). 미상인 줄은 뺀다. 짝이 있는 줄은 검수 항목에서 판정한다."""
+    e = ex.get("exemplar") or {}
+    idx = {id(r): i for f_ in ("places", "people", "attire") for i, r in enumerate(e.get(f_) or [])}
+    out: dict[str, list[tuple[int, dict]]] = {}
+    hits = [(k, it, {(ff, ii) for ff, ii, _ in matches(ex, it["target"])}) for k, it in enumerate(items, 1)]
+    for key, f, row in X.compare_rows(ex):
+        if row.get("conf") == "미상":
+            continue
+        i = idx.get(id(row), 0)  # matches()가 돌려주는 줄 번호(짝 찾기에만 쓴다. 판정의 열쇠는 key)
+        pairs = []
+        for k, it, hs in hits:
+            if (f, i) in hs:
+                if f == "places" and c["nodes"].get(it["target"], {}).get("subclass") not in NODES.PLACE_SUBS:
+                    continue
+                pairs.append((k, it))
+        out[key] = pairs
+    return out
+
+
+def view_compare(iid: str, xid: str) -> bytes | None:
+    c = A.load_cut(iid)
+    ex = store().get(xid)
+    if c is None or ex is None:
+        return None
+    st = A.review_state()
+    cmp = st.compares_of(iid, xid) if st else {}
+    items = A.depicts_items(c) if c["nodes"] else []
+    reg = c["reg"]
+    e = ex.get("exemplar") or {}
+    b = [f"<p class='small'><a href='{A.U('/input/' + iid)}'>{E(iid)} {E(reg.get('title', ''))}</a> › 사료 기준과 비교</p>",
+         f"<h1>비교: {E(iid)} ↔ <a href='{A.U('/exemplar/' + xid)}'>{E(xid)} 「{E(ex.get('title', ''))}」</a> {state_badge(store().state(xid))}</h1>",
+         f"<p class='note small'>{E(PRINCIPLE)} 판정은 검수 항목 한 곳에만 둔다(아래 단추로 간다). 배치 · 인원 · 자세와 짝이 없는 줄만 여기서 판정한다.</p>"]
+    b.append("<div class='imgs'>")
+    for im in reg.get("images", []):
+        b.append(f"<figure><a href='{A.img_url(iid, im['file'])}' target='_blank'><img src='{A.img_url(iid, im['file'])}' loading='lazy'></a>"
+                 f"<figcaption>{E(im['timecode'])}</figcaption></figure>")
+    b.append("</div>")
+    used: set[str] = set()
+    rows = []
+
+    def item_cell(k: int, it: dict) -> str:
+        tn = c["nodes"].get(it["target"], {})
+        return (f"<a href='{A.U(f'/input/{iid}/item/{k}')}'>{E(tn.get('name', it['target']))}</a> "
+                f"<span class='muted small'>{E(A.sub_name(tn.get('subclass', '')))}</span> {A.judge_badge(it, tn)}")
+    paired = row_pairs(ex, c, items)
+    for key, f, row in X.compare_rows(ex):
+        if key not in paired:  # 미상인 줄
+            continue
+        pairs = paired[key]
+
+        def warn(it):
+            if f == "places":
+                a_, b_ = NODES.place_type_of(row["node"], cons()), NODES.place_type_of(it["target"], cons())
+                return " <span class='badge b-없어야함'>유형 다름</span>" if a_ and b_ and a_ != b_ else " <span class='badge b-확실'>유형 같음</span>"
+            if f == "ritual" and not related_rituals(it["target"], row.get("node", "")):
+                return " <span class='badge b-없어야함'>일의 유형 다름</span>"
+            return ""
+        cell = "<br>".join(item_cell(k, it) + warn(it) for k, it in pairs)
+        for _, it in pairs:
+            used.add(it["target"])
+        if pairs:
+            judge = "<span class='muted small'>검수 항목에서 판정</span>"
+        else:
+            cur = cmp.get(key)
+            judge = miss_form(iid, xid, key, cur)
+            cell = "<span class='muted'>짝 없음</span>"
+        rows.append(f"<tr><td>{row_text(ex, f, row)} {conf_tag(row.get('conf', ''))} {basis_links(ex, row.get('basis'))}</td>"
+                    f"<td>{cell}</td><td>{judge}</td></tr>")
+    lay = e.get("layout") or {}
+    rows.append(f"<tr><td><b>배치 · 인원 · 자세</b><br>{E(lay.get('text', '')).replace(chr(10), '<br>') or '<span class=muted>원문이 말하지 않음</span>'} "
+                f"{conf_tag(lay.get('conf', ''))} {basis_links(ex, lay.get('basis'))}</td>"
+                f"<td class='small muted'>위의 프레임이 재현 쪽 자료다</td><td>{layout_form(iid, xid, cmp.get('layout'))}</td></tr>")
+    b.append("<table><tr><th>사료가 말하는 것</th><th>재현의 짝(검수 항목)</th><th>판정</th></tr>" + "".join(rows) + "</table>")
+    rest = [(k, it) for k, it in enumerate(items, 1) if it["target"] not in used
+            and reviews.judged_kind(c["nodes"].get(it["target"], {}).get("subclass", ""))]
+    b.append(f"<h2>재현에 있는데 사료가 말하지 않는 요소 ({len(rest)})</h2>"
+             "<p class='small muted'>지금 검수 그대로 사전 · 규범과 비교한다. 오류가 아니다.</p><ul class='tight'>"
+             + "".join(f"<li>{item_cell(k, it)}</li>" for k, it in rest) + "</ul>")
+    return A.page(f"{iid} 비교 {xid}", "".join(b))
+
+
+def _cmp_form(iid: str, xid: str, key: str, values: tuple, cur: dict | None, memo: bool) -> str:
+    now = (f"<span class='badge'>{E(cur['value'])}</span> <span class='small muted'>{E(cur.get('by', ''))}</span> "
+           + (f"<span class='small'>{E(cur['memo'])}</span>" if cur.get("memo") else "")) if cur else ""
+    btns = "".join(f"<button type='submit' name='value' value='{E(v)}' class='quiet'>{E(v)}</button> " for v in values)
+    return (f"<form method='post' action='{A.U(f'/input/{iid}/compare/{xid}/judge')}'>{A.csrf_field()}"
+            f"<input type='hidden' name='row' value='{E(key)}'>{now}<div class='btns'>{btns}"
+            + ("<button type='submit' name='value' value='' class='quiet'>지우기</button>" if cur else "") + "</div>"
+            + (f"<input name='memo' placeholder='메모(차이는 꼭)' style='width:100%'>" if memo else "") + "</form>")
+
+
+def layout_form(iid, xid, cur):
+    return _cmp_form(iid, xid, "layout", reviews.COMPARE_LAYOUT, cur, True)
+
+
+def miss_form(iid, xid, key, cur):
+    return _cmp_form(iid, xid, key, reviews.COMPARE_MISSING, cur, True)
+
+
+def post_compare(h, iid: str, xid: str, f: dict, s):
+    if not store().get(xid) or A.load_cut(iid) is None:
+        return h._notfound()
+    row = f.get("row", "")
+    ex = store().get(xid)
+    if not any(x.get("exemplar") == xid for x in X.links_of(source_meta(iid) or {})):
+        return h._send(400, A.view_message("저장하지 않음", f"{josa(iid, '은/는')} {xid}에 이어져 있지 않다", f"/input/{iid}"))
+    c = A.load_cut(iid)
+    paired = row_pairs(ex, c, A.depicts_items(c) if c["nodes"] else [])
+    if row != "layout" and row not in paired:  # 없는 줄 · 미상인 줄은 받지 않는다
+        return h._send(400, A.view_message("저장하지 않음", "모르는 줄(사료 기준이 바뀌었으면 비교 화면을 다시 연다)",
+                                           f"/input/{iid}/compare/{xid}"))
+    if row != "layout" and paired[row] and f.get("value"):  # 짝이 있는 줄은 검수 항목 한 곳에서 판정한다(지우기만 받음)
+        return h._send(400, A.view_message("저장하지 않음", "이 줄은 재현 쪽에 짝이 있어 검수 항목에서 판정한다",
+                                           f"/input/{iid}/compare/{xid}"))
+    try:
+        A._req.app.reviews.compare(s.alias, iid, xid, row, f.get("value", ""), f.get("memo", ""))
+    except reviews.ReviewError as e:
+        return h._send(e.code, A.view_message("저장하지 않음", e.msg, f"/input/{iid}/compare/{xid}"))
+    if row.startswith("miss:"):
+        h._queue_rebuild(s)  # 재현에 없음은 잇기 관계의 누락 칸에 든다
+    s.flash = ("저장했다", None)
+    return h._redirect(f"/input/{iid}/compare/{xid}")
+
+
+# ---------- 장소 · 의례 나무 ----------
+
+def making() -> bool:
+    """노드 만들기 쪽(등록)인가. 장소 계층 · 의례 나무는 등록 쪽에서는 만드는 곳, 결과 쪽에서는 보는 곳(v0.8.0)."""
+    return A.cur_side() in ("reg", None)
+
+
+def make_nav(on: str) -> str:
+    """등록 > 노드 만들기의 길: 새 노드 · 장소 계층에서 · 의례 나무에서. 결과 쪽에서는 없다."""
+    if A.cur_side() != "reg":
+        return ""
+    items = [("new", "/nodes/new", "새 노드"), ("places", "/graph/places", "장소 계층에서 만들기"), ("rituals", "/graph/rituals", "의례 나무에서 만들기")]
+    return ("<nav class='subnav small'>" + " · ".join(f"<b>{E(t)}</b>" if k == on else f"<a href='{A.U(h)}'>{E(t)}</a>" for k, h, t in items)
+            + "</nav>")
+
+
+def counts_for_place(nid: str) -> tuple[int, int]:
+    """(그 곳과 아래를 포함한 사료 기준 수, 그 곳 · 같은 유형을 보여 주는 재현 장면 수)."""
+    cs = cons()
+    under = {nid} | set(NODES.descendants(nid, "tric:within", cs))
+    n_ex = sum(1 for m in store().all() if any(p.get("node") in under for p in (m.get("exemplar") or {}).get("places") or []))
+    t = NODES.place_type_of(nid, cs)
+    scenes = set()
+    for e in edges():
+        if e["relation"] == "ekc:depicts" and (e["target"] in under or (t and e["target"] == t)):
+            scenes.add(e["source"])
+    return n_ex, len(scenes)
+
+
+def view_places() -> bytes:
+    cs = cons()
+    roots, kids = NODES.tree(NODES.PLACE_LEVELS, "tric:within", cs)
+
+    def li(nid: str, depth: int = 0) -> str:
+        c = cs[nid]
+        t = NODES.place_type_of(nid, cs)
+        n_ex, n_sc = counts_for_place(nid)
+        lv = f"<span class='badge'>{E(c['subclass'])}</span>"
+        tt = f"<span class='badge b-meta'>{E(nname(t))}</span>" if t else ""
+        cnt = (f" <span class='small muted' title='사료 기준: 이 곳(과 그 아래)을 장소로 적은 사료 기준 수. 같은 유형의 장면: "
+               f"이 곳이나 이 곳과 유형이 같은 곳을 보여 주는 재현 장면 수(이 곳에서 찍은 장면이 아니다)'>"
+               f"사료 기준 {n_ex} · 같은 유형의 장면 {n_sc}</span>") if n_ex or n_sc else ""
+        sub = "".join(li(k, depth + 1) for k in kids.get(nid, []))
+        add = (f" <a class='small' href='{A.U('/nodes/new')}?sub={urllib.parse.quote(_child_level(c['subclass']))}&within={E(nid)}'>+ 아래에 만들기</a>"
+               if admin() and _child_level(c["subclass"]) and making() else "")
+        return f"<li>{lv}{nlink(nid)} {tt}{cnt}{add}" + (f"<ul class='tree'>{sub}</ul>" if sub else "") + "</li>"
+    types = [c for c in cs.values() if c.get("subclass") == NODES.PLACE_TYPE and NODES.active(c)]
+    b = [make_nav("places"), "<h1>장소 계층</h1><p class='lead'>고유한 곳을 지역 > 시설 > 전각 > 구획으로 잇는다(TRIC 고유 공간 계층, tric:within). "
+         "LLM은 화면에서 장소 유형(정전 · 편전 · 대청)만 고르고, 고유한 곳은 사람이 고른다(사람이 아는 정보 · 사료 기준).</p>"]
+    if admin() and making():
+        b.append(f"<p><a class='btn' href='{A.U('/nodes/new')}?sub=%EC%8B%9C%EC%84%A4'>곳 만들기</a> "
+                 "<span class='muted small'>근거(AKS 레코드 주소 · 근거 자료 · 사료 기준의 사료) 하나가 꼭 있어야 한다. 줄의 「+ 아래에 만들기」는 "
+                 "그 곳 안에 한 단계 아래 곳을 만든다.</span></p>")
+    elif not making():
+        b.append("<p class='small muted'>곳을 만들거나 잇는 것은 " + A.cross_note("reg", "노드 만들기") + "</p>")
+    b.append("<ul class='tree top'>" + "".join(li(r) for r in roots) + "</ul>")
+    b.append(f"<h2>장소 유형 ({len(types)})</h2><p class='small muted'>어떤 구실의 곳인가를 말하는 일반 이름. 고유한 곳이 이 유형을 가리킨다.</p><ul class='tight'>")
+    for c in sorted(types, key=lambda c: c["name"]):
+        users = [k for k, v in cs.items() if c["id"] in NODES.link_targets(v, "dcterms:type") and NODES.active(v)]
+        b.append(f"<li>{nlink(c['id'])} <span class='small muted'>" + (" · ".join(nname(u) for u in users) or "이 유형의 곳 없음") + "</span></li>")
+    b.append("</ul>")
+    return A.page("장소 계층", "".join(b))
+
+
+def _child_level(sub: str) -> str:
+    lv = NODES.PLACE_LEVELS
+    return lv[lv.index(sub) + 1] if sub in lv and lv.index(sub) + 1 < len(lv) else ""
+
+
+def view_rituals() -> bytes:
+    cs = cons()
+    roots, kids = NODES.tree([NODES.RITUAL], "skos:broader", cs)
+    _, parts = NODES.tree([NODES.RITUAL], "dcterms:hasPart", cs)
+
+    def li(nid: str, seen: frozenset = frozenset()) -> str:
+        if nid in seen:
+            return ""
+        sub = "".join(li(k, seen | {nid}) for k in kids.get(nid, []))
+        ps = parts.get(nid, [])
+        pt = (" <span class='small muted'>절차: " + " → ".join(nlink(p) for p in ps) + "</span>") if ps else ""
+        add = (f" <a class='small' href='{A.U('/nodes/new')}?sub={urllib.parse.quote(NODES.RITUAL)}&broader={E(nid)}'>+ 아래 갈래 만들기</a>"
+               if admin() and making() else "")
+        return f"<li>{nlink(nid)}{pt}{add}" + (f"<ul class='tree'>{sub}</ul>" if sub else "") + "</li>"
+    b = [make_nav("rituals"), "<h1>의례 나무</h1><p class='lead'>의례의 상위 유형(skos:broader, 상참 → 조회)으로 나무를 짓고, 줄마다 구성 절차(dcterms:hasPart, 차례대로)를 붙인다. "
+         "씨앗은 지금 있는 의례 노드의 상위와 절차만 넣었다(검증 LLM 초안: 사람이 확인한다).</p>",
+         "<ul class='tree top'>" + "".join(li(r) for r in roots) + "</ul>"]
+    if admin() and making():
+        b.append(f"<p><a class='btn' href='{A.U('/nodes/new')}?sub={urllib.parse.quote(NODES.RITUAL)}'>의례 만들기</a> "
+                 "<span class='small muted'>상위 · 절차를 고치려면 노드 화면의 '나무 고치기'를 쓴다.</span></p>")
+    elif not making():
+        b.append("<p class='small muted'>의례를 만들거나 나무를 고치는 것은 " + A.cross_note("reg", "노드 만들기") + "</p>")
+    return A.page("의례 나무", "".join(b))
+
+
+# ---------- 노드 만들기 · 노드 화면 더하기 ----------
+
+CREATABLE = [NODES.PLACE_LEVELS[0], *NODES.PLACE_LEVELS[1:], NODES.PLACE_TYPE, NODES.RITUAL, NODES.STATUS, NODES.ROLE,
+             "인물", "단체", "사건", "복식", "복장", "물품", "건축 요소"]
+
+
+def basis_choices(cur: str = "") -> str:
+    """근거로 가리킬 수 있는 것: 근거 자료와 사료 기준의 사료 기사. cur: 다시 채운 폼에서 고른 것."""
+    def opt(v, label):
+        return f"<option value='{E(v)}'{' selected' if v == cur else ''}>{label}</option>"
+    opts = ["<option value=''>고르기…</option>"]
+    for x in A._req.app.inputs.all():
+        m = x["meta"]
+        if (m.get("kind") or "").startswith("E"):
+            opts.append(opt(f"input:{x['id']}", f"근거 자료 {E(x['id'])} 「{E(m.get('title', ''))}」"))
+    for m in store().all():
+        for s in (m.get("exemplar") or {}).get("sources") or []:
+            opts.append(opt(f"exemplar:{m['id']}:{s['no']}", f"사료 기준 {E(m['id'])}의 사료 {s['no']} 「{E(s['title'][:60])}」"))
+    return "".join(opts)
+
+
+def within_options(cur: str) -> str:
+    """'안에 있음'의 고르기: 곳마다 단계(data-level)를 달아, 화면이 고른 종류의 한 단계 위만 보이게 거른다(app.js)."""
+    cs = cons()
+    rows = sorted((c for c in cs.values() if c.get("subclass") in NODES.PLACE_LEVELS and NODES.active(c)),
+                  key=lambda c: (NODES.PLACE_LEVELS.index(c["subclass"]), NODES.label(c["id"], cs)))
+    out = ["<option value=''>없음</option>"]
+    for c in rows:
+        out.append(f"<option value='{E(c['id'])}' data-level='{E(c['subclass'])}'{' selected' if c['id'] == cur else ''}>"
+                   f"{E(NODES.label(c['id'], cs))} ({E(c['id'])} · {E(c['subclass'])})</option>")
+    return "".join(out)
+
+
+def view_node_new(qs: dict, err: str = "", data: dict | None = None) -> bytes:
+    d = data or {}
+    sub = d.get("sub") or qs.get("sub") or ""
+    within = d.get("within") or qs.get("within") or ""
+    if not d and qs.get("broader"):
+        d = {"broader": qs["broader"]}
+    b = [make_nav("new"), "<h1>노드 만들기</h1>",
+         "<p class='lead'>정식 노드는 바른 출처에서만 생긴다. 근거 하나(AKS 레코드 주소 · 근거 자료 · 사료 기준의 사료 기사)를 꼭 가리킨다. "
+         "AKS 주소는 서버가 열어 표제어를 확인한다.</p>"]
+    if not admin():
+        b.append("<p class='err'>노드 만들기는 관리자만 한다.</p>")
+        return A.page("노드 만들기", "".join(b))
+    if err:
+        b.append(f"<p class='err'>{E(err)}</p>")
+    subopts = "".join(f"<option value='{E(s_)}'{' selected' if s_ == sub else ''}>{E(SCHEMA.display_name(s_))}</option>" for s_ in CREATABLE)
+    b.append(f"<form method='post' action='{A.U('/nodes/new')}'>{A.csrf_field()}<div class='rowform'>"
+             f"<div><label>이름</label><input name='name' value='{E(d.get('name', ''))}' required></div>"
+             f"<div><label>종류</label><select name='sub'>{subopts}</select></div>"
+             f"<div><label>한자</label><input name='hanja' value='{E(d.get('hanja', ''))}'></div></div>"
+             "<fieldset class='ex'><legend>근거(하나)</legend><div class='rowform'>"
+             f"<div style='grid-column:span 2'><label>AKS 레코드 주소</label><input name='url' value='{E(d.get('url', ''))}' placeholder='https://encykorea.aks.ac.kr/Article/E…'></div>"
+             f"<div style='grid-column:span 2'><label>또는 근거 자료 · 사료 기준의 사료</label><select name='basis'>{basis_choices(d.get('basis', ''))}</select></div></div>"
+             f"<p class='small muted'>근거 자료를 새로 올리려면 <a href='{A.U('/upload')}' target='_blank'>올리기</a>, 사료 기사로 하려면 "
+             f"<a href='{A.U('/exemplars/new')}' target='_blank'>사료 기준 쓰기</a>를 먼저 한다(새 창).</p></fieldset>"
+             "<fieldset class='ex'><legend>잇기(선택)</legend><div class='rowform'>"
+             f"<div style='grid-column:span 2'><label>안에 있음(공간: 한 단계 위)</label><select name='within' data-levels='{E(' '.join(NODES.PLACE_LEVELS))}'>"
+             f"{within_options(within)}</select></div>"
+             f"<div><label>장소 유형(공간)</label><select name='type'>{options([NODES.PLACE_TYPE], d.get('type', ''), '없음')}</select></div>"
+             f"<div><label>상위 유형(의례)</label><select name='broader'>{options([NODES.RITUAL], d.get('broader', ''), '없음')}</select></div>"
+             f"<div><label>사용 시기(1636 · 1721-1724)</label><input name='period' value='{E(d.get('period', ''))}'></div>"
+             f"<div style='grid-column:span 2'><label>사용 시기의 근거(문헌 기록 · 현존 유물)</label><input name='period_basis' value='{E(d.get('period_basis', ''))}'></div></div></fieldset>"
+             + ("<input type='hidden' name='confirm' value='1'>" if d.get("_ask") else "")
+             + "<p><button type='submit' class='btn'>" + ("표제어가 달라도 만들기" if d.get("_ask") else "만들기") + "</button></p></form>")
+    return A.page("노드 만들기", "".join(b))
+
+
+def _basis_from_form(h, f: dict) -> tuple[dict | None, str]:
+    u = (f.get("url") or "").strip()
+    if u:
+        rec = h._fetch(u)
+        if not rec.get("opened"):
+            return None, rec.get("error") or "주소가 열리지 않는다"
+        return {"kind": "aks", "rec": rec}, ""
+    v = f.get("basis") or ""
+    if v.startswith("input:"):
+        return {"kind": "input", "id": v[6:]}, ""
+    m = re.fullmatch(r"exemplar:(M1-\d{2,4}):(\d{1,2})", v)
+    if m:
+        return {"kind": "exemplar", "id": m.group(1), "no": int(m.group(2))}, ""
+    return None, "근거를 하나 고른다(AKS 레코드 주소 · 근거 자료 · 사료 기준의 사료)."
+
+
+def post_node_new(h, f: dict, s):
+    if not admin():
+        return h._send(403, A.view_message("거절", "노드 만들기는 관리자만 한다.", "/graph/places"))
+    basis, err = _basis_from_form(h, f)
+    if not basis:
+        return h._send(400, view_node_new({}, err, f))
+    if basis["kind"] == "aks" and not f.get("confirm"):
+        from pipeline.common import norm_name
+        hw = basis["rec"].get("headword", "")
+        if norm_name(hw) != norm_name(f.get("name", "")):
+            hw_q, nm_q = "「" + hw + "」", "「" + f.get("name", "") + "」"
+            return h._send(200, view_node_new({}, f"주소의 표제어가 {josa(hw_q, '으로/로')} 이름 {josa(nm_q, '과/와')} 다르다. 같은 대상이면 아래 단추로 만든다.",
+                                              {**f, "_ask": True}))
+    try:
+        nid, c = NODES.create(s.alias, f.get("name", ""), f.get("sub", ""), basis, f.get("hanja", ""), f.get("within", ""),
+                              f.get("type", ""), f.get("broader", ""), f.get("period", ""), f.get("period_basis", ""))
+    except NODES.NodeError as e:
+        return h._send(400, view_node_new({}, str(e), f))
+    job = h._queue_rebuild(s)
+    A._req.app.changes.add(s.alias, "노드 만듦", "", NODES.summary_line(c), after=c, job=job)
+    s.flash = (f"노드 {nid} {josa(c['name'], '을/를')} 만들었다", f"/id/{nid}")
+    return h._redirect(f"/id/{nid}")
+
+
+def node_extra(nid: str, n: dict) -> str:
+    """노드 화면에 더하는 것: 공간의 위아래 · 유형 · 여기서 있었던 일 · 재현, 의례의 나무, 사용 시기, 고치기(관리자)."""
+    cs = cons()
+    c = cs.get(nid)
+    if not c:
+        return ""
+    sub = c.get("subclass", "")
+    b = []
+    if sub in NODES.PLACE_SUBS:
+        ups = NODES.ancestors(nid, cs)
+        kids = [k for k, v in cs.items() if nid in NODES.link_targets(v, "tric:within") and NODES.active(v)]
+        t = NODES.place_type_of(nid, cs) if sub != NODES.PLACE_TYPE else None
+        b.append("<h2>공간</h2><div class='kv'>")
+        if ups:
+            b.append("<div>위</div><div>" + " &gt; ".join(nlink(u) for u in reversed(ups)) + "</div>")
+        if kids:
+            b.append("<div>아래</div><div>" + " · ".join(nlink(k) for k in sorted(kids, key=lambda k: cs[k]['name'])) + "</div>")
+        if t:
+            b.append(f"<div>장소 유형</div><div>{nlink(t)}</div>")
+        if sub == NODES.PLACE_TYPE:
+            users = [k for k, v in cs.items() if nid in NODES.link_targets(v, "dcterms:type") and NODES.active(v)]
+            b.append("<div>이 유형의 곳</div><div>" + (" · ".join(nlink(u, True) for u in users) or "없음") + "</div>")
+            held = [k for k, v in cs.items() if v.get("subclass") == NODES.RITUAL and any(
+                e_["target"] == nid and e_["relation"] == "tric:heldIn" and e_["source"] == k for e_ in [])]
+        b.append("</div>")
+        under = {nid} | set(NODES.descendants(nid, "tric:within", cs))
+        exs = [m for m in store().all() if any(p.get("node") in under for p in (m.get("exemplar") or {}).get("places") or [])]
+        b.append(f"<h3>여기(아래 포함)에서 있었던 일: 사료 기준 ({len(exs)})</h3>")
+        b.append("<ul class='tight'>" + "".join(
+            f"<li><a href='{A.U('/exemplar/' + m['id'])}'>{E(m['id'])} 「{E(m.get('title', ''))}」</a> "
+            f"{state_badge(store().state(m['id']))}</li>" for m in exs) + "</ul>" if exs else "<p class='muted small'>없음</p>")
+        edges_ = edges()
+        shown = sorted({e["source"] for e in edges_ if e["relation"] == "ekc:depicts" and (e["target"] in under or (t and e["target"] == t))})
+        held = sorted({e["source"] for e in edges_ if e["relation"] == "tric:heldIn" and e["target"] in ({nid} | ({t} if t else set()))})
+        si = A.scene_index()
+        b.append(f"<h3>이곳이나 같은 유형을 보여 주는 재현 장면 ({len(shown)})</h3>"
+                 + ("<p class='small'>" + " · ".join(f"<a href='{A.U('/input/' + si[x])}'>{E(si[x])}</a>" for x in shown if x in si) + "</p>"
+                    if shown else "<p class='muted small'>없음</p>"))
+        if held:
+            b.append("<h3>이 유형에서 치르는 의례(규범)</h3><p class='small'>" + " · ".join(nlink(x) for x in held) + "</p>")
+    if sub == NODES.RITUAL:
+        ups = NODES.link_targets(c, "skos:broader")
+        downs = [k for k, v in cs.items() if nid in NODES.link_targets(v, "skos:broader") and NODES.active(v)]
+        parts = [x["to"] for x in sorted(NODES.links(c, "dcterms:hasPart"), key=lambda x: x.get("order") or 99)]
+        wholes = [k for k, v in cs.items() if nid in NODES.link_targets(v, "dcterms:hasPart")]
+        b.append("<h2>의례 나무</h2><div class='kv'>"
+                 f"<div>상위 유형</div><div>{' · '.join(nlink(x) for x in ups) or '없음'}</div>"
+                 f"<div>하위 유형</div><div>{' · '.join(nlink(x) for x in downs) or '없음'}</div>"
+                 f"<div>구성 절차</div><div>{' → '.join(nlink(x) for x in parts) or '없음'}</div>"
+                 f"<div>이것을 절차로 가진 의례</div><div>{' · '.join(nlink(x) for x in wholes) or '없음'}</div></div>")
+    if not A.is_media(sub) and sub not in ("모범 예시",):
+        b.append("<h2>사용 시기</h2><p>" + (E(c.get("period", "")) or "<span class='muted'>적지 않음</span>")
+                 + (f" <span class='small muted'>근거: {E(c.get('period_basis', ''))}</span>" if c.get("period_basis") else "") + "</p>")
+        if admin():
+            b.append(f"<form method='post' action='{A.U(f'/id/{nid}/period')}' class='rowform'>{A.csrf_field()}"
+                     f"<div><label>사용 시기(1636 · 1721-1724, 비우면 지움)</label><input name='period' value='{E(c.get('period', ''))}'></div>"
+                     f"<div style='grid-column:span 2'><label>근거(문헌 기록인가 현존 유물인가를 함께)</label><input name='basis' value='{E(c.get('period_basis', ''))}'></div>"
+                     "<div><button type='submit' class='btn ghost'>저장</button></div></form>")
+    if admin() and (sub in NODES.PLACE_SUBS or sub == NODES.RITUAL):
+        rels = (["tric:within", "dcterms:type"] if sub in NODES.PLACE_LEVELS else
+                (["skos:broader", "dcterms:hasPart"] if sub == NODES.RITUAL else []))
+        rank = NODES.LEVEL_RANK.get(sub, -1)
+        if sub in NODES.PLACE_LEVELS and rank == 0:
+            rels = [r for r in rels if r != "tric:within"]   # 지역은 맨 위라 안에 있을 곳이 없다
+        if rels:
+            # v0.8.2: 서버가 받는 곳만 보인다. 안에 있음은 한 단계 위의 곳, 자기 자신과 자기 아래는 빼고
+            subs_for = {"tric:within": NODES.PLACE_LEVELS[rank - 1:rank] if rank > 0 else [], "dcterms:type": [NODES.PLACE_TYPE],
+                        "skos:broader": [NODES.RITUAL], "dcterms:hasPart": [NODES.RITUAL]}
+            below = {r: {nid} | (set(NODES.descendants(nid, r, cs)) if r != "dcterms:hasPart" else set())
+                     for r in rels if r != "dcterms:type"}
+            cur = "".join(f"<li>{E(NODES.LINK_RELS[x['rel']])} {nlink(x['to'])} <span class='small muted'>{E(x.get('검증', ''))} · {E(x.get('by', ''))}</span> "
+                          f"<form method='post' action='{A.U(f'/id/{nid}/link')}' class='inline'>{A.csrf_field()}"
+                          f"<input type='hidden' name='rel' value='{E(x['rel'])}'><input type='hidden' name='to' value='{E(x['to'])}'>"
+                          "<button type='submit' name='remove' value='1' class='quiet'>떼기</button></form></li>"
+                          for x in c.get("links") or [] if x["rel"] in rels)
+            forms = "".join(f"<form method='post' action='{A.U(f'/id/{nid}/link')}' class='rowform'>{A.csrf_field()}"
+                            f"<input type='hidden' name='rel' value='{E(r)}'><div style='grid-column:span 2'><label>{E(NODES.LINK_RELS[r])}</label>"
+                            f"<select name='to'>{options(subs_for[r], '', '고르기…', exclude=below.get(r, frozenset()))}</select></div>"
+                            + ("<div><label>차례</label><input name='order' size=3></div>" if r == "dcterms:hasPart" else "")
+                            + "<div><button type='submit' class='btn ghost'>잇기</button></div></form>" for r in rels)
+            b.append(f"<details class='fold'><summary>나무 고치기(관리자)</summary><ul class='tight'>{cur}</ul>{forms}"
+                     "<p class='small muted'>사람이 고친 관계는 검증 '인간 확인'이 된다. 씨앗(LLM 초안)을 확인했으면 떼고 다시 이어도 된다.</p></details>")
+    return "".join(b)
+
+
+def post_node_period(h, nid: str, f: dict, s):
+    if not admin():
+        return h._send(403, A.view_message("거절", "관리자만 고친다.", f"/id/{nid}"))
+    try:
+        b4, af = NODES.set_period(nid, f.get("period", ""), f.get("basis", ""), s.alias)
+    except NODES.NodeError as e:
+        return h._send(400, A.view_message("저장하지 않음", str(e), f"/id/{nid}"))
+    job = h._queue_rebuild(s)
+    A._req.app.changes.add(s.alias, "사용 시기", "", f"{nid} {af['name']}: {af.get('period', '지움')}", before=b4, after=af, job=job)
+    s.flash = ("사용 시기를 저장했다", None)
+    return h._redirect(f"/id/{nid}")
+
+
+def post_node_link(h, nid: str, f: dict, s):
+    if not admin():
+        return h._send(403, A.view_message("거절", "관리자만 고친다.", f"/id/{nid}"))
+    try:
+        order = int(f["order"]) if (f.get("order") or "").strip().isdigit() else None
+        b4, af = NODES.edit_links(nid, f.get("rel", ""), f.get("to", ""), s.alias, remove=f.get("remove") == "1", order=order)
+    except NODES.NodeError as e:
+        return h._send(400, A.view_message("저장하지 않음", str(e), f"/id/{nid}"))
+    job = h._queue_rebuild(s)
+    A._req.app.changes.add(s.alias, "나무 고침", "", f"{nid} {f.get('rel')} {f.get('to')}" + (" 뗌" if f.get("remove") == "1" else ""),
+                           before=b4, after=af, job=job)
+    s.flash = ("고쳤다 · 그래프를 다시 짓는다", None)
+    return h._redirect(f"/id/{nid}")
+
+
+# ---------- 제안을 근거로 정식으로(물음 14) ----------
+
+def proposal_basis_box(nid: str, name: str) -> str:
+    q = urllib.parse.quote(name)
+    links = (f"<a href='{A.U('/review/evidence/' + nid)}?promote=1'>사전 항목 찾아 붙이기</a> · "
+             f"<a href='{A.U('/upload')}?kind=E4&element={q}' target='_blank'>근거 자료 올리기(글)</a> · "
+             f"<a href='{A.U('/upload')}?kind=E1&element={q}' target='_blank'>그림 올리기</a> · "
+             f"<a href='{A.U('/exemplars/new')}' target='_blank'>사료 기준 쓰기(사료 기사)</a>")
+    if not admin():
+        return ("<div class='act'><h3>③ 근거를 가리켜 정식으로</h3><p class='small'>근거 자료나 사료 기준의 사료 기사를 가리켜 정식으로 올린다. "
+                f"관리자만 한다. 근거를 더하는 창: {links}</p></div>")
+    return (f"<form method='post' action='{A.U('/proposals/' + nid + '/promote')}' class='act'>{A.csrf_field()}"
+            "<h3>③ 근거를 가리켜 정식으로</h3><p class='small'>사전에 항목이 없을 때, 이 대상이 실제로 있다는 근거(근거 자료 · 사료 기준의 사료 기사)를 "
+            "하나 골라 정식으로 올린다. 근거 없이 정식이 되는 길은 없다. 근거가 아직 없으면 먼저 더한다: " + links + "(새 창, 돌아와 새로 고침)."
+            " 재현이 지어낸 것으로 보이면 제안으로 두고 그 검수 항목을 '없어야 함'으로 판정한다.</p>"
+            f"<p><select name='basis' required>{basis_choices()}</select></p><button type='submit' class='btn'>근거를 가리켜 정식으로</button></form>")
+
+
+def post_promote(h, nid: str, f: dict, s):
+    if not admin():
+        return h._send(403, A.view_message("거절", "근거를 가리켜 정식으로 올리기는 관리자만 한다.", f"/proposals/{nid}"))
+    why = A.registry_blocked()
+    if why:  # 분석이 등록부를 쓰는 중이면 기다린다(다른 제안 처리와 같게)
+        return h._send(409, A.view_message("처리하지 않음", why, f"/proposals/{nid}"))
+    basis, err = _basis_from_form(h, {"basis": f.get("basis", "")})
+    if not basis:
+        return h._send(400, A.view_message("처리하지 않음", err, f"/proposals/{nid}"))
+    try:
+        b4, af = NODES.promote_with_basis(nid, s.alias, basis)
+    except (NODES.NodeError, A.accept.AcceptError) as e:
+        return h._send(400, A.view_message("처리하지 않음", str(e), f"/proposals/{nid}"))
+    job = A._req.app.jobs.submit(f"{nid} 제안 처리 뒤 다시 짓기(5단계)", [["stage", "5"]], s.alias, [], None, True, True)
+    A._req.app.changes.add(s.alias, "제안 정식으로", "", f"노드 {af['name']}({nid}): {af['status_note']}", before=b4, after=af, job=job)
+    s.flash = (f"「{af['name']}」{A.particle(af['name'], '을/를')} 근거를 가리켜 정식 노드로 올렸다", f"/job/{job}")
+    return h._redirect("/proposals")
+
+
+# ---------- 홈 ----------
+
+def home_todo() -> str:
+    st = store()
+    states = st.states()
+    wait = [m for m in st.all() if states.get(m["id"], X.WAIT) == X.WAIT]
+    if not wait:
+        return ""
+    return (f"<li>사료 기준 <b>승인 대기 {len(wait)}</b> · <a href='{A.U('/review/approve')}'>이어서 승인</a>"
+            + (" <span class='small muted'>(승인자가 누른다)</span>" if not approver() else "") + "</li>")
+
+
+# ---------- 길잡이(app.py의 _get · _post에서 부름) ----------
+
+NOTHING = object()
+
+
+def get(h, path: str):
+    """GET: 이 모듈의 주소면 답하고 True, 아니면 None(app.py가 이어서 찾는다)."""
+    return None if _get(h, path) is NOTHING else True
+
+
+def post(h, path: str, f: dict, s):
+    """POST: 이 모듈의 주소면 답하고 True, 아니면 None."""
+    return None if _post(h, path, f, s) is NOTHING else True
+
+
+def _get(h, path: str):
+    qs = A._req.query
+    if path == "/exemplars":
+        return h._send(200, view_list())
+    if path == "/exemplars/new":
+        if not admin():
+            return h._send(200, A.view_message("관리자만", "사료 기준은 관리자만 쓴다. 관리자에게 부탁한다.", "/exemplars"))
+        return h._send(200, form(None))
+    m = re.fullmatch(r"/exemplar/(M1-\d{2,4})", path)
+    if m:
+        r = view_one(m.group(1))
+        return h._send(200, r) if r else h._notfound()
+    m = re.fullmatch(r"/exemplar/(M1-\d{2,4})/v/(\d{1,4})", path)
+    if m:
+        r = view_one(m.group(1), int(m.group(2)))
+        return h._send(200, r) if r else h._notfound()
+    m = re.fullmatch(r"/exemplar/(M1-\d{2,4})/delete", path)
+    if m:
+        r = view_delete(m.group(1))
+        return h._send(200, r) if r else h._notfound()
+    m = re.fullmatch(r"/exemplar/(M1-\d{2,4})/edit", path)
+    if m:
+        ex = store().get(m.group(1))
+        if not ex:
+            return h._notfound()
+        if not (admin() or approver()):
+            return h._send(200, A.view_message("관리자 · 승인자만", "사료 기준은 관리자와 승인자가 고친다.", "/exemplar/" + ex["id"]))
+        return h._send(200, form(ex))
+    if path == "/review/approve":
+        return h._send(200, view_approve(qs))
+    m = re.fullmatch(r"/input/([A-Za-z0-9-]+)/compare/(M1-\d{2,4})", path)
+    if m:
+        r = view_compare(m.group(1), m.group(2))
+        return h._send(200, r) if r else h._notfound()
+    if path == "/graph/places":
+        return h._send(200, view_places())
+    if path == "/graph/rituals":
+        return h._send(200, view_rituals())
+    if path == "/nodes/new":
+        return h._send(200, view_node_new(qs))
+    m = re.fullmatch(r"/input/([A-Za-z0-9-]+)/(reenacts|scene-extra)|/exemplar/(M1-\d{2,4})/decide|/id/([A-Z]\d{2,})/(period|link)", path)
+    if m:  # 폼이 보내는 곳(POST만)을 그냥 열면 그 화면으로
+        return h._redirect(f"/input/{m.group(1)}" if m.group(1) else (f"/review/approve?x={m.group(3)}" if m.group(3) else f"/id/{m.group(4)}"))
+    m = re.fullmatch(r"/input/([A-Za-z0-9-]+)/compare/(M1-\d{2,4})/judge", path)
+    if m:
+        return h._redirect(f"/input/{m.group(1)}/compare/{m.group(2)}")
+    m = re.fullmatch(r"/id/(V\d{2,})", path)
+    if m:  # 모범 예시 노드는 모범 예시 화면으로
+        xid = next((x["id"] for x in store().all() if x.get("node_id") == m.group(1)), None)
+        if xid:
+            return h._redirect("/exemplar/" + xid)
+    return NOTHING
+
+
+def _post(h, path: str, f: dict, s):
+    if path == "/exemplars/new":
+        return post_save(h, None, f, s)
+    m = re.fullmatch(r"/exemplar/(M1-\d{2,4})/edit", path)
+    if m:
+        return post_save(h, m.group(1), f, s)
+    m = re.fullmatch(r"/exemplar/(M1-\d{2,4})/decide", path)
+    if m:
+        return post_decide(h, m.group(1), f, s)
+    m = re.fullmatch(r"/exemplar/(M1-\d{2,4})/delete", path)
+    if m:
+        return post_delete(h, m.group(1), f, s)
+    m = re.fullmatch(r"/input/([A-Za-z0-9-]+)/reenacts", path)
+    if m:
+        return post_reenacts(h, m.group(1), f, s)
+    m = re.fullmatch(r"/input/([A-Za-z0-9-]+)/scene-extra", path)
+    if m:
+        return post_scene_extra(h, m.group(1), f, s)
+    m = re.fullmatch(r"/input/([A-Za-z0-9-]+)/compare/(M1-\d{2,4})/judge", path)
+    if m:
+        return post_compare(h, m.group(1), m.group(2), f, s)
+    if path == "/nodes/new":
+        return post_node_new(h, f, s)
+    m = re.fullmatch(r"/id/([A-Z]\d{2,})/(period|link)", path)
+    if m:
+        return (post_node_period if m.group(2) == "period" else post_node_link)(h, m.group(1), f, s)
+    m = re.fullmatch(r"/proposals/([A-Za-z0-9-]+)/promote", path)
+    if m:
+        return post_promote(h, m.group(1), f, s)
+    return NOTHING
+
+
+__all__ = ["get", "post", "input_section", "item_exemplar_pane", "period_line", "linked_exemplars", "node_extra",
+           "proposal_basis_box", "home_todo", "json"]

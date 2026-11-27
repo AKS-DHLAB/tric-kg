@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.cache/
+config.toml
+key
+keys/
+var/
+data/
+out/
+index/
+dumps/
+보관/
+표준입력/
+올린입력/
