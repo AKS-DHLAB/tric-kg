@@ -155,7 +155,7 @@ def view() -> bytes:
                  "곧 자동으로 반영됩니다.</p>")
     if not n_know:
         return A.page("시각화", head + "<p class='note'>아직 그래프에 노드가 없습니다. 등록에서 장면을 가져와 장면 작업에서 분석하면 생깁니다. "
-                      f"<a href='{U('/help/sejong')}'>세종 따라 하기</a></p>")
+                      f"<a href='{U('/help/gojong')}'>고종 즉위 따라 하기</a></p>")
     q = A._req.query
     first = q.get("node", "") if re.fullmatch(r"[A-Za-z0-9-]{1,40}", q.get("node", "")) else ""
     hops = int(q["hops"]) if q.get("hops") in ("1", "2", "3") else 1

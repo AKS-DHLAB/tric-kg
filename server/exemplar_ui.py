@@ -397,7 +397,7 @@ def form(ex: dict | None, err: str = "", data: dict | None = None) -> bytes:
     w = e.get("when") or {}
     b.append("<fieldset class='ex'><legend>무엇</legend><div class='rowform'>"
              f"<div style='grid-column:1/-1'><label>제목</label><input name='title' value='{E(title)}' maxlength='200' required "
-             "placeholder='예: 인조가 창경궁에서 대신 · 비변사 당상 · 양사 장관을 인견하다'></div>"
+             "placeholder='예: 고종이 환구단에서 황제위에 오르다'></div>"
              "<div><label>갈래</label>" + "".join(
                  f"<label style='display:inline;color:inherit;margin-right:10px'><input type='radio' name='genre' value='{g}'"
                  f"{' checked' if genre == g else ''}> {g}</label>" for g in X.GENRES) + "</div></div>"
@@ -405,8 +405,8 @@ def form(ex: dict | None, err: str = "", data: dict | None = None) -> bytes:
              "의례 규범이면 ‘때’에 의례서와 그 시기를 적으세요(예: 국조속오례의 1744).</p>"
              "<div class='rowform'>"
              f"<div><label>때(원문 날짜, 의례 규범이면 의례서와 시기)</label><input name='when_text' value='{E(w.get('text', ''))}' "
-             "placeholder='예: 인조 14년 12월 13일 계미'></div>"
-             f"<div><label>연도(비교용: 1636 · 1721-1724)</label><input name='when_year' value='{E(w.get('year', ''))}' placeholder='1636'></div>"
+             "placeholder='예: 광무 원년 9월 17일'></div>"
+             f"<div><label>연도(비교용: 1636 · 1721-1724)</label><input name='when_year' value='{E(w.get('year', ''))}' placeholder='1897'></div>"
              f"<div><label>확신도</label>{conf_select('when_conf', w.get('conf', ''))}</div>"
              f"<div><label>근거(사료 번호)</label><input name='when_basis' value='{E(basis_text(w.get('basis')))}' placeholder='1, 2'></div></div>")
     ev = e.get("event") or {}
@@ -417,7 +417,7 @@ def form(ex: dict | None, err: str = "", data: dict | None = None) -> bytes:
     # 사료
     srcs = e.get("sources") or []
     b.append("<fieldset class='ex'><legend>사료(번호를 칸의 근거로 씀)</legend>"
-             "<p class='small muted'>기사나 대목마다 한 줄씩 적습니다. 이름에는 출처와 기사(예: 인조실록 33권 14년 12월 13일 계미 1번째 기사)를, "
+             "<p class='small muted'>기사나 대목마다 한 줄씩 적습니다. 이름에는 출처와 대목(예: 장서각 『대례의궤』(K2-2626) 儀註 登極儀)을, "
              "인용에는 원문이나 번역의 발췌를 적으세요. 저장하면 주소가 열리는지 확인합니다. 줄을 비우면 그 번호는 빠지고, 번호는 다시 매기지 않습니다.</p>")
     n_src = max([s.get("no", 0) for s in srcs] + [0]) + ROWS["sources"]
     by_no = {s.get("no"): s for s in srcs}
@@ -858,9 +858,12 @@ def period_line(iid: str, e: dict, t: dict) -> str:
     if not sp and not up:
         return ""
     bad = NODES.periods_overlap(sp, up) is False
+    # v0.12.0: 고유 장소 · 인물 같은 정체 확인 항목에는 '없어야 함'이 없으므로, 어긋남은 메모로 남기라고 적는다
+    ident = reviews.judged_kind((t or {}).get("subclass", "")) == "정체 확인"
+    mark = ("시기가 어긋남(정체 확인 항목이라 판정과 함께 메모로 남깁니다)" if ident else "시기가 어긋남(없어야 함의 후보)")
     return (f"<p class='small'><span class='muted'>시기:</span> 장면 {E(sp) or '모름'}"
             + (f"({E(where)})" if where else "") + f" · 이 요소의 사용 시기 {E(up) or '적지 않음'}"
-            + (" <span class='badge b-없어야함'>시기가 어긋남(없어야 함의 후보)</span>" if bad else "") + "</p>")
+            + (f" <span class='badge b-없어야함'>{mark}</span>" if bad else "") + "</p>")
 
 
 def row_pairs(ex: dict, c: dict, items: list[dict]) -> dict[str, list[tuple[int, dict]]]:
@@ -916,8 +919,7 @@ def view_compare(iid: str, xid: str) -> bytes | None:
 
         def warn(it):
             if f == "places":
-                a_, b_ = NODES.place_type_of(row["node"], cons()), NODES.place_type_of(it["target"], cons())
-                return " <span class='badge b-없어야함'>유형 다름</span>" if a_ and b_ and a_ != b_ else " <span class='badge b-확실'>유형 같음</span>"
+                return place_badges(row.get("node", ""), it["target"], cons())
             if f == "ritual" and not related_rituals(it["target"], row.get("node", "")):
                 return " <span class='badge b-없어야함'>일의 유형 다름</span>"
             return ""
@@ -943,6 +945,20 @@ def view_compare(iid: str, xid: str) -> bytes | None:
              "<p class='small muted'>평소 검수처럼 사전이나 규범과 비교합니다. 오류가 아닙니다.</p><ul class='tight'>"
              + "".join(f"<li>{item_cell(k, it)}</li>" for k, it in rest) + "</ul>")
     return A.page(f"{iid} 비교 {xid}", "".join(b))
+
+
+def place_badges(ex_place: str, scene_place: str, cs: dict) -> str:
+    """비교 화면의 장소 줄에 다는 표지(v0.12.0). 장소 유형이 둘 다 있으면 같음 · 다름, 하나라도 모르면 달지 않는다(전에는 모를 때도
+    '유형 같음'이었다). 고유 장소가 서로 다르고 한쪽이 다른 쪽 안에 있지도 않으면 '곳이 다름'(재현 행사는 지금 남은 궁궐에서 열리는
+    일이 흔하다. 알림일 뿐 판정은 검수 항목에서 한다)."""
+    a_, b_ = NODES.place_type_of(ex_place, cs), NODES.place_type_of(scene_place, cs)
+    out = (" <span class='badge b-없어야함'>유형 다름</span>" if a_ and b_ and a_ != b_
+           else " <span class='badge b-확실'>유형 같음</span>" if a_ and b_ else "")
+    if (ex_place and scene_place and scene_place != ex_place and ex_place not in NODES.ancestors(scene_place, cs)
+            and scene_place not in NODES.ancestors(ex_place, cs)):
+        out += (" <span class='badge b-차이' title='사료 기준의 곳과 재현의 곳이 다릅니다. 장소는 장소 유형으로 비교하고, "
+                "다른 곳은 메모로 남깁니다'>곳이 다름</span>")
+    return out
 
 
 def _cmp_form(iid: str, xid: str, key: str, values: tuple, cur: dict | None, memo: bool) -> str:

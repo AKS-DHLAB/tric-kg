@@ -511,7 +511,7 @@ HEAD_SAFE = ('<meta name="referrer" content="no-referrer">'
              "<script>if(top!==self){try{top.location=self.location.href}catch(e){document.documentElement.style.display='none'}}</script>")
 
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 # 쪽(v0.8.0, D-0011 · D-0012): 홈의 카드 넷이 차례로 등록 → 장면 작업 → 검수 → 결과. 쪽마다 주소 앞머리(/reg · /work · /qa · /kg).
 # 화면마다 주인 쪽이 있고(owner), 쪽 안에서는 다른 쪽 주인 화면으로 가는 링크가 없다(page()가 글로 바꾼다). 옆 쪽으로는 홈을 거쳐 간다.
 SIDES = {"reg": "등록", "work": "장면 작업", "qa": "검수", "kg": "결과"}
@@ -527,7 +527,7 @@ TABS = {
 # 관리(관리자만 메뉴에 보임. 화면은 지금처럼 로그인한 누구나 열 수 있다) · 안내: 어느 쪽에서나 그 쪽 안에서 열린다
 ADMIN_TABS = [("/status", "요약"), ("/jobs", "작업"), ("/cost", "비용"), ("/changes", "바뀐 기록"), ("/checks", "점검"),
               ("/data", "데이터"), ("/inputs/all", "모두(표)"), ("/feedback", "건의 목록")]
-HELP_TABS = [("/help", "사용법"), ("/help/steps", "세부 절차"), ("/help/terms", "용어"), ("/help/sejong", "세종 따라 하기"),
+HELP_TABS = [("/help", "사용법"), ("/help/steps", "세부 절차"), ("/help/terms", "용어"), ("/help/gojong", "고종 즉위 따라 하기"),
              ("/help/wedding", "왕실 혼례 따라 하기")]
 # 쪽 안의 탭 가운데 어느 것이 켜지나: 탭 주소의 가장 긴 앞이 맞는 것, 아니면 아래의 갈음
 _TAB_ALIAS = {
@@ -837,7 +837,7 @@ def help_box(path: str, side: str | None) -> str:
         body += "".join(f"<p>{_inline(x)}</p>" for x in d["lead"])
         if img:
             body += (f"<figure class='hfig'><img src='{U('/static/' + img)}' alt='이 화면의 그림(번호 상자)' loading='lazy'>"
-                     "<figcaption class='muted small'>세종 따라 하기 자료로 찍은 그림입니다.</figcaption></figure>")
+                     "<figcaption class='muted small'>고종 즉위 따라 하기 자료로 찍은 그림입니다.</figcaption></figure>")
         if d["items"]:
             body += "<ol class='hlist'>" + "".join(f"<li value='{n}'>{_inline(t)}</li>" for n, _, t in d["items"]) + "</ol>"
     else:
@@ -1553,8 +1553,23 @@ def evidence_nodes() -> dict[str, dict]:
 
 
 def node_candidates(nid: str, ev: dict) -> list[dict]:
-    """그 노드의 AKS 근거 후보: 4단계가 찾은 것 + 사람이 찾아 붙인 것(결정 41. 붙일 때 서버가 열어 본 것이다)."""
+    """그 노드의 AKS 근거 후보: 4단계가 찾은 것 + 사람이 찾아 붙인 것(결정 41. 붙일 때 서버가 열어 본 것이다).
+    사람이 노드를 만들 때 붙여 서버가 열어 본 주소(source_url)도 넣는다(v0.12.0): 4단계를 거치지 않은 노드(맞는 노드로 바꾸기에서
+    고른 사람이 만든 노드 등)는 그 주소가 4단계 후보에 없어 '근거 후보 없음'으로 보였다."""
     out = list(ev.get("candidates", []))
+    cons = getattr(_req, "reg_cons", None)
+    if cons is None:
+        cons = _req.reg_cons = registry().get("concepts", {})
+    con = cons.get(nid) or {}
+    from pipeline.s5_output import source_url
+    su = source_url(con)
+    if su and all(x.get("url") != su for x in out):
+        s, mk = con.get("source") or {}, con.get("made") or {}
+        out.append({"url": su, "db": s.get("db_label") or s.get("db", ""), "headword": s.get("name", ""), "hanja": s.get("hanja", ""),
+                    "excerpt": s.get("gloss", ""), "opened": True, "http_status": (s.get("checked") or {}).get("http_status", 200),
+                    "via": "사람이 붙임(" + " · ".join(x for x in ("노드를 만들 때", mk.get("by", ""),
+                                                                   (mk.get("at") or "")[:16].replace("T", " ")) if x) + ")",
+                    "headword_differs": bool(s.get("name")) and norm_name(s.get("name", "")) != norm_name(con.get("name", ""))})
     st = review_state()
     for a in (st.attachments(nid) if st is not None else []):
         out.append({"url": a["url"], "db": a.get("db", ""), "headword": a.get("headword", ""), "hanja": a.get("hanja", ""),
@@ -1767,7 +1782,7 @@ def evidence_pane(e: dict, t: dict, ev: dict, pickable: bool) -> str:
     st = review_state()
     nid = e["target"]
     p = st.pick(nid) if st else None
-    machine = ev.get("aks_url", "") or ""
+    machine = ev.get("aks_url", "") or machine_evidence().get(nid, "") or ""   # 4단계가 고른 것, 없으면 사람이 만든 노드의 확인한 주소
     seen, rows = set(), []
     cands = node_candidates(nid, ev)
     vias: dict[str, list[str]] = {}  # 같은 주소가 여러 길로 왔으면(덤프에서 고름 + 사람이 올림) 표지를 모두 단다
@@ -4576,7 +4591,7 @@ def view_download() -> bytes:
 
 
 HELP_DOCS = {"/help": ("사용법", "사용법.md"), "/help/steps": ("세부 절차", "세부절차.md"), "/help/terms": ("용어", "용어.md"),
-             "/help/sejong": ("세종 따라 하기", "세종따라하기.md"),   # v0.7.0: 빈 웹에서 세종 그래프를 처음부터(B-0024)
+             "/help/gojong": ("고종 즉위 따라 하기", "고종즉위따라하기.md"),   # v0.12.0: 빈 웹에서 AKS 자료만으로 장면 하나를(D-0027). 세종 따라 하기(v0.7.0)를 갈음
              "/help/wedding": ("왕실 혼례 따라 하기", "혼례따라하기.md")}   # v0.10.4: 빈 웹에서 세 층과 재현 장면을(D-0024)
 
 
@@ -4656,7 +4671,8 @@ def help_code() -> dict[str, str]:
 
 
 def help_hidden() -> set[str]:
-    """이 서버에서 감추는 안내(설정 [server] help_hidden, v0.11.0). 견본은 AKS 밖 사료로 짠 '세종 따라 하기'를 감춘다(D-0025)."""
+    """이 서버에서 감추는 안내(설정 [server] help_hidden, v0.11.0). v0.11.0의 견본은 AKS 밖 사료로 짠 '세종 따라 하기'를 감췄다(D-0025).
+    v0.12.0에서 따라 하기를 AKS 자료만으로 다시 짜(D-0027) 견본도 비운다. 자리는 남겨 둔다."""
     try:
         return {str(x) for x in (config().get("server", {}).get("help_hidden") or [])}
     except Exception:  # noqa: BLE001 - 설정이 덜 됐어도 안내는 열리게
@@ -4667,8 +4683,7 @@ def view_help(path: str = "/help") -> bytes:
     from . import md
     title, fname = HELP_DOCS.get(path, HELP_DOCS["/help"])
     if path in help_hidden():
-        return page(title, f"<h1>{E(title)}</h1><p class='note'>이 사이트에서는 이 안내를 보이지 않습니다. "
-                    "이 견본은 한국학중앙연구원(AKS) 자료만 근거로 쓰는데, 이 안내의 예시는 AKS 밖의 사료로 짜여 있습니다.</p>"
+        return page(title, f"<h1>{E(title)}</h1><p class='note'>이 사이트에서는 이 안내를 보이지 않습니다.</p>"
                     f"<p><a href='{U('/help')}'>사용법으로</a></p>")
     src = Path(__file__).resolve().parent / fname
     text = src.read_text(encoding="utf-8") if src.exists() else f"# {title}\n\n글이 없습니다."
@@ -5465,7 +5480,7 @@ class Handler(BaseHTTPRequestHandler):
         ev = c["s4"].get(tgt, {})
         ok_urls = {x["url"] for x in node_candidates(tgt, ev) if x.get("opened") is True and x.get("url")}
         find_link = None
-        machine = ev.get("aks_url", "") or ""
+        machine = ev.get("aks_url", "") or machine_evidence().get(tgt, "") or ""   # 화면(evidence_pane)과 같은 기본값
         msgs: list[str] = []
         go = back
         try:
