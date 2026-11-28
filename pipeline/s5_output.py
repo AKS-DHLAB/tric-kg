@@ -27,7 +27,8 @@ from .s4_evidence import attach_db
 # 3(v0.9.0): RDF 이름의 바탕이 설정 site, 비면 그 서버 자기 주소 http://localhost:<port>(D-0016). 꾸러미 읽어보기의 웹 줄은 site가 있을 때만
 # 4(v0.10.0): EKC 2025(D-0020). ekc: 정식 이름공간, 상위 클래스 넷 · 씬 · 프레임(tric:Scene · tric:Frame), 하위 클래스의 EKC 클래스, 관계 이름 넷
 # 5(v0.10.1): 스키마 판 6(설명 글에서 내부 기록 번호를 걷음, D-0022) · 노드 비고의 옛 이름을 새 이름으로(B-0038 2번)
-GRAPH_FORMAT = 5
+# 6(v0.10.2): 스키마 판 7 · 사료 기준의 옛 이름 '모범 예시'를 비고 · 이름표에서 걷음(B-0042) · 기록한 일 · 열린 곳 · 앞 절차 잇기
+GRAPH_FORMAT = 6
 
 
 def add_shared(per_cut: dict, edges: list[dict]) -> None:

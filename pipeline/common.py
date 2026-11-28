@@ -199,9 +199,13 @@ def relation_allowed(rel: str, s_sub: str, t_sub: str) -> bool:
 # ---------- 이름 ----------
 
 def norm_name(name: str) -> str:
-    """이름 맞추기용: 괄호 속(한자 · 설명)과 공백 · 가운뎃점을 지운다."""
+    """이름 맞추기용: 괄호 속(한자 · 설명)과 공백 · 가운뎃점을 지운다.
+    맨 앞의 대괄호는 서명의 일부라 글자를 남긴다('[고종명성황후]가례도감의궤'와 '[헌종효정왕후]가례도감의궤'는 다른 이름, v0.10.2)."""
     s = unicodedata.normalize("NFC", name or "")
-    s = re.sub(r"[\(\[（【].*?[\)\]）】]", "", s)
+    m = re.match(r"^\s*[\[［](.*?)[\]］]", s)
+    lead = m.group(1) if m else ""
+    s = s[m.end():] if m else s
+    s = lead + re.sub(r"[\(\[（【].*?[\)\]）】]", "", s)
     s = re.sub(r"[\s·・ㆍ,『』「」〈〉《》'\"]", "", s)
     return s.lower()
 

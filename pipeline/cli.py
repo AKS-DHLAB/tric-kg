@@ -13,8 +13,8 @@
   uv run tric index                   덤프 검색 색인 짓기(index/search.sqlite)
   uv run tric search 화관 --limit 3   덤프 표제어 + 기존 노드 찾기
   uv run tric search-server           덤프 검색 HTTP API(127.0.0.1:8762, 읽기만)
-  uv run tric exemplar add <글.json> --by Claude    모범 예시 넣기(승인 대기, v0.5.0) · list · show M1-01
-  uv run tric exemplar link S1-04 M1-01 --conf 추정 재현 장면을 모범 예시에 잇기(--remove로 떼기). 그다음 tric stage 5
+  uv run tric exemplar add <글.json> --by Claude    사료 기준 넣기(승인 대기) · list · show M1-01
+  uv run tric exemplar link S1-04 M1-01 --conf 추정 재현 장면을 사료 기준에 잇기(--remove로 떼기). 그다음 tric stage 5
   uv run tric node add --name 문정전 --sub 전각 --url <AKS 주소> --within L30 --type L04   사람이 노드 만들기
   uv run tric node promote L05 --url <AKS 주소>     제안 노드를 근거를 골라 정식 노드로(--input E4-01 · --exemplar M1-01 --no 1)
   uv run tric seed places <씨앗.json> [--dry]       공간 씨앗 넣기(주소를 열어 표제어 확인) · seed rituals <씨앗.json>
@@ -92,7 +92,7 @@ def run_all(folders: list[Path], jobs: int) -> int:
     srcs = sorted((p.parent for folder in folders for p in folder.glob("*/meta.json")
                    if not p.parent.name.startswith(("_", "."))), key=lambda p: p.name)
     metas = {p: read_json(p / "meta.json") for p in srcs}
-    srcs = [p for p in srcs if (metas[p] or {}).get("kind") != "M1"]  # 모범 예시는 분석하지 않는다(5단계가 읽음)
+    srcs = [p for p in srcs if (metas[p] or {}).get("kind") != "M1"]  # 사료 기준은 분석하지 않는다(5단계가 읽음)
     evid = [p for p in srcs if not s1_register.is_target(metas[p])]
     scenes = [p for p in srcs if s1_register.is_target(metas[p])]
     failed = []
@@ -182,7 +182,7 @@ def _basis_from(args) -> dict:
         return {"kind": "input", "id": args.input}
     if args.exemplar:
         return {"kind": "exemplar", "id": args.exemplar, "no": args.no}
-    raise SystemExit("근거를 준다: --url(AKS 레코드) · --input(근거 자료) · --exemplar와 --no(모범 예시의 사료)")
+    raise SystemExit("근거를 준다: --url(AKS 레코드) · --input(근거 자료) · --exemplar와 --no(사료 기준의 사료)")
 
 
 def v050_cmd(args) -> int:
@@ -248,13 +248,13 @@ def v050_cmd(args) -> int:
         elif args.what == "show":
             m = st.get(args.args[0] if args.args else "")
             if not m:
-                raise SystemExit("없는 모범 예시")
+                raise SystemExit("없는 사료 기준")
             print(json.dumps(m, ensure_ascii=False, indent=2))
             for ev in st.events(m["id"]):
                 print(exemplar.history_line(ev))
-        else:  # link <장면 입력 id> <모범 예시 id>
+        else:  # link <장면 입력 id> <사료 기준 id>
             if len(args.args) != 2:
-                raise SystemExit("exemplar link <장면 입력 id> <모범 예시 id> [--conf 추정] [--remove]")
+                raise SystemExit("exemplar link <장면 입력 id> <사료 기준 id> [--conf 추정] [--remove]")
             old, new = exemplar.set_link(args.args[0], args.args[1], args.by, args.conf, args.note, remove=args.remove)
             print(("뗌" if args.remove else "이음") + f": {args.args[0]} -> {args.args[1]}. 그래프에 넣으려면 tric stage 5")
     except exemplar.ExemplarError as e:
@@ -334,7 +334,7 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--json", action="store_true")
     a = sub.add_parser("search-server", help="덤프 검색 HTTP API(127.0.0.1, 읽기만)")
     a.add_argument("--port", type=int, default=8762)
-    a = sub.add_parser("exemplar", help="모범 예시(v0.5.0): add · list · show · link")
+    a = sub.add_parser("exemplar", help="사료 기준: add · list · show · link")
     a.add_argument("what", choices=["add", "edit", "list", "show", "link"])
     a.add_argument("args", nargs="*")
     a.add_argument("--by", default="Claude", help="기록에 남는 이름")
@@ -349,7 +349,7 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--hanja", default="")
     a.add_argument("--url", help="AKS 레코드 주소(열어서 표제어를 확인)")
     a.add_argument("--input", help="근거 자료 id")
-    a.add_argument("--exemplar", help="모범 예시 id(--no와 함께: 사료 번호)")
+    a.add_argument("--exemplar", help="사료 기준 id(--no와 함께: 사료 번호)")
     a.add_argument("--no", type=int)
     a.add_argument("--within", default="")
     a.add_argument("--type", default="")

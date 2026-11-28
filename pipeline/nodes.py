@@ -16,7 +16,7 @@ import re
 
 from . import schema as SCHEMA
 from .common import DATA, SUBCLASS, josa, new_node_id, norm_name, now, read_json, registry, registry_lock, write_json
-from .schema import BROADER, WITHIN
+from .schema import BROADER, DOCUMENTS, HELD_AT, NEXT, WITHIN
 
 PLACE_LEVELS = ["지역", "시설", "전각", "구획"]
 PLACE_TYPE = "장소"                     # 장소 유형(코드는 옛 이름 그대로, 스키마 판 3)
@@ -31,7 +31,12 @@ LINK_RELS = {
     "dcterms:type": "유형",
     BROADER: "상위 유형",
     "dcterms:hasPart": "구성 절차",
+    NEXT: "앞 절차(이 절차가 그 다음)",   # 차례(v0.10.2: 의례 나무 씨앗 · 노드 화면)
+    DOCUMENTS: "기록한 일",               # 기록 층(의궤 · 회화 · 문헌 -> 사건, v0.10.2)
+    HELD_AT: "열린 곳",                   # 행사 -> 곳(v0.10.2)
 }
+EVENT_SUBS = ["사건", "행사"]
+RECORD_SUBS = ["의궤", "회화", "문헌"]
 CONF = ("확실", "추정")
 PERIOD_RE = re.compile(r"^\d{3,4}(-\d{3,4})?$")
 
@@ -149,6 +154,24 @@ def ancestors(nid: str, cons: dict | None = None) -> list[str]:
         cur = ups[0]
 
 
+def ritual_ups(nid: str, cons: dict) -> set[str]:
+    """의례의 위: 상위 유형(isKindOf)과 그것을 구성 절차로 가진 의례(hasPart의 시작), 그 위까지(v0.10.2).
+    책비의 위는 납비의 · 가례다. 재현의 절차와 사료 기준의 일의 유형을 비교할 때 쓴다."""
+    wholes: dict[str, set[str]] = {}
+    for k, c in cons.items():
+        for t in link_targets(c, "dcterms:hasPart"):
+            wholes.setdefault(t, set()).add(k)
+    out, stack = set(), [nid]
+    while stack:
+        x = stack.pop()
+        for y in set(link_targets(cons.get(x) or {}, BROADER)) | wholes.get(x, set()):
+            if y not in out:
+                out.add(y)
+                stack.append(y)
+    out.discard(nid)
+    return out
+
+
 def descendants(nid: str, rel: str = WITHIN, cons: dict | None = None) -> list[str]:
     cons = cons if cons is not None else registry()["concepts"]
     subs = PLACE_LEVELS if rel == WITHIN else [RITUAL]
@@ -224,9 +247,9 @@ def basis_source(basis: dict) -> tuple[dict, str]:
         s = srcs.get(no)
         if not s:
             raise NodeError(f"사료 기준 {ex['id']}에 사료 {no}번이 없습니다")
-        return ({"db": "모범 예시", "db_label": f"모범 예시 {ex['id']}의 사료 {no}", "db_id": f"{ex['id']}#{no}",
+        return ({"db": "모범 예시", "db_label": f"사료 기준 {ex['id']}의 사료 {no}", "db_id": f"{ex['id']}#{no}",
                  "name": s.get("title", ""), "hanja": "", "url": s.get("url", ""), "gloss": s.get("quote", "")[:300]},
-                f"모범 예시 {ex['id']}의 사료 {no} 「{s.get('title', '')}」")
+                f"사료 기준 {ex['id']}의 사료 {no} 「{s.get('title', '')}」")
     raise NodeError("근거를 하나 고르세요(AKS 레코드 주소, 근거 자료, 사료 기준의 사료 기사).")
 
 
@@ -263,7 +286,7 @@ def _check_link(cons: dict, nid: str, rel: str, to: str) -> None:
                             f"{t['name']}({t['subclass']}) 안에 두려면 그 사이의 곳을 먼저 만들어 이으세요")
         if nid in ancestors(to, cons) or nid == to:
             raise NodeError("그렇게 이으면 계층이 순환합니다. 자기 안에 있는 곳 안에는 둘 수 없습니다.")
-    if rel in (BROADER, "dcterms:hasPart"):
+    if rel in (BROADER, "dcterms:hasPart", NEXT):
         seen, stack = set(), [to]
         while stack:  # to에서 rel을 따라가 nid가 나오면 고리
             x = stack.pop()
@@ -302,8 +325,10 @@ def drop_link(cons: dict, nid: str, rel: str, to: str) -> bool:
 
 
 def create(by: str, name: str, subclass: str, basis: dict, hanja: str = "", within: str = "", type_: str = "",
-           broader: str = "", period: str = "", period_basis: str = "", verification: str = "인간 확인") -> tuple[str, dict]:
-    """사람이 노드 하나를 정식으로 만든다(4.8). (노드 id, 만든 노드)를 돌려준다."""
+           broader: str = "", period: str = "", period_basis: str = "", verification: str = "인간 확인",
+           whole: str = "", order: int | None = None) -> tuple[str, dict]:
+    """사람이 노드 하나를 정식으로 만든다(4.8). (노드 id, 만든 노드)를 돌려준다.
+    whole · order(의례, v0.10.4): 그 의례의 구성 절차로 차례와 함께 넣고, 그 의례에 앞 차례의 절차가 있으면 앞 절차로 잇는다."""
     name = " ".join((name or "").split())[:100]
     if not name:
         raise NodeError("이름을 넣으세요")
@@ -331,7 +356,17 @@ def create(by: str, name: str, subclass: str, basis: dict, hanja: str = "", with
                 put_link(cons, nid, "dcterms:type", type_, by, verification, replace=True)
             if broader:
                 put_link(cons, nid, BROADER, broader, by, verification)
+            if whole:
+                if subclass != RITUAL or (cons.get(whole) or {}).get("subclass") != RITUAL:
+                    raise NodeError("구성 절차는 의례끼리만 잇습니다")
+                put_link(cons, whole, "dcterms:hasPart", nid, by, verification, order=order)
+                prev = [x["to"] for x in cons[whole].get("links") or []
+                        if x.get("rel") == "dcterms:hasPart" and order and x.get("order") == order - 1 and x.get("to") in cons]
+                if prev:
+                    put_link(cons, nid, NEXT, prev[0], by, verification)
         except NodeError:
+            if whole and whole in cons:
+                drop_link(cons, whole, "dcterms:hasPart", nid)
             del cons[nid]
             raise
         return nid, dict(cons[nid])
@@ -486,10 +521,11 @@ def seed_places(data: dict, by: str = "Claude", fetch=_fetch, dry: bool = False)
 
 
 def seed_rituals(data: dict, by: str = "Claude", fetch=_fetch, dry: bool = False) -> list[str]:
-    """의례 나무 씨앗(조사 다의 꼴: broader · parts · new_nodes)을 넣는다. 새 노드는 근거 주소가 열린 것만 정식으로."""
+    """의례 나무 씨앗(조사 다의 꼴: broader · parts · new_nodes, v0.10.2부터 next: later가 earlier 다음)을 넣는다.
+    새 노드는 근거 주소가 열린 것만 정식으로."""
     log: list[str] = []
     opened: dict[str, bool] = {}
-    for x in (data.get("broader") or []) + (data.get("parts") or []):
+    for x in (data.get("broader") or []) + (data.get("parts") or []) + (data.get("next") or []):
         u = (x.get("basis_url") or "").strip()
         if u and u not in opened:
             opened[u] = bool(fetch(u).get("opened"))
@@ -505,7 +541,8 @@ def seed_rituals(data: dict, by: str = "Claude", fetch=_fetch, dry: bool = False
             nid = _new_id(cons, RITUAL)
             ok = bool(rec.get("opened"))
             cons[nid] = {"id": nid, "class": SUBCLASS[RITUAL][0], "subclass": RITUAL, "name": x["name"], "hanja": x.get("hanja", ""),
-                         "aliases": [], "first_input": "", "basis": "씨앗", "status": "정식" if ok else "제안",
+                         "aliases": [a for a in x.get("aliases") or [] if a != x["name"]][:10], "first_input": "", "basis": "씨앗",
+                         "status": "정식" if ok else "제안",
                          "status_note": "의례 나무 씨앗" + ("" if ok else "(근거 주소가 열리지 않음)"),
                          "inputs": [], "made": {"by": by, "at": now(), "how": "씨앗"}, "seed_note": (x.get("why") or "")[:500]}
             if ok:
@@ -514,7 +551,8 @@ def seed_rituals(data: dict, by: str = "Claude", fetch=_fetch, dry: bool = False
                     log.append(f"표제어가 다름: {x['name']} -> 「{rec.get('headword', '')}」(본문 근거)")
             log.append(f"만듦: {nid} {x['name']}" + ("" if ok else "(제안)"))
         for rel, items, a, b in ((BROADER, data.get("broader") or [], "narrower", "broader"),
-                                 ("dcterms:hasPart", data.get("parts") or [], "whole", "part")):
+                                 ("dcterms:hasPart", data.get("parts") or [], "whole", "part"),
+                                 (NEXT, data.get("next") or [], "later", "earlier")):
             for x in items:
                 s, t = find_name(cons, [RITUAL], x.get(a, "")), find_name(cons, [RITUAL], x.get(b, ""))
                 if not s or not t:

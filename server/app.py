@@ -511,7 +511,7 @@ HEAD_SAFE = ('<meta name="referrer" content="no-referrer">'
              "<script>if(top!==self){try{top.location=self.location.href}catch(e){document.documentElement.style.display='none'}}</script>")
 
 
-VERSION = "0.10.1"
+VERSION = "0.11.0"
 # 쪽(v0.8.0, D-0011 · D-0012): 홈의 카드 넷이 차례로 등록 → 장면 작업 → 검수 → 결과. 쪽마다 주소 앞머리(/reg · /work · /qa · /kg).
 # 화면마다 주인 쪽이 있고(owner), 쪽 안에서는 다른 쪽 주인 화면으로 가는 링크가 없다(page()가 글로 바꾼다). 옆 쪽으로는 홈을 거쳐 간다.
 SIDES = {"reg": "등록", "work": "장면 작업", "qa": "검수", "kg": "결과"}
@@ -527,7 +527,8 @@ TABS = {
 # 관리(관리자만 메뉴에 보임. 화면은 지금처럼 로그인한 누구나 열 수 있다) · 안내: 어느 쪽에서나 그 쪽 안에서 열린다
 ADMIN_TABS = [("/status", "요약"), ("/jobs", "작업"), ("/cost", "비용"), ("/changes", "바뀐 기록"), ("/checks", "점검"),
               ("/data", "데이터"), ("/inputs/all", "모두(표)"), ("/feedback", "건의 목록")]
-HELP_TABS = [("/help", "사용법"), ("/help/steps", "세부 절차"), ("/help/terms", "용어"), ("/help/sejong", "세종 따라 하기")]
+HELP_TABS = [("/help", "사용법"), ("/help/steps", "세부 절차"), ("/help/terms", "용어"), ("/help/sejong", "세종 따라 하기"),
+             ("/help/wedding", "왕실 혼례 따라 하기")]
 # 쪽 안의 탭 가운데 어느 것이 켜지나: 탭 주소의 가장 긴 앞이 맞는 것, 아니면 아래의 갈음
 _TAB_ALIAS = {
     "reg": {"/graph/places": "/nodes/new", "/graph/rituals": "/nodes/new", "/nodes/": "/nodes/new", "/upload": "/scout",
@@ -650,7 +651,7 @@ def menu_html(path: str) -> tuple[str, str]:
     if any(_under(path, p) or path.startswith(p) and p.endswith("/") for p in ADMIN_PAGES) and s and sees_admin(s):
         tabs = ADMIN_TABS
     elif _under(path, "/help"):
-        tabs = HELP_TABS
+        tabs = [t for t in HELP_TABS if t[0] not in help_hidden()]
     elif side:
         tabs = TABS[side]
     else:
@@ -2107,7 +2108,7 @@ def view_node(nid: str) -> bytes | None:
         cn = registry().get("concepts", {}).get(nid) or {}
         src, made = cn.get("source") or {}, cn.get("made") or {}
         if made or (cn.get("handled") or {}).get("basis"):  # 사람이 만든 노드 · 근거를 가리켜 정식으로 올린 노드: 가리킨 근거와 사람
-            lab = E((src.get("db_label") or src.get("db") or "").replace("모범 예시", "사료 기준"))  # 화면 이름(D-0011)
+            lab = E(NM.source_label(src.get("db_label") or src.get("db") or ""))  # 화면 이름(D-0011 · B-0042)
             if src.get("db") == "근거 입력" and src.get("db_id"):  # 근거 자료 화면으로, 그 자료의 출처 주소는 곁에
                 lab = f"<a href='{U('/input/' + src['db_id'])}'>{lab}</a>" + (
                     f" · {checked_link(src['url'], '출처')}" if src.get("url") else "")
@@ -3141,7 +3142,7 @@ def human_form(iid: str, meta: dict, label: str = "저장하고 그래프에 반
     sc = meta.get("scene") or {}
     kn = sc.get("known") or {}
     w = meta.get("work") or {}
-    v = lambda k: E(" · ".join(kn.get(k) or []))  # noqa: E731
+    v = lambda k: E((", " if k == "events" else " · ").join(kn.get(k) or []))  # noqa: E731  사건은 이름에 ‘ · ’가 있어 쉼표로
     return (f"<form method='post' action='{U('/input/' + iid + '/human')}' class='kv' id='human'>{csrf_field()}"
             "<div>인물</div><div><input name='people' value='" + v("people") + "' size=50 placeholder='예: 고종 · 명성후'></div>"
             "<div>단체</div><div><input name='groups' value='" + v("groups") + "' size=50></div>"
@@ -3154,7 +3155,7 @@ def human_form(iid: str, meta: dict, label: str = "저장하고 그래프에 반
                if records_event(w.get("nature", "")) else "") +
             f"<div></div><div><button type='submit' class='{'btn' if label != '저장하고 그래프에 반영' else ''}'{' disabled' if disabled else ''}>{E(label)}</button> "
             "<span class='muted small'>모두 선택 사항이니 아는 만큼 적으세요. "
-            "여럿이면 ‘ · ’나 쉼표로 나누세요. LLM에는 가지 않고 그래프에 바로 반영됩니다. "
+            "여럿이면 ‘ · ’나 쉼표로 나누세요. 사건은 이름에 ‘ · ’가 들어갈 수 있어 쉼표로만 나눕니다. LLM에는 가지 않고 그래프에 바로 반영됩니다. "
             "이미 분석한 자료면 화면에서 찾은 요소는 그대로 두고 사람이 아는 정보만 다시 반영합니다(돈이 들지 않음). "
             "아직 분석하지 않은 자료면 분석을 처음부터 합니다(돈이 듭니다).</span></div></form>")
 
@@ -4176,8 +4177,14 @@ def sparql_slots() -> dict[str, list[tuple[str, int]]]:
     # 장면(v0.8.3): 값은 씬 id, 셋째 칸은 보이는 이름. 관계가 많은 장면부터
     scenes = sorted(([p["id"], len(p["edges"]), p["name"]] for p in scene_parts(nodes, edges)),
                     key=lambda x: (-x[1], x[0]))
+    # 의례 유형(v0.10.2 세 층 물음): 장면에 나오지 않은 나무의 유형(가례 · 왕실 혼례)도. 걸린 관계가 많은 것부터
+    rtype = Counter({n["name"]: 0 for n in nodes.values() if n["subclass"] == "개념(의례)"})
+    for e in edges:
+        for end in (e["source"], e["target"]):
+            if (nodes.get(end) or {}).get("subclass") == "개념(의례)":
+                rtype[nodes[end]["name"]] += 1
     return {"신분": wearer.most_common(), "의례": ritual.most_common(), "요소": elem.most_common(),
-            "사료 기준": exs.most_common(), "장소": places.most_common(), "장면": scenes}
+            "사료 기준": exs.most_common(), "장소": places.most_common(), "장면": scenes, "의례 유형": rtype.most_common()}
 
 
 def frame_images() -> dict[str, str]:
@@ -4191,7 +4198,8 @@ def frame_images() -> dict[str, str]:
 
 
 REL_KO = {"depicts": "묘사", "wears": "입음", "participatesIn": "참여", "isNextInSequenceTo": "다음 차례", "goesWith": "함께 놓임",
-          "hasPart": "부분", "reenacts": "재현", "isLocatedIn": "안에 있음", "happenedAt": "일어난 곳", "type": "유형"}
+          "hasPart": "부분", "reenacts": "재현", "isLocatedIn": "안에 있음", "happenedAt": "일어난 곳", "type": "유형",
+          "isKindOf": "상위 유형", "documents": "기록", "isHeldAt": "열린 곳"}
 NORM_RELS = [("ekc:wears", "입음"), ("ekc:participatesIn", "참여"), (SCHEMA.NEXT, "다음 차례"), ("ekc:goesWith", "함께 놓임")]
 
 
@@ -4217,7 +4225,7 @@ def view_sparql(node: str = "") -> bytes:
                 continue
             rels = " → ".join(f"<i class='rel' title='EKC의 관계 {E(sparql.REL_LABEL[r])}'>{E(REL_KO[r])}</i>" for r in q["rels"])
             extra = "".join(f"<i class='rel x' title='TRIC이 관계에 덧붙인 속성'>{E(x)}</i>" for x in q.get("extra") or [])
-            hop = "<i class='rel hop' title='관계를 두 번 넘게 거치는 물음'>여러 관계를 거침</i>" if q["id"] == "ritual-wear" else ""
+            hop = "<i class='rel hop' title='관계를 두 번 넘게 거치는 물음'>여러 관계를 거침</i>" if q["id"] in ("ritual-wear", "three-layers") else ""
             btns.append(f"<button type='button' class='qb' data-i='{i}'><b>{E(q['title'])}</b><span class='rels'>{hop}{rels}{extra}</span></button>")
         groups.append(f"<div class='qgroup'><h3>{E(gname)}</h3><div class='qbtns'>{''.join(btns)}</div></div>")
     n_rel = {r: sum(1 for e in edges if e["relation"] == r) for r, _ in NORM_RELS}
@@ -4392,8 +4400,10 @@ CHANGE_KIND = {"올림": "자료", "씬 찾기 넣음": "자료", "갈래 바꿈
                "모범 예시 지움": "자료", "사료 기준 지움": "자료", "백업함": "데이터", "전체 초기화": "데이터", "백업 되살림": "데이터",
                # 사료 기준 · 노드 · 나무 · 그림을 쓰고 고친 것은 자료, 사료 기준의 승인 · 거부는 검수(v0.10.1: 그 전에는 '작업'으로 보였다)
                "모범 예시 씀": "자료", "모범 예시 고침": "자료", "모범 예시 승인": "검수", "모범 예시 거부": "검수",
+               # v0.10.2부터 새로 쓰는 갈래(B-0042). 옛 갈래는 위의 이름으로 남아 있다
+               "사료 기준 씀": "자료", "사료 기준 고침": "자료", "사료 기준 승인": "검수", "사료 기준 거부": "검수",
                "재현 이음": "자료", "재현 뗌": "자료", "극 중 시기 · 신분과 역할": "자료", "노드 만듦": "자료", "사용 시기": "자료",
-               "나무 고침": "자료", "그림 이음": "자료", "그림 뗌": "자료"}
+               "나무 고침": "자료", "잇기 고침": "자료", "그림 이음": "자료", "그림 뗌": "자료"}
 KINDS_OF_CHANGE = ("자료", "작업", "검수", "데이터", "스키마", "건의")
 
 
@@ -4566,7 +4576,8 @@ def view_download() -> bytes:
 
 
 HELP_DOCS = {"/help": ("사용법", "사용법.md"), "/help/steps": ("세부 절차", "세부절차.md"), "/help/terms": ("용어", "용어.md"),
-             "/help/sejong": ("세종 따라 하기", "세종따라하기.md")}   # v0.7.0: 빈 웹에서 세종 그래프를 처음부터(B-0024)
+             "/help/sejong": ("세종 따라 하기", "세종따라하기.md"),   # v0.7.0: 빈 웹에서 세종 그래프를 처음부터(B-0024)
+             "/help/wedding": ("왕실 혼례 따라 하기", "혼례따라하기.md")}   # v0.10.4: 빈 웹에서 세 층과 재현 장면을(D-0024)
 
 
 def help_values() -> dict[str, str]:
@@ -4644,9 +4655,21 @@ def help_code() -> dict[str, str]:
     return out
 
 
+def help_hidden() -> set[str]:
+    """이 서버에서 감추는 안내(설정 [server] help_hidden, v0.11.0). 견본은 AKS 밖 사료로 짠 '세종 따라 하기'를 감춘다(D-0025)."""
+    try:
+        return {str(x) for x in (config().get("server", {}).get("help_hidden") or [])}
+    except Exception:  # noqa: BLE001 - 설정이 덜 됐어도 안내는 열리게
+        return set()
+
+
 def view_help(path: str = "/help") -> bytes:
     from . import md
     title, fname = HELP_DOCS.get(path, HELP_DOCS["/help"])
+    if path in help_hidden():
+        return page(title, f"<h1>{E(title)}</h1><p class='note'>이 사이트에서는 이 안내를 보이지 않습니다. "
+                    "이 견본은 한국학중앙연구원(AKS) 자료만 근거로 쓰는데, 이 안내의 예시는 AKS 밖의 사료로 짜여 있습니다.</p>"
+                    f"<p><a href='{U('/help')}'>사용법으로</a></p>")
     src = Path(__file__).resolve().parent / fname
     text = src.read_text(encoding="utf-8") if src.exists() else f"# {title}\n\n글이 없습니다."
     vals = help_values()

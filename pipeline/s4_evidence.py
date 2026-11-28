@@ -125,6 +125,7 @@ class Web:
         return w
 
     def get(self, url: str, want_text: bool = True) -> tuple[int, str]:
+        url = ascii_url(url)
         if url in self.cache["get"]:
             c = self.cache["get"][url]
             return c["status"], c.get("text", "")
@@ -252,10 +253,16 @@ def _meta(page: str, name: str) -> str:
     return " ".join(html.unescape(c.group(1)).split()) if c else ""
 
 
+def ascii_url(url: str) -> str:
+    """사람이 붙여 넣은 읽기 쉬운 주소(…/index.php/납채(納采))의 한글 · 한자 · 빈칸만 %로 바꾼다(v0.10.4).
+    이미 %로 바꾼 것과 ASCII 글자는 그대로 둔다."""
+    return urllib.parse.quote((url or "").strip(), safe="".join(chr(c) for c in range(33, 127)))
+
+
 def fetch_record(web: Web, url: str) -> dict:
     """사람이 붙이려는 AKS 레코드 주소를 실제로 열어 표제어 · 한자 · 정의의 앞부분을 읽는다(결정 41, LLM 없음).
     돌려주는 것: url · db · opened · http_status · page_title · headword · hanja · excerpt, 못 열면 error."""
-    url = (url or "").strip()
+    url = ascii_url(url)
     db = attach_db(url)
     if not db:
         return {"url": url, "opened": False, "error": "AKS 사이트의 레코드 주소만 붙일 수 있습니다(" + ", ".join(DB_NAMES) + ")."}

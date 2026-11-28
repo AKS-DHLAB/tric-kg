@@ -21,7 +21,8 @@ function eul(w) {
     source: '근거 자료', how: '어디서', db: 'DB', evidenceStatus: '근거 상태', ritual: '의례', missing: '보이지 않는 것',
     judgement: '판정', works: '저작 수', topics: '주제', verification: '검증', 'class': '상위 클래스', subclass: '하위 클래스',
     nodes: '정식 노드', proposed: '제안 노드', records: '레코드 수', reason: '제안 까닭', items: '검수 항목', judged: '판정함',
-    match: '일치', differ: '차이', noEvidence: '근거 없음', wrongElement: '요소가 틀림'
+    match: '일치', differ: '차이', noEvidence: '근거 없음', wrongElement: '요소가 틀림',
+    layer: '층', order: '차례', name: '이름', detail: '덧붙임', reenacted: '재현 장면'
   };
 
   function esc(s) {

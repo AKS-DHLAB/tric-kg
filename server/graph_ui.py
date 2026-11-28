@@ -17,7 +17,8 @@ from . import app as A
 
 # 관계 이름(한국어). app.REL_KO(SPARQL 단추)에 없는 것을 더한다
 REL_MORE = {"administrates": "주관", "isUsedIn": "쓰임", "isPerformedAt": "치러지는 곳", "isKindOf": "상위 유형", "documents": "기록",
-            "mentions": "언급", "isRelatedTo": "연관", "currentLocation": "소장처", "sameAs": "같음", "isReplacedBy": "대신하는 것"}
+            "mentions": "언급", "isRelatedTo": "연관", "currentLocation": "소장처", "sameAs": "같음", "isReplacedBy": "대신하는 것",
+            "isHeldAt": "열린 곳"}
 LAYERS = ["씬 관찰", "사실", "규범", "매체 구조"]
 MEDIA_KIND = {"work": "저작", "영상": "저작", "scene": "씬", "컷": "씬", "frame": "프레임", "이미지": "프레임"}
 
@@ -39,6 +40,28 @@ def layer_of(e: dict, nodes: dict) -> str:
     return ""
 
 
+def exemplar_sources() -> dict[str, dict]:
+    """사료 기준 노드 id -> {"xid": M1 번호, "url": 사료 기준 화면, "when": 때, "src": [{"no", "title", "url", "quote"}]}.
+    사료는 사료 기준 안의 글(제목 · 주소 · 인용)로만 있고 그래프의 노드가 아니라서, 시각화가 따로 받아 오른쪽 설명에 보인다."""
+    store = getattr(getattr(A._req, "app", None), "exemplars", None)
+    out: dict[str, dict] = {}
+    if store is None:
+        return out
+    for m in store.all():
+        nid, ex = m.get("node_id", ""), m.get("exemplar") or {}
+        if not nid:
+            continue
+        src = []
+        for s in ex.get("sources") or []:
+            if not isinstance(s, dict):
+                continue
+            url = s.get("url", "") if re.match(r"(?i)https?://", s.get("url") or "") else ""
+            src.append({"no": s.get("no", ""), "title": s.get("title", "") or url, "url": url, "quote": s.get("quote", "")})
+        out[nid] = {"xid": m["id"], "url": A.U(f"/exemplar/{m['id']}"), "when": ((ex.get("when") or {}).get("text") or ""),
+                    "src": src}
+    return out
+
+
 def payload() -> dict:
     nodes, edges = A.all_graph()
     frames = A.frame_images()
@@ -51,15 +74,19 @@ def payload() -> dict:
             n_sc.setdefault(x, []).append(k)
         for x in p["edges"]:
             e_sc.setdefault(x, []).append(k)
+    ex_src = exemplar_sources()
     ns = []
     for nid, n in nodes.items():
         sub = n.get("subclass", "")
-        ns.append({"id": nid, "name": n.get("name", "") or nid, "cls": n.get("class", ""), "sub": A.sub_name(sub),
-                   "media": MEDIA_KIND.get(sub, "") if A.is_media(sub) else "", "ex": sub == "모범 예시",
-                   "st": n.get("상태", "") or "정식", "ok": n.get("승인", ""), "hanja": n.get("hanja", ""),
-                   "period": n.get("period", ""), "tc": n.get("timecode", ""),
-                   "aks": n["aks_url"] if re.match(r"(?i)https?://", n.get("aks_url") or "") else "",
-                   "img": frames.get(nid, ""), "input": scene_in.get(nid, ""), "sc": n_sc.get(nid, [])})
+        x = {"id": nid, "name": n.get("name", "") or nid, "cls": n.get("class", ""), "sub": A.sub_name(sub),
+             "media": MEDIA_KIND.get(sub, "") if A.is_media(sub) else "", "ex": sub == "모범 예시",
+             "st": n.get("상태", "") or "정식", "ok": n.get("승인", ""), "hanja": n.get("hanja", ""),
+             "period": n.get("period", ""), "tc": n.get("timecode", ""),
+             "aks": n["aks_url"] if re.match(r"(?i)https?://", n.get("aks_url") or "") else "",
+             "img": frames.get(nid, ""), "input": scene_in.get(nid, ""), "sc": n_sc.get(nid, [])}
+        if x["ex"] and nid in ex_src:   # 사료 기준(보라 마름모)을 누르면 그 사료가 오른쪽에 보이게(v0.11.0, 건의 #17)
+            x["xs"] = ex_src[nid]
+        ns.append(x)
     pend = A.pending_keys()
     es = []
     for e in edges:
@@ -101,6 +128,10 @@ CSS = """
 .gv-sc .chip button{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:var(--muted)}
 .gv-sc>button{font:inherit;font-size:13px}.gv-sc .both{color:#b45f06}
 .gv-side .work{font-size:12.5px;color:var(--muted);margin:6px 0 0}.gv-side .scl{max-height:260px;overflow-y:auto;margin:2px 0 4px}
+.gv-side .srcbox{background:#f6f0fa;border:1px solid #d8c6e6;border-left:4px solid #8a5aa8;border-radius:6px;padding:6px 10px 8px;margin:8px 0 10px}
+.gv-side .srcbox h3{margin:0 0 2px;color:#6a3f86}.gv-side .srcbox ol{margin:4px 0;padding-left:0;list-style:none}
+.gv-side .srcbox li{padding:3px 0;border-bottom:1px dotted #d8c6e6}.gv-side .srcbox .q{font-size:12.5px;color:var(--muted);margin-top:1px;line-height:1.45}
+.gv-side .srcbox ul{margin:2px 0 4px}.gv-side .srcbox .sub{margin:6px 0 2px;font-weight:600}
 #gv .n.both>.shape{stroke:#d9822b;stroke-width:3.2px}
 #gv .e{fill:none}#gv .n{cursor:pointer}#gv .n text{font-size:11.5px;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
 #gv.nolabel .n:not(.hub):not(.hi) text{display:none}
@@ -146,7 +177,8 @@ def view() -> bytes:
 <div class="gv-main"><svg id="gv" role="img" aria-label="지식그래프 그림"></svg><aside class="gv-side" id="gv-side"></aside></div>
 </div>
 <p class="small muted">프레임과 그만 쓴 노드는 처음에 감춰 둡니다. 제안 노드는 점선 테두리입니다.
-네모는 저작, 씬, 프레임 같은 매체이고, 마름모는 사료 기준, 동그라미는 지식 노드입니다. 동그라미가 클수록 이어진 관계가 많습니다.</p>
+네모는 저작, 씬, 프레임 같은 매체이고, 마름모는 사료 기준, 동그라미는 지식 노드입니다. 동그라미가 클수록 이어진 관계가 많습니다.
+마름모를 누르면 오른쪽에 그 사료 기준의 사료가 나옵니다.</p>
 <script>const G={js(data)},CFG={js(cfg)};</script>
 <script src="{U('/static/graphview.js')}"></script>"""
     return A.page("시각화", body)

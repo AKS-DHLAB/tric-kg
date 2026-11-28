@@ -443,6 +443,52 @@
     if (list.length > 80) side.appendChild(h('p', '… ' + (list.length - 80) + '개 더(노드 화면에서 모두 볼 수 있음)', { 'class': 'small muted' }));
   }
 
+  // 사료 기준(마름모)의 사료(v0.11.0, 건의 #17): 사료는 사료 기준 안의 글이라 그래프에 노드로 없다. 그 목록과,
+  // 이 일(또는 이 일을 부분으로 둔 사건)을 기록한 기록물 노드를 오른쪽 맨 위 가까이에 띄운다
+  function renderSources(n) {
+    var xs = n.xs || {}, src = xs.src || [];
+    var box = h('div', null, { 'class': 'srcbox' });
+    box.appendChild(h('h3', '사료 (' + src.length + ')'));
+    if (xs.when) box.appendChild(h('p', xs.when, { 'class': 'small muted' }));
+    if (src.length) {
+      var ol = h('ol');
+      src.forEach(function (s) {
+        var li = h('li');
+        if (s.no !== '' && s.no !== undefined) li.appendChild(h('span', s.no + '. ', { 'class': 'rl' }));
+        li.appendChild(s.url ? h('a', s.title, { href: s.url, target: '_blank', rel: 'noopener noreferrer' }) : h('span', s.title));
+        if (s.quote) {
+          var q = s.quote.length > 160 ? s.quote.slice(0, 159) + '…' : s.quote;
+          li.appendChild(h('div', q, { 'class': 'q', title: s.quote }));
+        }
+        ol.appendChild(li);
+      });
+      box.appendChild(ol);
+    } else {
+      box.appendChild(h('p', '적힌 사료가 없습니다.', { 'class': 'small muted' }));
+    }
+    var evs = n.inn.filter(function (e) { return /hasPart$/.test(e.code) && e.src.cls === 'Event'; }).map(function (e) { return e.src; });
+    var recs = [], seen = {};
+    [n].concat(evs).forEach(function (m) {
+      m.inn.forEach(function (e) {
+        if (/documents$/.test(e.code) && !seen[e.src.id]) { seen[e.src.id] = 1; recs.push({ r: e.src, of: m }); }
+      });
+    });
+    if (recs.length) {
+      box.appendChild(h('p', '이 일을 기록한 기록물', { 'class': 'small sub' }));
+      var ul = h('ul');
+      recs.forEach(function (x) {
+        var li = h('li'), a = h('a', x.r.name, { href: '#', title: x.r.id });
+        a.addEventListener('click', function (ev) { ev.preventDefault(); ensureShown(x.r); select(x.r, true); });
+        li.appendChild(a);
+        if (x.of !== n) li.appendChild(h('span', ' · ' + x.of.name + '의 기록', { 'class': 'rl' }));
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+    }
+    if (xs.url) box.appendChild(h('a', '사료 기준 화면에서 모두 보기', { href: xs.url, 'class': 'small' }));
+    side.appendChild(box);
+  }
+
   function renderSide() {
     if (!selected) { renderFilters(); return; }
     var n = selected;
@@ -478,6 +524,7 @@
       acts.appendChild(h('a', '이 장면 받기', { href: CFG.zipBase + encodeURIComponent(SCENES[mine].iid) + '.zip', download: '' }));
     }
     side.appendChild(acts);
+    if (n.ex) renderSources(n);
     if (!n.media && n.sc && n.sc.length) {  // 이 노드가 드는 장면(v0.8.3)
       side.appendChild(h('h3', '포함된 장면 (' + n.sc.length + ')'));
       var ul = h('ul');

@@ -319,8 +319,8 @@ class Store:
                             "node_id": nid, "exemplar": c["exemplar"], "added_by": by, "added_at": t}
                     cons[nid] = {"id": nid, "class": SUBCLASS["모범 예시"][0], "subclass": "모범 예시", "name": c["title"], "hanja": "",
                                  "aliases": [], "first_input": xid, "basis": "사람", "status": "정식",
-                                 "status_note": f"모범 예시 {xid}", "inputs": [xid],
-                                 "source": {"db": "모범 예시", "db_label": f"모범 예시 {xid}", "db_id": xid, "name": c["title"],
+                                 "status_note": f"사료 기준 {xid}", "inputs": [xid],
+                                 "source": {"db": "모범 예시", "db_label": f"사료 기준 {xid}", "db_id": xid, "name": c["title"],
                                             "hanja": "", "url": ""}}
                     cur = None
                 if old:
@@ -426,7 +426,7 @@ def graph(store: Store | None = None, cons: dict | None = None) -> tuple[list[di
         year = (ex.get("when") or {}).get("year", "")
         state = states.get(m["id"], WAIT)
         when = ex.get("when") or {}
-        note = [f"모범 예시 {m['id']} · {ex.get('genre', '')}", f"때: {when.get('text') or year or '미상'}"]
+        note = [f"사료 기준 {m['id']} · {ex.get('genre', '')}", f"때: {when.get('text') or year or '미상'}"]
         if ex.get("place_note"):
             note.append(f"장소: {ex['place_note']}")
         lay = ex.get("layout") or {}
@@ -554,15 +554,8 @@ def alerts(nodes: list[dict], edges: list[dict], scene_periods: dict[str, str]) 
     def nm(i):
         return (by_id.get(i) or cons.get(i) or {}).get("name", i)
 
-    def broader_all(i):
-        out, stack = set(), [i]
-        while stack:
-            x = stack.pop()
-            for y in NODES.link_targets(cons.get(x) or {}, SCHEMA.BROADER):
-                if y not in out:
-                    out.add(y)
-                    stack.append(y)
-        return out
+    def broader_all(i):   # 상위 유형과 그것을 절차로 가진 의례(v0.10.2: 책비 장면은 납비의의 일과 같은 유형)
+        return NODES.ritual_ups(i, cons)
 
     for e in edges:
         if e["relation"] != "tric:reenacts":

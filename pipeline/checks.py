@@ -112,7 +112,7 @@ def run(nodes: list[dict], edges: list[dict], evidence: dict, human_checks: list
     out.append(_check("URL 응답(4단계에서 열어 봄)", err))
 
     # 알림
-    prop = [f"{n['id']} {n['name']}({n['subclass']}): {n.get('제안_까닭', '')}" for n in nodes if n.get("상태") == "제안"]
+    prop = [f"{n['id']} {n['name']}({SCHEMA.display_name(n['subclass'])}): {n.get('제안_까닭', '')}" for n in nodes if n.get("상태") == "제안"]
     out.append(_check("선택지 없음 · 제안 노드(점선, 수에서 뺌)", prop, blocking=False, ok_text="없음"))
     hc = [f"{h['input']}: 사람이 적은 절차 {h.get('procedure_name')}({h.get('procedure')}), LLM이 고른 의례 "
           f"{', '.join(h.get('llm_rituals', [])) or '없음'}" for h in (human_checks or [])]
@@ -120,7 +120,7 @@ def run(nodes: list[dict], edges: list[dict], evidence: dict, human_checks: list
     diff = [f"{e['source']} -> {e['target']} {by_id.get(e['target'], {}).get('name', '')}: {e['판정']}" for e in edges
             if e["relation"] == "ekc:depicts" and e.get("판정") in ("차이", "없어야 함", "근거 없음", "요소가 틀림")]
     out.append(_check("사람이 차이 · 없어야 함 · 근거 없음 · 요소가 틀림으로 판정한 검수 항목(메모는 판정 기록에)", diff, blocking=False, ok_text="없음"))
-    miss = [f"{n['id']} {n['name']}({n['subclass']})" for n in nodes
+    miss = [f"{n['id']} {n['name']}({SCHEMA.display_name(n['subclass'])})" for n in nodes
             if not SCHEMA.is_media(n["subclass"]) and not n.get("aks_url")]
     out.append(_check("AKS 근거 후보가 없는 노드(검수에서 먼저 볼 것)", miss, blocking=False, ok_text="없음"))
     for name, rows in notices or []:  # 모범 예시와 비교한 자동 알림(v0.5.0 4.3 (4))

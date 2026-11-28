@@ -237,7 +237,7 @@ def _remove_each(app, ids: list[str], s, done: list, skipped: list) -> None:
                 ex = XUI.store().get(r["id"]) or {}
                 with XUI.store().lock:
                     row = app.inputs.remove(r["id"], s.alias, exemplar=True)
-                app.changes.add(s.alias, "모범 예시 지움", r["id"], f"「{ex.get('title', '')}」 · 판 {ex.get('version', 1)} · "
+                app.changes.add(s.alias, "사료 기준 지움", r["id"], f"「{ex.get('title', '')}」 · 판 {ex.get('version', 1)} · "
                                 f"보관 {row['to']} · 골라 지우기", before=ex)
             else:
                 meta = r["x"]["meta"]

@@ -124,9 +124,10 @@ def _s(v, n: int = 500) -> str:
     return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", str(v or "")).strip()[:n]
 
 
-def _list(v, n: int = 40) -> list[str]:
+def _list(v, n: int = 40, dot: bool = True) -> list[str]:
+    """여럿을 적은 칸을 나눈다. dot=False(사건): 이름에 ‘ · ’가 들어가므로(1866년 고종 · 명성후 가례) 쉼표 · 줄바꿈으로만(v0.10.4)."""
     if isinstance(v, str):
-        v = re.split(r"[,;\n·]", v)
+        v = re.split(r"[,;\n·]" if dot else r"[,;\n]", v)
     return [x for x in (_s(i, 100) for i in (v or [])) if x][:n]
 
 
@@ -461,7 +462,7 @@ class Inputs:
     @staticmethod
     def human_from(data: dict) -> dict:
         h = data.get("human") or {}
-        return {k: _list(h.get(k)) for k in HUMAN_LIST} | {
+        return {k: _list(h.get(k), dot=k != "events") for k in HUMAN_LIST} | {
             "procedure": _s(h.get("procedure"), 100), "procedure_basis": _s(h.get("procedure_basis"), 200),
             "work_event": _s(h.get("work_event"), 200)}
 

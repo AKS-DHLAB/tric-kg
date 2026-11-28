@@ -323,7 +323,7 @@ def post_delete(h, xid: str, f: dict, s):
         except A.inputs.InputError as e:
             return h._send(e.code, A.view_message("지우지 않음", e.msg, "/exemplars"))
     job = h._queue_rebuild(s)
-    A._req.app.changes.add(s.alias, "모범 예시 지움", xid, f"「{ex.get('title', '')}」 · 판 {ex.get('version', 1)} · 보관 {row['to']}",
+    A._req.app.changes.add(s.alias, "사료 기준 지움", xid, f"「{ex.get('title', '')}」 · 판 {ex.get('version', 1)} · 보관 {row['to']}",
                            before=ex, job=job)
     s.flash = (f"{josa(xid, '을/를')} 보관으로 옮겼습니다. {josa(f'작업 {job}', '이/가')} 그래프를 다시 만듭니다.", f"/job/{job}")
     return h._redirect("/exemplars")
@@ -552,7 +552,7 @@ def post_save(h, xid: str | None, f: dict, s):
         else:
             data["_base_version"] = base or ""
         return h._send(e.code if e.code != 404 else 400, form(st.get(xid) if xid else old, e.msg, data))
-    A._req.app.changes.add(s.alias, "모범 예시 " + ("고침" if b4 else "씀"), nid, f"{nid} 「{af['title']}」 · {st.state(nid)}",
+    A._req.app.changes.add(s.alias, "사료 기준 " + ("고침" if b4 else "씀"), nid, f"{nid} 「{af['title']}」 · {st.state(nid)}",
                            before=b4, after=af, job=h._queue_rebuild(s))
     bad = [x for x in af["exemplar"]["sources"] if x.get("url") and not (x.get("checked") or {}).get("opened")]
     s.flash = (f"{josa(nid, '을/를')} {'고쳤습니다' if b4 else '저장했습니다'} · {st.state(nid)}"
@@ -609,7 +609,7 @@ def post_decide(h, xid: str, f: dict, s):
         ev = st.decide(s.alias, xid, f.get("action") == "approve", f.get("reason", ""), approvers(), version=ver)
     except X.ExemplarError as e:
         return h._send(e.code, A.view_message("저장하지 않음", e.msg, f"/review/approve?x={xid}"))
-    A._req.app.changes.add(s.alias, f"모범 예시 {ev['what'][:2]}", xid, X.history_line(ev), job=h._queue_rebuild(s))
+    A._req.app.changes.add(s.alias, f"사료 기준 {ev['what'][:2]}", xid, X.history_line(ev), job=h._queue_rebuild(s))
     states = st.states()
     nxt = next((m["id"] for m in st.all() if states.get(m["id"], X.WAIT) == X.WAIT), None)
     s.flash = (f"{xid}: {ev['what']}" + ("" if nxt else " · 남은 승인 대기 없음"), None)
@@ -771,17 +771,8 @@ def related_rituals(a: str, b: str) -> bool:
     if a == b:
         return True
     cs = cons()
-
-    def ups(x):
-        out, stack = set(), [x]
-        while stack:
-            y = stack.pop()
-            for z in NODES.link_targets(cs.get(y) or {}, NODES.BROADER):
-                if z not in out:
-                    out.add(z)
-                    stack.append(z)
-        return out
-    return b in ups(a) or a in ups(b)
+    # 상위 유형과 그것을 절차로 가진 의례까지(v0.10.2: 책비 · 친영 장면은 납비의의 일을 재현한 것)
+    return b in NODES.ritual_ups(a, cs) or a in NODES.ritual_ups(b, cs)
 
 
 def matches(ex: dict, target: str) -> list[tuple[str, int, dict]]:
@@ -1071,18 +1062,23 @@ def view_rituals() -> bytes:
     roots, kids = NODES.tree([NODES.RITUAL], NODES.BROADER, cs)
     _, parts = NODES.tree([NODES.RITUAL], "dcterms:hasPart", cs)
 
+    part_of = {p for ps in parts.values() for p in ps}   # 어느 의례의 절차인 것은 맨 위에 따로 두지 않고 그 전체의 '절차:' 줄에(v0.10.3)
+
     def li(nid: str, seen: frozenset = frozenset()) -> str:
         if nid in seen:
             return ""
-        sub = "".join(li(k, seen | {nid}) for k in kids.get(nid, []))
         ps = parts.get(nid, [])
+        # 갈래(상위 유형 아래)와, 제 절차나 갈래가 또 있는 절차(친영 → 전안례)를 한 단 아래에
+        sub = "".join(li(k, seen | {nid}) for k in kids.get(nid, []) + [p for p in ps if parts.get(p) or kids.get(p)])
+
         pt = (" <span class='small muted'>절차: " + " → ".join(nlink(p) for p in ps) + "</span>") if ps else ""
         add = (f" <a class='small' href='{A.U('/nodes/new')}?sub={urllib.parse.quote(NODES.RITUAL)}&broader={E(nid)}'>+ 아래 갈래 만들기</a>"
+               f" <a class='small' href='{A.U('/nodes/new')}?sub={urllib.parse.quote(NODES.RITUAL)}&whole={E(nid)}&order={len(ps) + 1}'>+ 절차 만들기</a>"
                if admin() and making() else "")
         return f"<li>{nlink(nid)}{pt}{add}" + (f"<ul class='tree'>{sub}</ul>" if sub else "") + "</li>"
     b = [make_nav("rituals"), "<h1>의례 나무</h1><p class='lead'>의례를 상위 유형(예: 상참 → 조회)으로 묶어 나무로 보이고, 줄마다 구성 절차를 차례대로 붙입니다. "
          "처음 넣은 상위와 절차는 LLM 초안이니 사람이 확인해 주세요.</p>",
-         "<ul class='tree top'>" + "".join(li(r) for r in roots) + "</ul>"]
+         "<ul class='tree top'>" + "".join(li(r) for r in roots if r not in part_of) + "</ul>"]
     if admin() and making():
         b.append(f"<p><a class='btn' href='{A.U('/nodes/new')}?sub={urllib.parse.quote(NODES.RITUAL)}'>의례 만들기</a> "
                  "<span class='small muted'>상위와 절차는 노드 화면의 ‘나무 고치기’에서 고칩니다.</span></p>")
@@ -1094,7 +1090,7 @@ def view_rituals() -> bytes:
 # ---------- 노드 만들기 · 노드 화면 더하기 ----------
 
 CREATABLE = [NODES.PLACE_LEVELS[0], *NODES.PLACE_LEVELS[1:], NODES.PLACE_TYPE, NODES.RITUAL, NODES.STATUS, NODES.ROLE,
-             "인물", "단체", "사건", "복식", "복장", "물품", "건축 요소"]
+             "인물", "단체", "사건", "행사", "복식", "복장", "물품", "건축 요소", *NODES.RECORD_SUBS]
 
 
 def basis_choices(cur: str = "") -> str:
@@ -1130,6 +1126,8 @@ def view_node_new(qs: dict, err: str = "", data: dict | None = None) -> bytes:
     within = d.get("within") or qs.get("within") or ""
     if not d and qs.get("broader"):
         d = {"broader": qs["broader"]}
+    if not d and qs.get("whole"):   # 의례 노드 화면의 '+ 절차 만들기'(v0.10.4)
+        d = {"whole": qs["whole"], "order": qs.get("order", "")}
     b = [make_nav("new"), "<h1>노드 만들기</h1>",
          "<p class='lead'>정식 노드는 근거가 있어야 만들 수 있습니다. AKS 레코드 주소, 근거 자료, 사료 기준의 사료 기사 가운데 하나를 꼭 가리키세요. "
          "AKS 주소는 열어서 표제어를 확인합니다.</p>"]
@@ -1153,6 +1151,8 @@ def view_node_new(qs: dict, err: str = "", data: dict | None = None) -> bytes:
              f"{within_options(within)}</select></div>"
              f"<div><label>장소 유형(공간)</label><select name='type'>{options([NODES.PLACE_TYPE], d.get('type', ''), '없음')}</select></div>"
              f"<div><label>상위 유형(의례)</label><select name='broader'>{options([NODES.RITUAL], d.get('broader', ''), '없음')}</select></div>"
+             f"<div><label>구성 절차로 넣을 의례</label><select name='whole'>{options([NODES.RITUAL], d.get('whole', ''), '없음')}</select></div>"
+             f"<div><label>절차의 차례</label><input name='order' size=3 value='{E(d.get('order', ''))}'></div>"
              f"<div><label>사용 시기(1636 · 1721-1724)</label><input name='period' value='{E(d.get('period', ''))}'></div>"
              f"<div style='grid-column:span 2'><label>사용 시기의 근거(문헌 기록 · 현존 유물)</label><input name='period_basis' value='{E(d.get('period_basis', ''))}'></div></div></fieldset>"
              + ("<input type='hidden' name='confirm' value='1'>" if d.get("_ask") else "")
@@ -1190,8 +1190,10 @@ def post_node_new(h, f: dict, s):
             return h._send(200, view_node_new({}, f"주소의 표제어 {josa(hw_q, '이/가')} 이름 {josa(nm_q, '과/와')} 다릅니다. 같은 대상이면 아래 단추로 만드세요.",
                                               {**f, "_ask": True}))
     try:
+        order = int(f["order"]) if (f.get("order") or "").strip().isdigit() else None
         nid, c = NODES.create(s.alias, f.get("name", ""), f.get("sub", ""), basis, f.get("hanja", ""), f.get("within", ""),
-                              f.get("type", ""), f.get("broader", ""), f.get("period", ""), f.get("period_basis", ""))
+                              f.get("type", ""), f.get("broader", ""), f.get("period", ""), f.get("period_basis", ""),
+                              whole=f.get("whole", ""), order=order)
     except NODES.NodeError as e:
         return h._send(400, view_node_new({}, str(e), f))
     job = h._queue_rebuild(s)
@@ -1245,30 +1247,56 @@ def node_extra(nid: str, n: dict) -> str:
         downs = [k for k, v in cs.items() if nid in NODES.link_targets(v, NODES.BROADER) and NODES.active(v)]
         parts = [x["to"] for x in sorted(NODES.links(c, "dcterms:hasPart"), key=lambda x: x.get("order") or 99)]
         wholes = [k for k, v in cs.items() if nid in NODES.link_targets(v, "dcterms:hasPart")]
+        before = NODES.link_targets(c, NODES.NEXT)
+        after = [k for k, v in cs.items() if nid in NODES.link_targets(v, NODES.NEXT) and NODES.active(v)]
         b.append("<h2>의례 나무</h2><div class='kv'>"
                  f"<div>상위 유형</div><div>{' · '.join(nlink(x) for x in ups) or '없음'}</div>"
                  f"<div>하위 유형</div><div>{' · '.join(nlink(x) for x in downs) or '없음'}</div>"
                  f"<div>구성 절차</div><div>{' → '.join(nlink(x) for x in parts) or '없음'}</div>"
-                 f"<div>이것을 절차로 가진 의례</div><div>{' · '.join(nlink(x) for x in wholes) or '없음'}</div></div>")
+                 f"<div>이것을 절차로 가진 의례</div><div>{' · '.join(nlink(x) for x in wholes) or '없음'}</div>"
+                 + (f"<div>앞 절차</div><div>{' · '.join(nlink(x) for x in before)}</div>" if before else "")
+                 + (f"<div>다음 절차</div><div>{' · '.join(nlink(x) for x in after)}</div>" if after else "")
+                 + "</div>")
+    if sub in NODES.EVENT_SUBS or sub in NODES.RECORD_SUBS:
+        # 세 층(의례 유형 · 실제 있었던 일 · 기록, v0.10.2): 일에는 유형과 그 일을 기록한 것, 기록에는 기록한 일
+        rows = []
+        if sub in NODES.EVENT_SUBS:
+            tys = NODES.link_targets(c, "dcterms:type")
+            recs = [k for k, v in cs.items() if nid in NODES.link_targets(v, NODES.DOCUMENTS) and NODES.active(v)]
+            rows.append(f"<div>의례 유형</div><div>{' · '.join(nlink(x) for x in tys) or '없음'}</div>")
+            rows.append(f"<div>기록</div><div>{' · '.join(nlink(x) for x in recs) or '없음'}</div>")
+            if sub == "행사":
+                rows.append(f"<div>열린 곳</div><div>{' · '.join(nlink(x) for x in NODES.link_targets(c, NODES.HELD_AT)) or '없음'}</div>")
+        else:
+            rows.append(f"<div>기록한 일</div><div>{' · '.join(nlink(x) for x in NODES.link_targets(c, NODES.DOCUMENTS)) or '없음'}</div>")
+        b.append("<h2>세 층</h2><div class='kv'>" + "".join(rows) + "</div>")
     if not A.is_media(sub) and sub not in ("모범 예시",):
-        b.append("<h2>사용 시기</h2><p>" + (E(c.get("period", "")) or "<span class='muted'>적지 않음</span>")
+        # 같은 칸(period)을 일 · 기록에서는 때 · 만든 때로 부른다(v0.10.2)
+        when = "때" if sub in NODES.EVENT_SUBS else "만든 때" if sub in NODES.RECORD_SUBS else "사용 시기"
+        hint = "근거" if when != "사용 시기" else "근거(문헌 기록인지 현존 유물인지도 함께)"
+        b.append(f"<h2>{when}</h2><p>" + (E(c.get("period", "")) or "<span class='muted'>적지 않음</span>")
                  + (f" <span class='small muted'>근거: {E(c.get('period_basis', ''))}</span>" if c.get("period_basis") else "") + "</p>")
         if admin():
             b.append(f"<form method='post' action='{A.U(f'/id/{nid}/period')}' class='rowform'>{A.csrf_field()}"
-                     f"<div><label>사용 시기(1636 · 1721-1724, 비우면 지움)</label><input name='period' value='{E(c.get('period', ''))}'></div>"
-                     f"<div style='grid-column:span 2'><label>근거(문헌 기록인지 현존 유물인지도 함께)</label><input name='basis' value='{E(c.get('period_basis', ''))}'></div>"
+                     f"<div><label>{when}(1636 · 1721-1724, 비우면 지움)</label><input name='period' value='{E(c.get('period', ''))}'></div>"
+                     f"<div style='grid-column:span 2'><label>{hint}</label><input name='basis' value='{E(c.get('period_basis', ''))}'></div>"
                      "<div><button type='submit' class='btn ghost'>저장</button></div></form>")
-    if admin() and (sub in NODES.PLACE_SUBS or sub == NODES.RITUAL):
+    links_here = NODES.PLACE_SUBS + [NODES.RITUAL] + NODES.EVENT_SUBS + NODES.RECORD_SUBS
+    if admin() and sub in links_here:
         rels = ([NODES.WITHIN, "dcterms:type"] if sub in NODES.PLACE_LEVELS else
-                ([NODES.BROADER, "dcterms:hasPart"] if sub == NODES.RITUAL else []))
+                [NODES.BROADER, "dcterms:hasPart", NODES.NEXT] if sub == NODES.RITUAL else
+                ["dcterms:type"] + ([NODES.HELD_AT] if sub == "행사" else []) if sub in NODES.EVENT_SUBS else
+                [NODES.DOCUMENTS] if sub in NODES.RECORD_SUBS else [])
         rank = NODES.LEVEL_RANK.get(sub, -1)
         if sub in NODES.PLACE_LEVELS and rank == 0:
             rels = [r for r in rels if r != NODES.WITHIN]   # 지역은 맨 위라 안에 있을 곳이 없다
         if rels:
             # v0.8.2: 서버가 받는 곳만 보인다. 안에 있음은 한 단계 위의 곳, 자기 자신과 자기 아래는 빼고
-            subs_for = {NODES.WITHIN: NODES.PLACE_LEVELS[rank - 1:rank] if rank > 0 else [], "dcterms:type": [NODES.PLACE_TYPE],
-                        NODES.BROADER: [NODES.RITUAL], "dcterms:hasPart": [NODES.RITUAL]}
-            below = {r: {nid} | (set(NODES.descendants(nid, r, cs)) if r != "dcterms:hasPart" else set())
+            subs_for = {NODES.WITHIN: NODES.PLACE_LEVELS[rank - 1:rank] if rank > 0 else [],
+                        "dcterms:type": [NODES.RITUAL] if sub in NODES.EVENT_SUBS else [NODES.PLACE_TYPE],
+                        NODES.BROADER: [NODES.RITUAL], "dcterms:hasPart": [NODES.RITUAL], NODES.NEXT: [NODES.RITUAL],
+                        NODES.DOCUMENTS: ["사건", NODES.RITUAL] if sub == "문헌" else ["사건"], NODES.HELD_AT: NODES.PLACE_LEVELS}
+            below = {r: {nid} | (set(NODES.descendants(nid, r, cs)) if r in (NODES.WITHIN, NODES.BROADER) else set())
                      for r in rels if r != "dcterms:type"}
             cur = "".join(f"<li>{E(NODES.LINK_RELS[x['rel']])} {nlink(x['to'])} <span class='small muted'>{E(x.get('검증', ''))} · {E(x.get('by', ''))}</span> "
                           f"<form method='post' action='{A.U(f'/id/{nid}/link')}' class='inline'>{A.csrf_field()}"
@@ -1280,7 +1308,8 @@ def node_extra(nid: str, n: dict) -> str:
                             f"<select name='to'>{options(subs_for[r], '', '고르기…', exclude=below.get(r, frozenset()))}</select></div>"
                             + ("<div><label>차례</label><input name='order' size=3></div>" if r == "dcterms:hasPart" else "")
                             + "<div><button type='submit' class='btn ghost'>잇기</button></div></form>" for r in rels)
-            b.append(f"<details class='fold'><summary>나무 고치기(관리자)</summary><ul class='tight'>{cur}</ul>{forms}"
+            what = "나무 고치기" if sub in NODES.PLACE_SUBS or sub == NODES.RITUAL else "잇기 고치기"
+            b.append(f"<details class='fold'><summary>{what}(관리자)</summary><ul class='tight'>{cur}</ul>{forms}"
                      "<p class='small muted'>사람이 고친 관계는 검증이 ‘인간 확인’이 됩니다. LLM 초안이 맞으면 떼었다가 다시 이어 ‘인간 확인’으로 바꿀 수 있습니다.</p></details>")
     return "".join(b)
 
@@ -1307,7 +1336,8 @@ def post_node_link(h, nid: str, f: dict, s):
     except NODES.NodeError as e:
         return h._send(400, A.view_message("저장하지 않음", str(e), f"/id/{nid}"))
     job = h._queue_rebuild(s)
-    A._req.app.changes.add(s.alias, "나무 고침", "", f"{nid} {f.get('rel')} {f.get('to')}" + (" 뗌" if f.get("remove") == "1" else ""),
+    tree = (cons().get(nid) or {}).get("subclass") in NODES.PLACE_SUBS + [NODES.RITUAL]
+    A._req.app.changes.add(s.alias, "나무 고침" if tree else "잇기 고침", "", f"{nid} {f.get('rel')} {f.get('to')}" + (" 뗌" if f.get("remove") == "1" else ""),
                            before=b4, after=af, job=job)
     s.flash = ("고쳤습니다. 그래프를 다시 만듭니다.", None)
     return h._redirect(f"/id/{nid}")

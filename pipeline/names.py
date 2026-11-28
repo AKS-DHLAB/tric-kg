@@ -24,7 +24,7 @@ _OLD_NOTE = (("사람이 근거를 가리켜 정식으로 올림", "사람이 �
              ("사람이 사전 항목을 찾아 붙여 정식으로 올림", "사람이 사전 항목을 붙여 정식 노드로 올림"),
              ("사전 항목을 찾아 붙여 정식으로", "사전 항목을 붙여 정식 노드로"))
 
-# 바뀐 기록 갈래(server/changes.py에 저장된 what)
+# 바뀐 기록 갈래(server/changes.py에 저장된 what). v0.10.2부터 사료 기준 갈래는 새 이름으로 쓴다
 _CHANGE = {"재현 이음": "사료 기준에 이음", "재현 뗌": "사료 기준에서 뗌", "제안 정식으로": "제안을 정식 노드로"}
 
 
@@ -43,11 +43,22 @@ def job_title(t: str) -> str:
     return t
 
 
+# 옛 이름 '모범 예시'가 든 비고 · 출처 글(사료 기준 노드 "모범 예시 M1-01", 그 사료로 정식이 된 노드 "모범 예시 M1-01의 사료 2").
+# 하위 클래스 키 · 출처 db 값 '모범 예시'는 저장 값이라 그대로 둔다(B-0042, D-0023)
+_OLD_EXEMPLAR = re.compile(r"모범 예시(?= M\d-\d{2})")
+
+
 def note(t: str) -> str:
     t = t or ""
     for a, b in _OLD_NOTE:
         t = t.replace(a, b)
-    return t
+    return _OLD_EXEMPLAR.sub("사료 기준", t)
+
+
+def source_label(t: str) -> str:
+    """출처 표지(db_label)의 화면 이름: 사료 기준의 사료는 v0.10.2 앞에 '모범 예시 M1-01의 사료 2'로 적었다."""
+    t = t or ""
+    return "사료 기준" if t == "모범 예시" else _OLD_EXEMPLAR.sub("사료 기준", t)
 
 
 def change_what(w: str) -> str:

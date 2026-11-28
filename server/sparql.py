@@ -188,7 +188,8 @@ def _run(query: str, c: dict, timeout: float) -> dict:
 GROUPS = [("exemplar", "사료 기준으로 그릴 때"), ("draw", "장면을 그릴 때"), ("check", "고증을 확인할 때"), ("graph", "그래프 살펴보기")]
 REL_LABEL = {"depicts": "묘사 depicts", "wears": "입음 wears", "participatesIn": "참여 participatesIn",
              "isNextInSequenceTo": "다음 차례 isNextInSequenceTo", "goesWith": "함께 놓임 goesWith", "hasPart": "부분 hasPart",
-             "reenacts": "재현 reenacts", "isLocatedIn": "안에 있음 isLocatedIn", "happenedAt": "일어난 곳 happenedAt", "type": "유형 type"}
+             "reenacts": "재현 reenacts", "isLocatedIn": "안에 있음 isLocatedIn", "happenedAt": "일어난 곳 happenedAt", "type": "유형 type",
+             "isKindOf": "상위 유형 isKindOf", "documents": "기록 documents", "isHeldAt": "열린 곳 isHeldAt"}
 
 QUESTIONS = [
     {"id": "exemplar-draw", "group": "exemplar", "title": "이 사료 기준을 그리려면", "slot": "사료 기준", "sample": "",
@@ -197,6 +198,7 @@ QUESTIONS = [
      "note": "사료가 말하는 일의 유형, 장소, 사람을 확신도와 함께 보이고, 이어진 재현 장면에서 일치로 판정된 요소(참고할 것)와 "
              "없어야 함이나 차이로 판정된 요소(쓰면 안 되는 것)를 한 표에 모읍니다.",
      "query": """# 사료 기준 -> 사료가 말하는 것 + 이어진 재현(tric:reenacts)의 판정
+# 사료 기준 노드의 tric:subclass 값은 옛 이름 "모범 예시"(이름표 tric:subclassName은 "사료 기준")
 SELECT ?what ?value ?conf ?scene ?judge (SAMPLE(?f) AS ?frame) WHERE {
   ?ex rdfs:label "{{T}}"@ko ; tric:subclass "모범 예시" .
   {
@@ -227,7 +229,8 @@ ORDER BY ?what ?value"""},
      "ask": "{t}(그 안의 전각 포함)에서 있었던 일(사료 기준)과 그 재현 장면은?", "rels": ["isLocatedIn", "happenedAt", "reenacts"], "extra": ["확신도"],
      "note": "장소 계층(ekc:isLocatedIn)을 따라 아래로 내려가며 그 안에서 있었던 사료 기준을 찾고, 이어진 재현 장면을 붙입니다. "
              "확신도가 추정인 장소 후보도 함께 나옵니다.",
-     "query": """SELECT ?place ?conf ?exemplar ?scene WHERE {
+     "query": """# 사료 기준 노드의 tric:subclass 값은 옛 이름 "모범 예시"(이름표 tric:subclassName은 "사료 기준")
+SELECT ?place ?conf ?exemplar ?scene WHERE {
   ?top rdfs:label "{{T}}"@ko .
   ?p ekc:isLocatedIn* ?top .
   ?ex edm:happenedAt ?p ; tric:subclass "모범 예시" ; rdfs:label ?exemplar .
@@ -262,6 +265,79 @@ ORDER BY ?work ?scene ?judge"""},
   FILTER (?s1 < ?u0 || ?s0 > ?u1)
 }
 ORDER BY ?scene ?item"""},
+    {"id": "three-layers", "group": "draw", "title": "이 의례 유형으로 장면을 만들려면(세 층)", "slot": "의례 유형", "sample": "납비의",
+     "ask": "{t}의 절차, 그 유형의 실제 있었던 일, 그 일의 기록과 재현 장면은?",
+     "rels": ["isKindOf", "hasPart", "isNextInSequenceTo", "type", "documents", "reenacts", "depicts"], "extra": [],
+     "note": "고른 의례 유형(하위 유형 포함)을 세 층으로 모읍니다. 1 의례 유형은 구성 절차와 그 차례 · 앞 절차, 절차 안의 세부 절차, 2 실제 있었던 일은 유형이 이것인 사건 · 행사 · 사료 기준, "
+             "3 기록은 그 일을 기록한 의궤 · 회화 · 문헌입니다. 재현 장면 칸은 그 절차나 일을 보여 주거나 재현한 장면이고, 없으면 ‘없음’입니다. "
+             "실제 있었던 일이나 기록이 그래프에 하나도 없으면 그 층에 ‘없음’ 한 줄이 나옵니다.",
+     "query": """# 의례 유형 하나의 세 층: 1 의례 유형(하위 유형 · 구성 절차) · 2 실제 있었던 일 · 3 기록, 그리고 재현 장면
+# 사료 기준 노드의 tric:subclass 값은 옛 이름 "모범 예시"(이름표 tric:subclassName은 "사료 기준")
+SELECT ?layer ?order ?kind ?name ?detail (GROUP_CONCAT(DISTINCT ?sl; SEPARATOR=" · ") AS ?reenacted) WHERE {
+  ?t (rdfs:label|skos:altLabel) "{{T}}"@ko ; tric:subclass "개념(의례)" .   # 다른 이름(왕실 혼례)으로도
+  {
+    # 1 의례 유형: 고른 유형 · 하위 유형(ekc:isKindOf) · 구성 절차(dcterms:hasPart)와 그 앞 절차 · 절차 안의 세부 절차
+    # ?seq: 차례를 셀 노드(세부 절차는 그것을 품은 절차의 차례를 따른다)
+    { ?i ekc:isKindOf* ?t . BIND (IF(?i = ?t, "고른 유형", "하위 유형") AS ?kind) BIND (?i AS ?seq) }
+    UNION { ?x ekc:isKindOf* ?t . ?x dcterms:hasPart ?i . BIND ("구성 절차" AS ?kind) BIND (?i AS ?seq) }
+    UNION { ?x ekc:isKindOf* ?t . ?x dcterms:hasPart ?seq . ?seq dcterms:hasPart+ ?i . BIND ("세부 절차" AS ?kind) }
+    ?i rdfs:label ?name .
+    OPTIONAL { ?i edm:isNextInSequenceTo ?prev . ?prev rdfs:label ?pl }
+    OPTIONAL { ?seq rdfs:label ?seql . FILTER (?seq != ?i) }
+    OPTIONAL { SELECT ?seq (COUNT(DISTINCT ?p0) AS ?before) WHERE { ?seq edm:isNextInSequenceTo+ ?p0 } GROUP BY ?seq }
+    BIND (IF(BOUND(?seql), CONCAT(?seql, "의 한 대목"), IF(BOUND(?pl), CONCAT("앞 절차: ", ?pl), "")) AS ?detail)
+    OPTIONAL { ?s0 ekc:depicts ?i ; a tric:Scene ; rdfs:label ?s0l }
+    BIND (COALESCE(?s0l, "없음") AS ?sl)
+    BIND ("1 의례 유형" AS ?layer)
+    # 차례: 앞 절차 사슬(edm:isNextInSequenceTo)에 든 절차만, 앞에 있는 절차 수 + 1
+    BIND (IF(EXISTS { ?seq edm:isNextInSequenceTo ?q1 } || EXISTS { ?q2 edm:isNextInSequenceTo ?seq }, COALESCE(?before, 0) + 1, ?none) AS ?order)
+  } UNION {
+    # 2 실제 있었던 일: 유형이 이것(또는 하위 유형)인 사건 · 행사 · 사료 기준, 그 사료 기준을 묶은 사건
+    ?x ekc:isKindOf* ?t .
+    { ?i dcterms:type ?x ; tric:subclass ?k . FILTER (?k IN ("사건", "행사", "모범 예시")) }
+    UNION { ?i dcterms:hasPart ?ex0 ; tric:subclass "사건" . ?ex0 dcterms:type ?x ; tric:subclass "모범 예시" }
+    ?i rdfs:label ?name ; tric:subclassName ?kind .
+    OPTIONAL { ?i tric:period ?per }
+    OPTIONAL { ?i ekc:isHeldAt ?hp . ?hp rdfs:label ?hpl }
+    OPTIONAL { ?i tric:approval ?apv }
+    BIND (SUBSTR(CONCAT(IF(BOUND(?per), CONCAT(" · 때 ", ?per), ""), IF(BOUND(?hpl), CONCAT(" · 열린 곳 ", ?hpl), ""),
+                        IF(BOUND(?apv), CONCAT(" · ", ?apv), "")), 4) AS ?detail)
+    OPTIONAL {
+      { ?s1 tric:reenacts ?i } UNION { ?s1 ekc:depicts ?i } UNION { ?w1 ekc:documents ?i ; dcterms:hasPart ?s1 }
+      ?s1 a tric:Scene ; rdfs:label ?s1l
+    }
+    BIND (COALESCE(?s1l, "없음") AS ?sl)
+    BIND ("2 실제 있었던 일" AS ?layer)
+  } UNION {
+    # 3 기록: 그 일을 기록한 의궤 · 회화 · 문헌(ekc:documents), 유형을 정한 의례서
+    ?x ekc:isKindOf* ?t .
+    ?r ekc:documents ?e ; tric:subclass ?rk ; tric:subclassName ?kind ; rdfs:label ?name .
+    FILTER (?rk IN ("의궤", "회화", "문헌"))
+    FILTER (?e = ?x || EXISTS { ?e dcterms:type ?x } || EXISTS { ?e dcterms:hasPart ?ex1 . ?ex1 dcterms:type ?x })
+    ?e rdfs:label ?el .
+    BIND (CONCAT("기록한 일: ", ?el) AS ?detail)
+    BIND ("" AS ?sl)
+    BIND ("3 기록" AS ?layer)
+  } UNION {
+    # 2 층이 비었으면 '없음' 한 줄
+    { SELECT (COUNT(?e2) AS ?n2) WHERE {
+        ?t2 (rdfs:label|skos:altLabel) "{{T}}"@ko ; tric:subclass "개념(의례)" . ?x2 ekc:isKindOf* ?t2 .
+        { ?e2 dcterms:type ?x2 ; tric:subclass ?k2 . FILTER (?k2 IN ("사건", "행사", "모범 예시")) }
+        UNION { ?e2 dcterms:hasPart ?ex2 . ?ex2 dcterms:type ?x2 ; tric:subclass "모범 예시" } } }
+    FILTER (?n2 = 0)
+    BIND ("2 실제 있었던 일" AS ?layer) BIND ("없음" AS ?name) BIND ("" AS ?kind) BIND ("" AS ?detail) BIND ("" AS ?sl)
+  } UNION {
+    # 3 층이 비었으면 '없음' 한 줄
+    { SELECT (COUNT(?r3) AS ?n3) WHERE {
+        ?t3 (rdfs:label|skos:altLabel) "{{T}}"@ko ; tric:subclass "개념(의례)" . ?x3 ekc:isKindOf* ?t3 .
+        ?r3 ekc:documents ?e3 ; tric:subclass ?rk3 . FILTER (?rk3 IN ("의궤", "회화", "문헌"))
+        FILTER (?e3 = ?x3 || EXISTS { ?e3 dcterms:type ?x3 } || EXISTS { ?e3 dcterms:hasPart ?ex3 . ?ex3 dcterms:type ?x3 }) } }
+    FILTER (?n3 = 0)
+    BIND ("3 기록" AS ?layer) BIND ("없음" AS ?name) BIND ("" AS ?kind) BIND ("" AS ?detail) BIND ("" AS ?sl)
+  }
+}
+GROUP BY ?layer ?order ?kind ?name ?detail
+ORDER BY ?layer ?order ?kind ?name"""},
     {"id": "ritual-wear", "group": "draw", "title": "이 의례에서 누가 무엇을 입나, 그 근거는", "slot": "의례", "sample": "교배례",
      "ask": "{t} 장면에 나온 신분들이 입고 쓰는 것과 그 근거 레코드는?", "rels": ["depicts", "depicts"], "extra": ["입은 신분", "색"],
      "note": "의례 ← 묘사 ← 씬 → 묘사 → 복식 · 물품 → 입은 신분 → 근거 레코드로 관계를 여러 번 건너는 물음입니다.",

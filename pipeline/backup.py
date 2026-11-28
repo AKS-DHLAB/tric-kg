@@ -194,10 +194,25 @@ def _rm(p: Path) -> None:
         p.unlink()
 
 
+CLEAR_PARTS = ("표준입력", "올린입력", "data", "보관/지운-자료")
+
+
+def _guard(root: Path) -> None:
+    """비울 자리가 이 자리 밖을 가리키는 링크면 아무것도 지우지 않고 멈춘다(v0.11.0). 모래상자에서 표준입력을 원본 저장소로
+    링크해 두었다가 전체 초기화가 원본을 비운 일이 있었다(11-28, 백업에서 되살림)."""
+    r = root.resolve()
+    for part in CLEAR_PARTS + ("out",):
+        p = root / part
+        if p.is_symlink() or (p.exists() and not p.resolve().is_relative_to(r)):
+            raise BackupError(f"‘{part}’ 폴더가 이 자리 밖을 가리키는 링크라 비우지 않았습니다(원본을 지우지 않게). "
+                              "링크를 걷고 사본을 두세요.", 409)
+
+
 def clear(root: Path | None = None, var: Path | None = None) -> None:
     """웹의 자료를 비운다(KEEP은 남긴다). 부르는 쪽이 먼저 백업한다."""
     root, var = _roots(root, var)
-    for part in ("표준입력", "올린입력", "data", "보관/지운-자료"):
+    _guard(root)
+    for part in CLEAR_PARTS:
         base = root / part
         for x in list(base.iterdir()) if base.exists() else []:
             _rm(x)
