@@ -451,6 +451,7 @@ details.fold>summary{cursor:pointer;font-weight:600;padding:2px 0}
 details.fold.sub{margin:8px 0 10px;background:#fbfaf7}details.fold.sub>summary{font-weight:500;font-size:14px}
 details.fold.sub>summary .badge{font-weight:400;margin-left:6px}details.fold.sub[open]{background:var(--card)}details.fold h3:first-of-type{margin-top:10px}
 .pagefoot{max-width:1240px;margin:0 auto;padding:0 20px 28px;color:var(--muted);font-size:12px}
+.pagefoot a{color:inherit}
 .fbbox textarea{min-height:70px;font:inherit;font-size:14px}
 ul.todo{list-style:none;padding:0;margin:8px 0}ul.todo li{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);
  border-radius:4px;padding:7px 12px;margin:6px 0}ul.todo li.calm{border-left-color:#a8cfae}
@@ -512,7 +513,7 @@ HEAD_SAFE = ('<meta name="referrer" content="no-referrer">'
              "<script>if(top!==self){try{top.location=self.location.href}catch(e){document.documentElement.style.display='none'}}</script>")
 
 
-VERSION = "0.12.2"
+VERSION = "0.12.3"
 # 쪽(v0.8.0, D-0011 · D-0012): 홈의 카드 넷이 차례로 등록 → 장면 작업 → 검수 → 결과. 쪽마다 주소 앞머리(/reg · /work · /qa · /kg).
 # 화면마다 주인 쪽이 있고(owner), 쪽 안에서는 다른 쪽 주인 화면으로 가는 링크가 없다(page()가 글로 바꾼다). 옆 쪽으로는 홈을 거쳐 간다.
 SIDES = {"reg": "등록", "work": "장면 작업", "qa": "검수", "kg": "결과"}
@@ -529,7 +530,8 @@ TABS = {
 ADMIN_TABS = [("/status", "요약"), ("/jobs", "작업"), ("/cost", "비용"), ("/changes", "바뀐 기록"), ("/checks", "점검"),
               ("/data", "데이터"), ("/inputs/all", "모두(표)"), ("/feedback", "건의 목록")]
 HELP_TABS = [("/help", "사용법"), ("/help/steps", "세부 절차"), ("/help/terms", "용어"), ("/help/video", "따라 하기 영상"),
-             ("/help/gojong", "고종 즉위 따라 하기"), ("/help/wedding", "왕실 혼례 따라 하기")]   # v0.12.1: 따라 하기 영상(D-0030)
+             ("/help/gojong", "고종 즉위 따라 하기"), ("/help/wedding", "왕실 혼례 따라 하기"),
+             ("/help/history", "판 기록")]   # v0.12.1: 따라 하기 영상(D-0030) · v0.12.3: 판 기록(D-0032)
 # 쪽 안의 탭 가운데 어느 것이 켜지나: 탭 주소의 가장 긴 앞이 맞는 것, 아니면 아래의 갈음
 _TAB_ALIAS = {
     "reg": {"/graph/places": "/nodes/new", "/graph/rituals": "/nodes/new", "/nodes/": "/nodes/new", "/upload": "/scout",
@@ -721,7 +723,9 @@ def page(title: str, body: str) -> bytes:
     nav = (f'<header>{links}'
            f'<form class="q" method="get" action="{U("/search")}"><input name="q" placeholder="노드 · 덤프 찾기" aria-label="검색">'
            f'<button type="submit">찾기</button></form>{who}</header>{tabs}')
-    foot = f"<div class='pagefoot'>TRIC 지식그래프 v{VERSION} · 시연용 · 판정은 사람이 합니다{site_note()}</div>"
+    # 맨 아래의 판 번호는 안내 > 판 기록으로(v0.12.3, D-0032)
+    foot = (f"<div class='pagefoot'>TRIC 지식그래프 <a href='{U('/help/history')}' title='판 기록'>v{VERSION}</a>"
+            f" · 시연용 · 판정은 사람이 합니다{site_note()}</div>")
     main = strip_cross(flash + body, side)
     return (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" '
             f'content="width=device-width,initial-scale=1"><title>{E(title)}</title>{head}{HEAD_SAFE}<style>{CSS}</style></head>'
@@ -4602,7 +4606,8 @@ def view_download() -> bytes:
 
 HELP_DOCS = {"/help": ("사용법", "사용법.md"), "/help/steps": ("세부 절차", "세부절차.md"), "/help/terms": ("용어", "용어.md"),
              "/help/gojong": ("고종 즉위 따라 하기", "고종즉위따라하기.md"),   # v0.12.0: 빈 웹에서 AKS 자료만으로 장면 하나를(D-0027). 세종 따라 하기(v0.7.0)를 갈음
-             "/help/wedding": ("왕실 혼례 따라 하기", "혼례따라하기.md")}   # v0.10.4: 빈 웹에서 세 층과 재현 장면을(D-0024)
+             "/help/wedding": ("왕실 혼례 따라 하기", "혼례따라하기.md"),   # v0.10.4: 빈 웹에서 세 층과 재현 장면을(D-0024)
+             "/help/history": ("판 기록", "판기록.md")}   # v0.12.3: 날짜별로 웹 · 스키마 · 일하는 법이 바뀐 것(D-0032). 새 판마다 맨 위에 한 줄
 
 
 def help_values() -> dict[str, str]:
@@ -4715,6 +4720,14 @@ _WALK_FILE_RE = re.compile(r"[a-z0-9][a-z0-9-]*\.(mp4|jpg|webp)")
 _WALK_ZIP_RE = re.compile(r"tric-walkthrough-([a-z0-9][a-z0-9-]*)\.zip")
 
 
+def _ver(v) -> tuple[int, ...]:
+    """'0.12.0' · 'v0.12.0' → (0, 12, 0). 읽지 못하면 빈 것(어느 판보다 앞)."""
+    try:
+        return tuple(int(x) for x in str(v).strip().lstrip("v").split("."))
+    except ValueError:
+        return ()
+
+
 def walkthroughs() -> list[dict]:
     try:
         got = json.loads((WALK_DIR / "목록.json").read_text(encoding="utf-8"))
@@ -4760,13 +4773,30 @@ def view_walkthrough() -> bytes:
                      "이 브라우저는 영상을 재생하지 못합니다.</video>")
         else:
             b.append("<p class='note'>영상 파일이 없습니다.</p>")
-        meta = " · ".join(E(str(x)) for x in (w.get("length"), w.get("made")) if x)
+        ver, fver = str(w.get("version") or ""), str(w.get("files_version") or "")
+        meta = " · ".join(E(str(x)) for x in (w.get("length"), None if ver else w.get("made")) if x)
         if meta:
             b.append(f"<p class='small muted'>{meta}</p>")
+        if ver:  # 찍은 판 · 자료를 맞춘 판 · 지금 판(v0.12.3, D-0032)
+            made = f"({E(str(w['made']))})" if w.get("made") else ""
+            row = [f"영상을 찍은 판: <b>웹 v{E(ver)}</b>{made}"]
+            if fver and fver != ver:
+                row.append(f"따라 하기 자료를 맞춘 판: <b>v{E(fver)}</b>")
+            row.append(f"지금 이 웹: <b>v{VERSION}</b>")
+            b.append("<p>" + " · ".join(row) + "</p>")
         if w.get("lead"):
             b.append(f"<p>{E(w['lead'])}</p>")
         if w.get("notes"):
             b.append("<ul>" + "".join(f"<li>{E(str(x))}</li>" for x in w["notes"]) + "</ul>")
+        if ver and _ver(ver) < _ver(VERSION):
+            later = [c for c in (w.get("changes") or []) if isinstance(c, dict) and c.get("text")
+                     and _ver(ver) < _ver(c.get("version", "")) <= _ver(VERSION)]
+            b.append("<h3>찍은 뒤 달라진 것</h3>"
+                     + ("<ul>" + "".join(f"<li><b>v{E(str(c['version']))}</b> {E(str(c['text']))}</li>" for c in later) + "</ul>"
+                        if later else "<p>따라 하는 데 달라진 것은 없습니다.</p>")
+                     + f"<p class='small'>판마다 바뀐 것은 모두 <a href='{U('/help/history')}'>판 기록</a>에 있습니다.</p>")
+        elif ver:
+            b.append("<p class='small muted'>지금 웹과 같은 판에서 찍었습니다.</p>")
         if w.get("guide") in HELP_DOCS and w["guide"] not in help_hidden():
             b.append(f"<p>글로 보기: <a href='{U(w['guide'])}'>{E(w.get('guide_title') or HELP_DOCS[w['guide']][0])}</a>"
                      "(차례 · 판단할 곳 · 리허설에서 나온 것)</p>")
