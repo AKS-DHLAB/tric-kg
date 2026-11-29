@@ -512,7 +512,7 @@ HEAD_SAFE = ('<meta name="referrer" content="no-referrer">'
              "<script>if(top!==self){try{top.location=self.location.href}catch(e){document.documentElement.style.display='none'}}</script>")
 
 
-VERSION = "0.12.1"
+VERSION = "0.12.2"
 # 쪽(v0.8.0, D-0011 · D-0012): 홈의 카드 넷이 차례로 등록 → 장면 작업 → 검수 → 결과. 쪽마다 주소 앞머리(/reg · /work · /qa · /kg).
 # 화면마다 주인 쪽이 있고(owner), 쪽 안에서는 다른 쪽 주인 화면으로 가는 링크가 없다(page()가 글로 바꾼다). 옆 쪽으로는 홈을 거쳐 간다.
 SIDES = {"reg": "등록", "work": "장면 작업", "qa": "검수", "kg": "결과"}
@@ -1650,8 +1650,10 @@ JUDGE_HELP = {
              ("없어야 함", "LLM은 맞게 봤지만 이 장면의 시기, 장소, 상황에 맞지 않습니다. 어느 사료나 규범, 시기에 어긋나는지 적어 주세요."),
              ("근거 없음", "이 요소는 맞는데 비교할 근거를 찾지 못했습니다."),
              ("요소가 틀림", "화면의 것은 이 요소가 아닙니다(LLM이 잘못 알아봄). 무엇으로 보이는지 적거나 아래에서 맞는 노드로 바꾸세요.")],
-    "정체 확인": [("일치", "화면의 대상이 바로 이 인물(단체, 사건)입니다."),
+    "정체 확인": [("일치", "화면의 대상이 바로 이 인물(단체, 사건, 곳)입니다."),
                   ("차이", "다른 대상입니다. 누구(무엇)인지 적어 주세요."),
+                  ("없어야 함", "대상은 맞지만 이 장면의 시기, 장소, 상황에 맞지 않습니다(예: 장면의 해에 아직 없던 건물). "
+                                "어느 사료나 규범, 시기에 어긋나는지 적어 주세요."),
                   ("근거 없음", "이 대상인지 가릴 근거를 찾지 못했습니다.")],
 }
 MEMO_HINT = {"차이": "무엇이 다른지", "없어야 함": "어느 사료, 규범, 시기에 어긋나는지", "요소가 틀림": "화면의 것이 무엇으로 보이는지"}
@@ -1877,7 +1879,7 @@ def judge_panel(iid: str, k: int, e: dict, t: dict, kind: str, c: dict, items: l
             f"{after} 누가 판정했는지 남고, 언제든 고칠 수 있습니다.</span></h2>"
             f"{now_txt}<div class='jbtns'>{''.join(btns)}</div>"
             f"<details class='memo' id='memo'><summary>메모 적기({E(hint)}"
-            + (", 없어야 함, 요소가 틀림" if kind == "판정" else "") + "에는 꼭 적어 주세요)</summary>"
+            + (", 없어야 함, 요소가 틀림" if kind == "판정" else ", 없어야 함") + "에는 꼭 적어 주세요)</summary>"
             f"<textarea name='memo' maxlength='{reviews.MEMO_MAX}' placeholder='이 판정에 붙는 메모. 근거가 경향만 말하면(예: 많이 입었다) "
             "차이로 적되 오류라고 단정하지 마세요'></textarea><div id='memo-go'></div></details></form>")
 
@@ -2002,7 +2004,7 @@ def view_item(iid: str, k: int) -> bytes | None:
             obs.append(f"<p class='small'><span class='muted'>LLM의 메모:</span> {E(x['note'])}</p>")
     obs.append("</div>")
     right = ("<div><h2>비교할 것</h2>" + "".join(obs) + (XUI.item_exemplar_pane(iid, e, t) if kind else "")
-             + XUI.period_line(iid, e, t) + evidence_pane(e, t, ev, bool(kind)) + "</div>")
+             + XUI.period_line(iid, e) + evidence_pane(e, t, ev, bool(kind)) + "</div>")
     b.append("<div class='cmp'>" + "".join(left) + right + "</div>")
     if kind:
         b.append(judge_panel(iid, k, e, t, kind, c, items))
@@ -2859,6 +2861,12 @@ def cost_text(est: dict) -> str:
     return f"LLM {est['calls_min']}~{est['calls_max']}회 · {est['usd_min']:.2f}~{est['usd_max']:.2f}달러"
 
 
+def unit_text(est: dict, k: str) -> str:
+    """어림 상자의 회당 값 한 단계. v0.12.2부터 평균 ~ 가장 비쌌던 호출(작업에 남은 그 전 어림은 평균만)."""
+    lo, hi = est["unit_usd"][k], (est.get("unit_high_usd") or {}).get(k)
+    return f"{E(NM.stage(k))} {lo:.3f}" + (f"~{hi:.3f}" if hi is not None and hi != lo else "")
+
+
 def estimate_box(est: dict) -> str:
     rows = "".join(f"<tr><td>{E(x['input'])}</td><td>{x['calls_min']}~{x['calls_max']}회</td>"
                    f"<td>{x['usd_min']:.2f}~{x['usd_max']:.2f}달러</td>"
@@ -2867,8 +2875,9 @@ def estimate_box(est: dict) -> str:
     warn = f"<p class='err'>분석하지 않습니다: {E(est['why'])}</p>" if not est["allowed"] else ""
     return (f"<div class='kv'><div>호출 방식 · 모델</div><div>{E(est['route'])} · {E(est['model'])}</div>"
             f"<div>예상 비용</div><div>{E(cost_text(est))}"
-            + ((" <span class='muted small'>(회당: " + " · ".join(f"{E(NM.stage(k))} {v:.3f}" for k, v in est["unit_usd"].items())
-                + ", 지난 기록의 평균)</span>") if est.get("calls_max") else "") + "</div>"
+            + ((" <span class='muted small'>(회당: " + " · ".join(unit_text(est, k) for k in est["unit_usd"])
+                + (", 지난 기록의 평균 ~ 가장 비쌌던 호출)" if est.get("unit_high_usd") else ", 지난 기록의 평균)") + "</span>")
+               if est.get("calls_max") else "") + "</div>"
             f"<div>남은 돈</div><div>{E(est['remaining_text'])}"
             + (f" · 남음 {est['remaining_usd']:.2f}달러" if est["remaining_usd"] is not None else "") + "</div></div>"
             + (f"<table><tr><th>자료</th><th>호출</th><th>예상 비용</th><th>단계</th></tr>{rows}</table>" if len(est["inputs"]) > 1 else "")
@@ -5626,7 +5635,7 @@ class Handler(BaseHTTPRequestHandler):
                                                         f"{' · '.join(reviews.label(kind, v) for v in reviews.values_for(kind))} 가운데 하나입니다.", back))
                 if value in reviews.NEED_MEMO and not memo:
                     return self._send(400, view_message("저장하지 않음", f"{reviews.label(kind, value)} 판정에는 "
-                                                        f"{MEMO_HINT[value] if kind == '판정' else '누구(무엇)인지'} 메모를 꼭 적어 주세요.", back + "#judge"))
+                                                        f"{'누구(무엇)인지' if kind == '정체 확인' and value == '차이' else MEMO_HINT[value]} 메모를 꼭 적어 주세요.", back + "#judge"))
                 key = review_key(iid, e)
                 hist = st.judges.get(key, [])
                 seen = form.get("seen", "")

@@ -429,8 +429,10 @@ def _fetch(url: str) -> dict:
 
 def seed_places(data: dict, by: str = "Claude", fetch=_fetch, dry: bool = False) -> list[str]:
     """공간 씨앗(조사 나의 꼴: types · places)을 등록부에 넣는다. 주소는 열어서 표제어를 확인하고, 관계의 검증은 LLM 초안
-    (에이전트가 조사해 지은 것. 사람이 나무 화면에서 고치면 인간 확인). 있는 노드(existing_id · 같은 이름)는 종류를 옮기고
-    빈 근거만 채운다. 돌려주는 것: 한 일의 줄."""
+    (에이전트가 조사해 지은 것. 사람이 나무 화면에서 고치면 인간 확인). 있는 노드(장소 유형 · 공간 계층에서 이름이나 다른 이름이
+    같은 것)는 종류를 옮기고 빈 근거만 채운다. 돌려주는 것: 한 일의 줄.
+    v0.12.2(B-0048): 씨앗 파일의 existing_id를 걷었다. 노드 id는 그 등록부에서만 뜻이 있어, 전체 초기화 뒤의 빈 등록부에서는
+    같은 id가 다른 노드를 가리켰다."""
     log: list[str] = []
     recs: dict[str, dict] = {}
     for x in (data.get("types") or []) + (data.get("places") or []):
@@ -447,8 +449,7 @@ def seed_places(data: dict, by: str = "Claude", fetch=_fetch, dry: bool = False)
         ids: dict[str, str] = {}
 
         def upsert(x: dict, sub: str) -> str:
-            nid = x.get("existing_id") if x.get("existing_id") in cons else None
-            nid = nid or find_name(cons, PLACE_SUBS, x["name"])
+            nid = find_name(cons, PLACE_SUBS, x["name"])
             rec = recs.get((x.get("aks_url") or "").strip())
             if nid:
                 c = cons[nid]

@@ -62,7 +62,9 @@ SCENE_CUT = 0.3             # ffmpeg 화면 전환 점수의 문턱
 
 STATES = ("살펴봄", "줄 섬", "도는 중", "끝", "실패")
 # 회당 어림(달러)의 기본값. 지난 기록(out/llm_calls.jsonl)에 같은 단계가 있으면 그 평균을 쓴다
-UNIT_USD = {"0 씬 훑기": 0.05, "0 씬 고르기": 0.06}
+# 회당 기본값(기록이 없을 때, 하한 · 상한 모두): 본 사이트 장부의 key 길(claude-sonnet-5-5, 2026-11-19~11-25)에서 가장 비쌌던
+# 호출(훑기 0.068달러 n=5 · 고르기 0.069달러 n=17)을 올림(v0.12.2, B-0043. 그 전 0.05 · 0.06은 평균에 가까워 상한이 낮았다)
+UNIT_USD = {"0 씬 훑기": 0.07, "0 씬 고르기": 0.07}
 
 
 class ScoutError(Exception):
@@ -562,19 +564,14 @@ def frame_name(k: int, t: float) -> str:
 # ---------- 어림 ----------
 
 def estimate(reserved_usd: float = 0.0) -> dict:
-    """찾기 한 번의 어림(화면의 어림 상자와 같은 꼴): 훑기 1번 + 고르기 0~4번(구간 후보마다 1번)."""
+    """찾기 한 번의 어림(화면의 어림 상자와 같은 꼴): 훑기 1번 + 고르기 0~4번(구간 후보마다 1번).
+    하한은 훑기의 평균, 상한은 훑기 · 고르기 각각 가장 비쌌던 호출로(pipeline/estimate.py unit_costs, B-0043)."""
     from . import estimate as est
     from . import llm
-    rows = est.history()
     route, model = llm.route_and_model()
-    unit = dict(UNIT_USD)
-    for k in UNIT_USD:
-        xs = [r["cost_usd"] for r in rows if not r.get("cached") and r.get("ok", True) and r.get("cost_usd")
-              and (r.get("label") or "").startswith(k) and r.get("route") == route]
-        if xs:
-            unit[k] = round(sum(xs) / len(xs), 4)
+    unit, high = est.unit_costs(defaults=UNIT_USD)
     lo = unit["0 씬 훑기"]
-    hi = unit["0 씬 훑기"] + unit["0 씬 고르기"] * MAX_SPANS
+    hi = high["0 씬 훑기"] + high["0 씬 고르기"] * MAX_SPANS
     rem, rem_text = est.remaining()
     reserved = round(max(0.0, float(reserved_usd or 0)), 3)
     free = None if rem is None else rem - reserved
@@ -583,7 +580,7 @@ def estimate(reserved_usd: float = 0.0) -> dict:
     if llm.off():   # LLM을 부르지 않는 사이트(견본, v0.8.4): 훑기는 늘 LLM이라 찾지 않는다(영상도 받지 않음)
         ok, why = False, llm.OFF_WHY
     detail = {"0 씬 훑기": (1, 1), "0 씬 고르기": (0, MAX_SPANS)}
-    return {"route": route, "model": model, "unit_usd": unit, "calls_min": 1, "calls_max": 1 + MAX_SPANS,
+    return {"route": route, "model": model, "unit_usd": unit, "unit_high_usd": high, "calls_min": 1, "calls_max": 1 + MAX_SPANS,
             "usd_min": round(lo, 3), "usd_max": round(hi, 3), "remaining_usd": rem, "remaining_text": rem_text,
             "reserved_usd": reserved, "allowed": ok, "why": why,
             "inputs": [{"input": "씬 찾기", "calls_min": 1, "calls_max": 1 + MAX_SPANS, "usd_min": round(lo, 3),

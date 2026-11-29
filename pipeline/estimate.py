@@ -4,7 +4,8 @@
 - 3단계(개념 매칭): 많아야 2회(1차 + 낱말로 다시 찾아 한 번 더). 2단계가 캐시이고 3단계 응답 파일이 있으면 적게는 0회.
 - OCR(E3): 응답이 없으면 1회.
 - 규범 관계(E4, 결정 70): 많아야 1회.
-회당 값은 지난 기록(out/llm_calls.jsonl)의 같은 단계 평균, 기록이 없으면 아래 기본값.
+회당 값(unit_costs)은 지난 기록(out/llm_calls.jsonl)에서 같은 길 · 같은 단계의 호출로 둘을 낸다: 하한에는 평균, 상한에는
+가장 비쌌던 호출(v0.12.2, B-0043: 상한도 평균으로 잡아 실제가 상한을 넘었다). 기록이 없으면 둘 다 아래 기본값.
 남은 돈: 키 길은 config [llm.budget] key_limit_usd(기본 40) - 지금까지 쓴 것, 구독 길은 주간 한도의 남은 몫
 (최근 호출이 알려 준 주간 사용률 x weekly_usd, 기본 1100달러 = 1%에 11달러). 어림 상한의 1.5배가 남은 돈보다 크면 막는다.
 """
@@ -32,16 +33,19 @@ def stage_of(label: str) -> str:
     return (label or "").split(" ")[0]
 
 
-def unit_costs(rows: list[dict] | None = None) -> dict[str, float]:
+def unit_costs(rows: list[dict] | None = None, defaults: dict[str, float] | None = None) -> tuple[dict[str, float], dict[str, float]]:
+    """단계별 회당 값 둘(평균, 가장 비쌌던 호출). 같은 길(route)의 호출만 보고, 캐시 · 쓸 수 없던 호출(ok false)은 뺀다.
+    defaults: 단계와 기록이 없을 때의 값(자료 분석은 DEFAULT_USD, 씬 찾기는 pipeline/scout.py의 UNIT_USD)."""
     rows = history() if rows is None else rows
-    route, model = llm.route_and_model()
-    out = dict(DEFAULT_USD)
-    for k in DEFAULT_USD:
+    defaults = DEFAULT_USD if defaults is None else defaults
+    route, _ = llm.route_and_model()
+    mean, high = dict(defaults), dict(defaults)
+    for k in defaults:
         xs = [r["cost_usd"] for r in rows if not r.get("cached") and r.get("ok", True) and r.get("cost_usd") and stage_of(r.get("label", "")) == k
               and r.get("route") == route]
         if xs:
-            out[k] = round(sum(xs) / len(xs), 4)
-    return out
+            mean[k], high[k] = round(sum(xs) / len(xs), 4), round(max(xs), 4)
+    return mean, high
 
 
 def spent(rows: list[dict] | None = None) -> dict:
@@ -94,13 +98,13 @@ def for_input(iid: str, target: bool, kind: str) -> dict:
 def estimate(items: list[tuple[str, bool, str]], reserved_usd: float = 0.0) -> dict:
     """items: (입력 id, 대상인가, 종류). 돌려줌: 입력마다 · 합 · 남은 돈 · 돌려도 되나.
     reserved_usd: 이미 줄 선(승인 대기 · 기다림 · 도는 중) 돈 드는 작업의 어림 상한 합. 남은 돈에서 뺀 뒤 1.5배 규칙을 본다."""
-    unit = unit_costs()
+    unit, high = unit_costs()
     route, model = llm.route_and_model()
     per, lo, hi, clo, chi = [], 0.0, 0.0, 0, 0
     for iid, target, kind in items:
         c = for_input(iid, target, kind)
         a = sum(unit[k] * v[0] for k, v in c.items())
-        b = sum(unit[k] * v[1] for k, v in c.items())
+        b = sum(high[k] * v[1] for k, v in c.items())
         n0, n1 = sum(v[0] for v in c.values()), sum(v[1] for v in c.values())
         per.append({"input": iid, "calls_min": n0, "calls_max": n1, "usd_min": round(a, 3), "usd_max": round(b, 3),
                     "detail": {k: v for k, v in c.items() if v[1]}})
@@ -114,7 +118,7 @@ def estimate(items: list[tuple[str, bool, str]], reserved_usd: float = 0.0) -> d
                          + ".")
     if llm.off() and chi:   # LLM을 부르지 않는 사이트(견본, v0.8.4): 캐시로 다 되는 것(0회)만 돈다
         ok, why = False, llm.OFF_WHY
-    return {"route": route, "model": model, "unit_usd": unit, "inputs": per, "calls_min": clo, "calls_max": chi,
+    return {"route": route, "model": model, "unit_usd": unit, "unit_high_usd": high, "inputs": per, "calls_min": clo, "calls_max": chi,
             "usd_min": round(lo, 3), "usd_max": round(hi, 3), "remaining_usd": rem, "remaining_text": rem_text,
             "reserved_usd": reserved, "allowed": ok, "why": why}
 

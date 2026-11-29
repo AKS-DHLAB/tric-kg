@@ -546,7 +546,7 @@ GROUP BY ?item ?kind ?reason
 ORDER BY DESC(?scenes) ?kind"""},
     {"id": "progress", "group": "graph", "title": "검수 진행", "slot": "", "sample": "",
      "ask": "씬별 검수 진행 상황은?", "rels": ["depicts"], "extra": ["판정"],
-     "note": "씬마다 검수 항목 수와 사람이 단 판정 수를 셉니다. 인물, 단체, 사건의 맞는 대상과 다른 대상은 일치와 차이로 셉니다.",
+     "note": "씬마다 검수 항목 수와 사람이 단 판정 수를 셉니다. 인물, 단체, 사건, 고유 장소의 맞는 대상과 다른 대상은 일치와 차이로 셉니다.",
      "query": """SELECT ?scene (COUNT(?st) AS ?items) (COUNT(?j) AS ?judged)
        (SUM(IF(COALESCE(?j, "") = "일치", 1, 0)) AS ?match) (SUM(IF(COALESCE(?j, "") = "차이", 1, 0)) AS ?differ)
        (SUM(IF(COALESCE(?j, "") = "근거 없음", 1, 0)) AS ?noEvidence)

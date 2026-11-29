@@ -851,16 +851,14 @@ def item_exemplar_pane(iid: str, e: dict, t: dict) -> str:
     return "".join(b)
 
 
-def period_line(iid: str, e: dict, t: dict) -> str:
+def period_line(iid: str, e: dict) -> str:
     """검수 항목 화면: 장면의 시기 · 노드의 사용 시기를 한 줄에, 어긋나면 표시(4.4)."""
     sp, where = scene_period(iid)
     up = (cons().get(e["target"]) or {}).get("period", "")
     if not sp and not up:
         return ""
     bad = NODES.periods_overlap(sp, up) is False
-    # v0.12.0: 고유 장소 · 인물 같은 정체 확인 항목에는 '없어야 함'이 없으므로, 어긋남은 메모로 남기라고 적는다
-    ident = reviews.judged_kind((t or {}).get("subclass", "")) == "정체 확인"
-    mark = ("시기가 어긋남(정체 확인 항목이라 판정과 함께 메모로 남깁니다)" if ident else "시기가 어긋남(없어야 함의 후보)")
+    mark = "시기가 어긋남(없어야 함의 후보)"   # v0.12.2(B-0051): 정체 확인 항목에도 없어야 함이 있다
     return (f"<p class='small'><span class='muted'>시기:</span> 장면 {E(sp) or '모름'}"
             + (f"({E(where)})" if where else "") + f" · 이 요소의 사용 시기 {E(up) or '적지 않음'}"
             + (f" <span class='badge b-없어야함'>{mark}</span>" if bad else "") + "</p>")
@@ -950,14 +948,14 @@ def view_compare(iid: str, xid: str) -> bytes | None:
 def place_badges(ex_place: str, scene_place: str, cs: dict) -> str:
     """비교 화면의 장소 줄에 다는 표지(v0.12.0). 장소 유형이 둘 다 있으면 같음 · 다름, 하나라도 모르면 달지 않는다(전에는 모를 때도
     '유형 같음'이었다). 고유 장소가 서로 다르고 한쪽이 다른 쪽 안에 있지도 않으면 '곳이 다름'(재현 행사는 지금 남은 궁궐에서 열리는
-    일이 흔하다. 알림일 뿐 판정은 검수 항목에서 한다)."""
+    일이 흔하다. 알림일 뿐 판정은 검수 항목에서 한다. v0.12.2부터 고유 장소 항목에도 없어야 함이 있다)."""
     a_, b_ = NODES.place_type_of(ex_place, cs), NODES.place_type_of(scene_place, cs)
     out = (" <span class='badge b-없어야함'>유형 다름</span>" if a_ and b_ and a_ != b_
            else " <span class='badge b-확실'>유형 같음</span>" if a_ and b_ else "")
     if (ex_place and scene_place and scene_place != ex_place and ex_place not in NODES.ancestors(scene_place, cs)
             and scene_place not in NODES.ancestors(ex_place, cs)):
-        out += (" <span class='badge b-차이' title='사료 기준의 곳과 재현의 곳이 다릅니다. 장소는 장소 유형으로 비교하고, "
-                "다른 곳은 메모로 남깁니다'>곳이 다름</span>")
+        out += (" <span class='badge b-차이' title='사료 기준의 곳과 재현의 곳이 다릅니다. 장소는 장소 유형으로 비교합니다. "
+                "이 일을 그릴 때 쓰면 안 되는 곳이면 그 검수 항목에서 없어야 함으로 판정합니다'>곳이 다름</span>")
     return out
 
 

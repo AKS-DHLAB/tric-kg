@@ -8,6 +8,8 @@
 - LLM은 관계를 내지 않는다(결정 70). 씬에서 본 "누가 입었나 · 어디에 속하나 · 색 · 그림 주제"는 depicts의 칸으로 둔다.
 - 사람 칸(인물 · 단체 · 사건 · 장소 · 절차 · 행사)은 LLM 없이 노드로 세우고 검증 "입력 메타"로 넣는다.
   사람이 적은 절차와 LLM이 고른 의례가 다르면 human_check에 남겨 검수에 올린다.
+  사람 칸을 고쳐 빠진 이름은 그 노드의 inputs에서 이 자료를 빼고, 사람 칸에서 생긴 노드가 어느 자료도 가리키지 않으면
+  그만 씀으로 돌린다(v0.12.2, B-0044. 같은 이름을 다시 적으면 되살린다).
 
 출력: data/<id>/03_match.json
 """
@@ -20,7 +22,7 @@ import sys
 from . import llm
 from . import schema as SCHEMA
 from .candidates import dump_candidates, e4_hits, exact_source, sillok_candidates
-from .common import SUBCLASS, cut_dir, new_node_id, norm_name, now, read_json, registry, registry_lock, write_json
+from .common import SUBCLASS, cut_dir, new_node_id, norm_name, now, read_json, read_jsonl, registry, registry_lock, write_json
 from .s2_identify import SUBCLASS_ENUM
 from .s4_evidence import Web
 
@@ -194,10 +196,14 @@ def _proposal(cons: dict, sub: str, name: str, reason: str, category: str, terms
 
 
 def _human_node(cons: dict, sub: str, name: str, iid: str, web) -> str:
-    nid = next((c["id"] for c in cons.values() if c["subclass"] == sub and c.get("status") != "그만 씀" and (
-        norm_name(c["name"]) == norm_name(name) or norm_name(name) in {norm_name(a) for a in c.get("aliases", [])})), None)
+    def same(c):
+        return norm_name(c["name"]) == norm_name(name) or norm_name(name) in {norm_name(a) for a in c.get("aliases", [])}
+    nid = next((c["id"] for c in cons.values() if c["subclass"] == sub and c.get("status") != "그만 씀" and same(c)), None)
+    # 사람 칸에서 빠져 그만 쓴 노드(B-0044)와 이름이 같으면 그 노드를 되살린다(같은 id라 옛 판정이 다시 붙는다)
+    nid = nid or next((c["id"] for c in cons.values() if c["subclass"] == sub and c.get("left_human") and same(c)), None)
     if nid:
         c = cons[nid]
+        c.pop("left_human", None)
         if c.get("status") != "정식":
             c["status"] = "정식"
             c["status_note"] = f"사람 칸({iid})에 적힘"
@@ -430,7 +436,9 @@ def run(iid: str, keep_elements: bool = False) -> dict:
     return out
 
 
-HUMAN_LOG = ("사람 칸의 장소 ", "사람이 적은 절차 ")  # 사람 칸에서 나온 기록 줄(사람 칸만 다시 지을 때 새로 씀)
+LEFT_LOG = "사람 칸에서 빠짐 "
+HUMAN_LOG = ("사람 칸의 장소 ", "사람이 적은 절차 ", LEFT_LOG)  # 사람 칸에서 나온 기록 줄(사람 칸만 다시 지을 때 새로 씀)
+HUMAN_ONLY = ("인물", "단체", "사건", "행사")   # 사람 칸으로만 생기는 종류(LLM이 고르지 않는다)
 
 
 def _human_nodes(reg: dict, cons: dict, iid: str, web, log: list[str]) -> tuple[list[tuple[str, str]], str, str]:
@@ -453,7 +461,54 @@ def _human_nodes(reg: dict, cons: dict, iid: str, web, log: list[str]) -> tuple[
             log.append(f"사람 칸의 장소 {name}: 공간 계층에 없는 이름이라 잇지 않음(홈 > 등록 > 노드 만들기의 장소 계층에서 먼저 만든다)")
     proc_id = _human_node(cons, "개념(의례)", h["procedure"], iid, web) if h.get("procedure") else ""
     event_id = _human_node(cons, "행사", h["work_event"], iid, web) if h.get("work_event") else ""
+    _drop_left(cons, iid, {nid for _, nid in human_nodes} | {event_id}, log)
     return human_nodes, proc_id, event_id
+
+
+def _drop_left(cons: dict, iid: str, now_ids: set[str], log: list[str]) -> None:
+    """이 자료의 사람 칸에서 빠진 노드(인물 · 단체 · 사건 · 행사 · 고유 장소)의 inputs에서 이 자료를 뺀다(v0.12.2, B-0044).
+    사람 칸에서 생긴 노드(사람이 만든 것 · 씨앗이 아님)가 그래서 어느 자료도 가리키지 않고 다른 데서도 쓰이지 않으면 그만 씀으로
+    돌린다. 지우지 않는다: id는 다시 쓰지 않고(결정 46), 같은 이름이 다시 오면 _human_node가 되살린다.
+    절차(개념(의례))는 LLM도 고르므로 건드리지 않는다."""
+    from .nodes import PLACE_LEVELS, active
+    used = None
+    for nid, c in cons.items():
+        if nid in now_ids or c.get("subclass") not in (*HUMAN_ONLY, *PLACE_LEVELS) or iid not in (c.get("inputs") or []):
+            continue
+        c["inputs"] = [x for x in c["inputs"] if x != iid]
+        if (c["inputs"] or c.get("made") or c.get("basis") != "사람 칸" or c.get("subclass") not in HUMAN_ONLY
+                or not active(c)):
+            continue
+        used = _used_elsewhere(cons) if used is None else used
+        if nid in used:
+            continue
+        c["status"], c["status_note"] = "그만 씀", f"{iid}의 사람 칸에서 빠져 어느 자료도 가리키지 않음"
+        c["left_human"] = {"input": iid, "at": now()}
+        log.append(f"{LEFT_LOG}{nid} {c['name']}({c['subclass']}): 어느 자료도 가리키지 않아 그만 씀(같은 이름을 다시 적으면 되살림)")
+
+
+def _used_elsewhere(cons: dict) -> set[str]:
+    """사람 칸 밖에서 쓰는 노드: 등록부 관계의 두 끝 · 사료 기준의 칸 · 맞는 노드로 바꾸기에서 고른 노드."""
+    from . import exemplar
+    from .reviews import default_file
+    used: set[str] = set()
+    for nid, c in cons.items():
+        for x in c.get("links") or []:
+            used.update({nid, x.get("to", "")})
+
+    def walk(o):
+        if isinstance(o, dict):
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+        elif isinstance(o, str) and o in cons:
+            used.add(o)
+    for m in exemplar.default().all():
+        walk(m.get("exemplar") or {})
+    used.update(ev["to"] for ev in read_jsonl(default_file()) if isinstance(ev, dict) and ev.get("ev") == "judge" and ev.get("to"))
+    return used
 
 
 def _human_statements(human_nodes, proc_id: str, event_id: str, depicts: list[dict], concepts: dict,
