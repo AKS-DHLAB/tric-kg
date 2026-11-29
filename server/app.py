@@ -458,6 +458,7 @@ ul.todo{list-style:none;padding:0;margin:8px 0}ul.todo li{background:var(--card)
 .bigpick label{flex:1;min-width:240px;background:var(--card);border:2px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer}
 .bigpick label:has(input:checked){border-color:var(--accent);background:#fffdf6}.bigpick small{display:block;color:var(--muted)}
 .doc h2{margin-top:30px}.doc li{margin:3px 0}.doc code{background:#f1eee6;padding:0 4px;border-radius:3px;font-size:13px}
+video.walk{display:block;width:100%;max-width:1000px;height:auto;background:#2b2722;border-radius:6px;margin:8px 0}
 @media (max-width:860px){.cmp{grid-template-columns:1fr}}
 @media (max-height:640px){.judge{position:static}}
 @media (max-width:640px){main{padding:12px 12px 40px}.kv{grid-template-columns:1fr}.kv div:nth-child(odd){margin-top:6px}
@@ -511,7 +512,7 @@ HEAD_SAFE = ('<meta name="referrer" content="no-referrer">'
              "<script>if(top!==self){try{top.location=self.location.href}catch(e){document.documentElement.style.display='none'}}</script>")
 
 
-VERSION = "0.12.0"
+VERSION = "0.12.1"
 # 쪽(v0.8.0, D-0011 · D-0012): 홈의 카드 넷이 차례로 등록 → 장면 작업 → 검수 → 결과. 쪽마다 주소 앞머리(/reg · /work · /qa · /kg).
 # 화면마다 주인 쪽이 있고(owner), 쪽 안에서는 다른 쪽 주인 화면으로 가는 링크가 없다(page()가 글로 바꾼다). 옆 쪽으로는 홈을 거쳐 간다.
 SIDES = {"reg": "등록", "work": "장면 작업", "qa": "검수", "kg": "결과"}
@@ -527,8 +528,8 @@ TABS = {
 # 관리(관리자만 메뉴에 보임. 화면은 지금처럼 로그인한 누구나 열 수 있다) · 안내: 어느 쪽에서나 그 쪽 안에서 열린다
 ADMIN_TABS = [("/status", "요약"), ("/jobs", "작업"), ("/cost", "비용"), ("/changes", "바뀐 기록"), ("/checks", "점검"),
               ("/data", "데이터"), ("/inputs/all", "모두(표)"), ("/feedback", "건의 목록")]
-HELP_TABS = [("/help", "사용법"), ("/help/steps", "세부 절차"), ("/help/terms", "용어"), ("/help/gojong", "고종 즉위 따라 하기"),
-             ("/help/wedding", "왕실 혼례 따라 하기")]
+HELP_TABS = [("/help", "사용법"), ("/help/steps", "세부 절차"), ("/help/terms", "용어"), ("/help/video", "따라 하기 영상"),
+             ("/help/gojong", "고종 즉위 따라 하기"), ("/help/wedding", "왕실 혼례 따라 하기")]   # v0.12.1: 따라 하기 영상(D-0030)
 # 쪽 안의 탭 가운데 어느 것이 켜지나: 탭 주소의 가장 긴 앞이 맞는 것, 아니면 아래의 갈음
 _TAB_ALIAS = {
     "reg": {"/graph/places": "/nodes/new", "/graph/rituals": "/nodes/new", "/nodes/": "/nodes/new", "/upload": "/scout",
@@ -545,7 +546,7 @@ _OWNER = (("/nodes/new", "reg"), ("/inputs/evidence", "reg"), ("/upload", "reg")
           ("/download", "kg"))
 # 쪽 앞머리를 붙이지 않는 주소: 홈 · 로그인 · 정적 파일 · API · 그림 · 파일 받기
 _NOSIDE = ("/static/", "/api/", "/login", "/logout", "/favicon.ico", "/img/", "/src/", "/images/", "/raw/", "/feedback.csv",
-           "/session/", "/download/tric-kg_")
+           "/session/", "/download/tric-kg_", "/media/")
 _NOSIDE_RE = re.compile(r"/scout/\d+/img/.*|/index\.html|/")   # v0.8.2: 되살리기 화면(/data/restore/<백업>)은 쪽 안에서 연다
 ADMIN_PAGES = ("/status", "/jobs", "/job/", "/cost", "/changes", "/checks", "/data", "/inputs/all", "/inputs/delete", "/feedback")
 
@@ -4696,6 +4697,91 @@ def view_help(path: str = "/help") -> bytes:
     return page(f"안내: {title}", f"<div class='doc'>{body}</div>")
 
 
+# ---------- 안내 > 따라 하기 영상(v0.12.1, D-0030) ----------
+# 예시 하나 = server/따라하기/목록.json의 줄 하나(영상 · 표지 그림 · 자료 폴더 · 이은 안내 글). 예시를 바꾸거나 더하려면 이 파일과 폴더만.
+# 영상 · 표지는 /media/<파일>(구간 요청을 받음), 자료는 폴더의 글 파일을 받을 때 zip으로 묶어 /media/tric-walkthrough-<id>.zip.
+
+WALK_DIR = Path(__file__).resolve().parent / "따라하기"
+_WALK_FILE_RE = re.compile(r"[a-z0-9][a-z0-9-]*\.(mp4|jpg|webp)")
+_WALK_ZIP_RE = re.compile(r"tric-walkthrough-([a-z0-9][a-z0-9-]*)\.zip")
+
+
+def walkthroughs() -> list[dict]:
+    try:
+        got = json.loads((WALK_DIR / "목록.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [w for w in got if isinstance(w, dict) and re.fullmatch(r"[a-z0-9][a-z0-9-]*", str(w.get("id", "")))]
+
+
+def walkthrough_files(w: dict) -> list[Path]:
+    d = WALK_DIR / w["id"]
+    return sorted(p for p in d.glob("*.txt") if p.is_file()) if d.is_dir() else []
+
+
+def walkthrough_zip(w: dict) -> bytes:
+    """자료 폴더의 글 파일을 zip 하나로(폴더 이름은 'tric-따라하기-<id>'). 같은 글이면 같은 바이트가 되게 때를 고정한다."""
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in walkthrough_files(w):
+            info = zipfile.ZipInfo(f"tric-따라하기-{w['id']}/{p.name}", date_time=(2026, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            z.writestr(info, p.read_bytes())
+    return buf.getvalue()
+
+
+def view_walkthrough() -> bytes:
+    from pipeline import llm
+    import os
+    no_llm = llm.off() or os.environ.get("TRIC_NO_LLM") == "1"
+    b = ["<h1>따라 하기 영상</h1>",
+         "<p>안내의 따라 하기를 실제로 처음부터 끝까지 해 본 영상입니다. 영상 아래에서 같은 값을 담은 자료를 받아 그대로 따라 할 수 있습니다.</p>"]
+    ws = walkthroughs()
+    if not ws:
+        b.append("<p class='note'>아직 실린 영상이 없습니다.</p>")
+    for w in ws:
+        vid, poster = str(w.get("video", "")), str(w.get("poster", ""))
+        b.append(f"<h2>지금 예시: {E(w.get('title', w['id']))}</h2>")
+        if _WALK_FILE_RE.fullmatch(vid) and (WALK_DIR / vid).is_file():
+            pa = f" poster='{U('/media/' + poster)}'" if _WALK_FILE_RE.fullmatch(poster) and (WALK_DIR / poster).is_file() else ""
+            b.append(f"<video class='walk' controls preload='metadata' playsinline{pa} src='{U('/media/' + vid)}'>"
+                     "이 브라우저는 영상을 재생하지 못합니다.</video>")
+        else:
+            b.append("<p class='note'>영상 파일이 없습니다.</p>")
+        meta = " · ".join(E(str(x)) for x in (w.get("length"), w.get("made")) if x)
+        if meta:
+            b.append(f"<p class='small muted'>{meta}</p>")
+        if w.get("lead"):
+            b.append(f"<p>{E(w['lead'])}</p>")
+        if w.get("notes"):
+            b.append("<ul>" + "".join(f"<li>{E(str(x))}</li>" for x in w["notes"]) + "</ul>")
+        if w.get("guide") in HELP_DOCS and w["guide"] not in help_hidden():
+            b.append(f"<p>글로 보기: <a href='{U(w['guide'])}'>{E(w.get('guide_title') or HELP_DOCS[w['guide']][0])}</a>"
+                     "(차례 · 판단할 곳 · 리허설에서 나온 것)</p>")
+        files = walkthrough_files(w)
+        b.append("<h3>따라 하기 자료 받기</h3>")
+        if files:
+            name = f"tric-walkthrough-{w['id']}.zip"
+            size = len(walkthrough_zip(w))
+            b.append(f"<p><a class='btn' href='{U('/media/' + name)}' download>{E(name)} 받기</a> "
+                     f"<span class='small muted'>글 파일 {len(files)}개 · {max(1, round(size / 1024))}KB</span></p>"
+                     "<p>안내 글의 차례대로 칸마다 붙여 넣을 값입니다.</p><ul>")
+            for p in files:
+                first = next((x.strip() for x in p.read_text(encoding="utf-8").splitlines() if x.strip()), "")
+                b.append(f"<li><code>{E(p.name)}</code> {E(first[:48] + ('…' if len(first) > 48 else ''))}</li>")
+            b.append("</ul><p class='small muted'>재현 영상 파일은 넣지 않았습니다. 장면 가져오기가 자료에 적힌 주소에서 직접 받습니다.</p>")
+        else:
+            b.append("<p class='note'>받을 자료가 없습니다.</p>")
+        b.append("<p class='note'>" + ("이 사이트는 LLM을 부르지 않아 영상에서 씬 찾기와 분석은 할 수 없습니다. 끝까지 따라 하려면 LLM을 부르는 사이트에서 관리자 키로 하세요."
+                                      if no_llm else
+                                      "돈이 드는 것은 영상에서 씬 찾기와 분석입니다. 누르기 전에 예상 비용이 보입니다. 노드 만들기, 돈이 드는 일의 시작, 사료 기준 쓰기는 관리자만 할 수 있습니다.")
+                 + "</p>")
+    return page("안내: 따라 하기 영상", "<div class='doc'>" + "".join(b) + "</div>")
+
+
 # ---------- 로그인 ----------
 
 def view_login(msg: str, nxt: str, lt: str) -> bytes:
@@ -5025,7 +5111,7 @@ class Handler(BaseHTTPRequestHandler):
     # ----- 답 -----
 
     def _send(self, code: int, body: bytes, ctype: str = "text/html; charset=utf-8", cookie: str | None = None,
-              location: str | None = None, cache: str = "no-store"):
+              location: str | None = None, cache: str = "no-store", extra: dict[str, str] | None = None):
         """프록시가 아래로 돌려주는 머리는 상태 · Content-Type · Set-Cookie · Location · Cache-Control뿐이다.
         Set-Cookie는 답 하나에 하나만 낸다(래퍼가 여럿을 하나로 합치거나 버려도 깨지지 않게). 따로 준 쿠키가 없으면 이 요청에서
         새로 준 손님 세션의 쿠키(열린 사이트, v0.8.4)."""
@@ -5039,6 +5125,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Set-Cookie", cookie)
         if location:
             self.send_header("Location", location)
+        for k, v in (extra or {}).items():   # v0.12.1: 구간 요청의 Accept-Ranges · Content-Range(래퍼가 이 둘도 넘긴다)
+            self.send_header(k, v)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
@@ -5066,6 +5154,41 @@ class Handler(BaseHTTPRequestHandler):
         if p.suffix.lower() == ".ttl":   # 한국어 이름(ekc:의례 등)이 깨지지 않게 글자 꼴을 밝힌다(v0.10.0)
             ctype = "text/turtle; charset=utf-8"
         self._send(200, p.read_bytes(), ctype, cache=cache)
+
+    def _ranged(self, p: Path, ctype: str, cache: str = "private, max-age=600"):
+        """영상 · 그림을 구간 요청(Range: bytes=a-b 하나)대로 206으로, 없으면 통째 200으로. 사파리 · 아이폰은 206이 없으면 영상을
+        재생하지 않고, 다른 브라우저도 넘기기에 쓴다(v0.12.1). 여러 구간은 받지 않고 통째로 준다."""
+        size = p.stat().st_size
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", (self.headers.get("Range") or "").strip())
+        if not m or (m.group(1) == "" and m.group(2) == ""):
+            return self._send(200, p.read_bytes(), ctype, cache=cache, extra={"Accept-Ranges": "bytes"})
+        if m.group(1) == "":   # 끝에서 n바이트
+            start, end = max(0, size - int(m.group(2))), size - 1
+        else:
+            start = int(m.group(1))
+            end = min(int(m.group(2)), size - 1) if m.group(2) else size - 1
+        if start >= size or start > end:
+            return self._send(416, b"", "text/plain; charset=utf-8", cache="no-store",
+                              extra={"Accept-Ranges": "bytes", "Content-Range": f"bytes */{size}"})
+        with p.open("rb") as f:
+            f.seek(start)
+            body = f.read(end - start + 1)
+        return self._send(206, body, ctype, cache=cache,
+                          extra={"Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{end}/{size}"})
+
+    def _media(self, name: str):
+        """안내 > 따라 하기 영상의 파일(v0.12.1): 영상 · 표지(server/따라하기/)와 자료 zip(받을 때 묶음)."""
+        m = _WALK_ZIP_RE.fullmatch(name)
+        if m:
+            w = next((x for x in walkthroughs() if x["id"] == m.group(1)), None)
+            if w is None or not walkthrough_files(w):
+                return self._notfound()
+            return self._send(200, walkthrough_zip(w), "application/zip", cache="private, max-age=600")
+        p = WALK_DIR / name
+        if not _WALK_FILE_RE.fullmatch(name) or not p.is_file():
+            return self._notfound()
+        ctype = {"mp4": "video/mp4", "jpg": "image/jpeg", "webp": "image/webp"}[name.rsplit(".", 1)[1]]
+        return self._ranged(p, ctype)
 
     def _notfound(self):
         self._send(404, page("없음", f"<h1>찾는 화면이 없습니다</h1><p><a href='{U('/')}'>홈으로</a></p>"))
@@ -5119,6 +5242,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, b"", "text/plain; charset=utf-8", cache="max-age=86400")
         if session() is None:
             return self._need_login()
+        if path.startswith("/media/"):   # v0.12.1: 따라 하기 영상의 파일(로그인한 사람만, 견본은 손님 세션)
+            return self._media(path[len("/media/"):])
         if _req.side_root:  # 쪽의 첫 화면은 그 쪽의 첫 탭
             return self._redirect(TABS[_req.side][0][0])
         o = owner(path)
@@ -5143,6 +5268,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, view_status())
         if path == "/checks":
             return self._send(200, view_checks())
+        if path == "/help/video":
+            return self._send(200, view_walkthrough())
         if path in HELP_DOCS:
             return self._send(200, view_help(path))
         if path == "/download":
