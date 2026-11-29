@@ -18,7 +18,7 @@ from . import app as A
 # 관계 이름(한국어). app.REL_KO(SPARQL 단추)에 없는 것을 더한다
 REL_MORE = {"administrates": "주관", "isUsedIn": "쓰임", "isPerformedAt": "치러지는 곳", "isKindOf": "상위 유형", "documents": "기록",
             "mentions": "언급", "isRelatedTo": "연관", "currentLocation": "소장처", "sameAs": "같음", "isReplacedBy": "대신하는 것",
-            "isHeldAt": "열린 곳"}
+            "isHeldAt": "열린 곳", "isWornIn": "입는 의례"}
 LAYERS = ["씬 관찰", "사실", "규범", "매체 구조"]
 MEDIA_KIND = {"work": "저작", "영상": "저작", "scene": "씬", "컷": "씬", "frame": "프레임", "이미지": "프레임"}
 

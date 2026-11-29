@@ -189,7 +189,8 @@ GROUPS = [("exemplar", "사료 기준으로 그릴 때"), ("draw", "장면을 �
 REL_LABEL = {"depicts": "묘사 depicts", "wears": "입음 wears", "participatesIn": "참여 participatesIn",
              "isNextInSequenceTo": "다음 차례 isNextInSequenceTo", "goesWith": "함께 놓임 goesWith", "hasPart": "부분 hasPart",
              "reenacts": "재현 reenacts", "isLocatedIn": "안에 있음 isLocatedIn", "happenedAt": "일어난 곳 happenedAt", "type": "유형 type",
-             "isKindOf": "상위 유형 isKindOf", "documents": "기록 documents", "isHeldAt": "열린 곳 isHeldAt"}
+             "isKindOf": "상위 유형 isKindOf", "documents": "기록 documents", "isHeldAt": "열린 곳 isHeldAt",
+             "isWornIn": "입는 의례 isWornIn"}
 
 QUESTIONS = [
     {"id": "exemplar-draw", "group": "exemplar", "title": "이 사료 기준을 그리려면", "slot": "사료 기준", "sample": "",
@@ -425,6 +426,22 @@ SELECT ?work ?video ?timecode ?frame ?scene WHERE {
   OPTIONAL { ?w tric:url ?video }
 }
 ORDER BY ?work ?timecode"""},
+    {"id": "ritual-dress", "group": "draw", "title": "의례에 입는 옷과 입는 사람(근거)", "slot": "", "sample": "",
+     "ask": "의례마다 입는 복장 · 복식과 그것을 입는 사람, 그 근거는?", "rels": ["isWornIn", "wears"], "extra": [], "norm": True,
+     "note": "근거 글이 말하거나 사람이 노드 화면에서 이은 규범 관계(입는 의례 isWornIn)입니다. 그 옷을 입는 신분 · 역할(입음 wears)과 "
+             "근거 글귀를 함께 보입니다. 장면에서 본 것은 ‘이 의례에서 누가 무엇을 입나, 그 근거는’에 있습니다.",
+     "query": """# 규범: 복장 · 복식 -> 입는 의례(ekc:isWornIn), 그 옷을 입는 신분 · 역할(ekc:wears), 근거 글귀와 검증
+SELECT ?ritual ?clothing ?kind (GROUP_CONCAT(DISTINCT ?wl; separator=" · ") AS ?wearers) ?quote ?source ?verification WHERE {
+  ?st a tric:Statement ; tric:predicate ekc:isWornIn ; tric:subject ?clothing ; tric:object ?ritual .
+  ?clothing tric:subclassName ?kind .
+  OPTIONAL { ?st tric:observation ?quote }
+  OPTIONAL { ?st tric:sourceInput ?source }
+  OPTIONAL { ?st tric:verification ?verification }
+  OPTIONAL { ?who ekc:wears ?clothing ; rdfs:label ?wl0 }
+  BIND (COALESCE(?wl0, "") AS ?wl)
+}
+GROUP BY ?ritual ?clothing ?kind ?quote ?source ?verification
+ORDER BY ?ritual ?clothing"""},
     {"id": "ritual-order", "group": "draw", "title": "의례의 차례와 참여하는 사람", "slot": "", "sample": "",
      "ask": "의례의 차례와 참여하는 사람은?", "rels": ["isNextInSequenceTo", "participatesIn"], "extra": [], "norm": True,
      "note": "근거 자료(글, 반차도)에서 읽어 온 규범 관계입니다. 장면에서는 규범 관계를 만들지 않습니다.",

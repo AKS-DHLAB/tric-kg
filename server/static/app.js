@@ -33,6 +33,7 @@
       }
       var memo = document.querySelector('form.judge-form textarea');
       if (memo && memo.value.trim()) {
+        if (memo.form && memo.form.tricFold) memo.form.tricFold(false);
         var w = document.createElement('p'); w.className = 'err small';
         w.textContent = '세션이 끝나 판정을 저장할 수 없습니다. 메모를 복사해 두고 다시 로그인한 뒤 이 항목을 다시 여세요.';
         memo.parentNode.insertBefore(w, memo);
@@ -93,6 +94,31 @@
   });
 })();
 
+// 아래에 붙은 판단 칸 접기(v0.12.4, B-0031): 낮은 화면에서 검수 판정 · 사료 기준 승인 칸이 화면을 가리면 한 줄로 접는다.
+// 접은 것은 이 브라우저(localStorage)가 칸마다(data-fold) 기억해 다음 항목에서도 접혀 있다. 저장소를 못 쓰면 이 화면에서만 접힌다.
+// 메모 · 사유를 꼭 적어야 할 때, 세션이 끝났을 때, 주소가 칸 안을 가리킬 때는 스스로 펼친다(기억은 바꾸지 않음): form.tricFold(false)
+(function () {
+  function get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function put(k, v) { try { if (v) window.localStorage.setItem(k, '1'); else window.localStorage.removeItem(k); } catch (e) {} }
+  Array.prototype.forEach.call(document.querySelectorAll('form.judge[data-fold]'), function (f) {
+    var b = f.querySelector('button.jfold');
+    if (!b) return;
+    var key = 'tric:fold:' + f.getAttribute('data-fold');
+    function set(on) {
+      f.classList.toggle('folded', on);
+      b.textContent = on ? '펼치기' : '접기';
+      b.setAttribute('aria-expanded', on ? 'false' : 'true');
+    }
+    f.tricFold = set;
+    b.hidden = false;
+    b.addEventListener('click', function () {
+      var on = !f.classList.contains('folded');
+      set(on); put(key, on);
+    });
+    if (get(key)) set(true);
+  });
+})();
+
 // 검수 판정(결정 80 · 40의 9): 단추 하나를 누르면 저장된다. "차이"(정체 확인이면 "다른 대상") · "요소가 틀림"은 메모가 있어야
 // 보낸다(서버도 같은 것을 본다). 메모가 비었으면 보내지 않고 메모 칸을 열어 무엇을 적을지 알린다.
 (function () {
@@ -109,6 +135,7 @@
     var need = b && b.getAttribute('data-need-memo');
     if (need && !f.memo.value.trim()) {
       ev.preventDefault();
+      if (f.tricFold) f.tricFold(false);  // 접어 둔 채 키보드로 눌렀으면 메모 칸이 보이게 펼친다
       if (memoBox) memoBox.open = true;
       Array.prototype.forEach.call(f.querySelectorAll('.jbtns button'), function (x) { x.classList.remove('armed'); });
       b.classList.add('armed');
@@ -156,6 +183,8 @@
     if (!location.hash) return;
     var t = null;
     try { t = document.querySelector(location.hash); } catch (e) { return; }
+    var j = t && t.closest('form.judge');
+    if (j && j.tricFold && j.classList.contains('folded')) j.tricFold(false);
     var d = t && t.closest('details');
     if (d) { d.open = true; t.scrollIntoView(); }
   }
@@ -177,6 +206,7 @@
     var b = ev.submitter || last;
     if (b && b.value === 'reject' && !f.reason.value.trim()) {
       ev.preventDefault();
+      if (f.tricFold) f.tricFold(false);
       var w = f.querySelector('.reject-warn');
       if (!w) {
         w = document.createElement('p'); w.className = 'warnline small reject-warn';

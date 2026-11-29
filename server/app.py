@@ -343,6 +343,9 @@ header form.q button{font-size:13px;padding:1px 8px}
 .judge{background:#fffdf6;border:1px solid #e2c98a;border-radius:6px;padding:4px 14px 12px;margin:10px 0 6px}
 .judge h2{border:0;margin:10px 0 6px}.warnline{background:#fbf1d9;padding:4px 8px;border-radius:4px}
 .judge-form textarea{min-height:60px;font:inherit;font-size:14px}
+.judge h2 .jfold{float:right;font-size:13px;padding:2px 12px;margin:0 0 0 8px;border-radius:5px;cursor:pointer}
+.judge .jfold-note{display:none}.judge.folded{padding-bottom:4px}.judge.folded>:not(h2){display:none}
+.judge.folded h2{margin:6px 0 2px}.judge.folded h2 .jhint{display:none}.judge.folded h2 .jfold-note{display:inline}
 .btns{margin:6px 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.btns button{font-weight:600}
 button.quiet{font-weight:400;background:#f4f1ea;border:1px solid var(--line)}
 ul.tight{margin:0;padding-left:18px}label.pick{display:block;margin:2px 0}
@@ -513,7 +516,7 @@ HEAD_SAFE = ('<meta name="referrer" content="no-referrer">'
              "<script>if(top!==self){try{top.location=self.location.href}catch(e){document.documentElement.style.display='none'}}</script>")
 
 
-VERSION = "0.12.3"
+VERSION = "0.12.5"
 # 쪽(v0.8.0, D-0011 · D-0012): 홈의 카드 넷이 차례로 등록 → 장면 작업 → 검수 → 결과. 쪽마다 주소 앞머리(/reg · /work · /qa · /kg).
 # 화면마다 주인 쪽이 있고(owner), 쪽 안에서는 다른 쪽 주인 화면으로 가는 링크가 없다(page()가 글로 바꾼다). 옆 쪽으로는 홈을 거쳐 간다.
 SIDES = {"reg": "등록", "work": "장면 작업", "qa": "검수", "kg": "결과"}
@@ -1851,6 +1854,11 @@ def evidence_pane(e: dict, t: dict, ev: dict, pickable: bool) -> str:
     return "".join(b)
 
 
+# 아래에 붙은 판단 칸(검수 판정 · 사료 기준 승인)의 접기 단추. 스크립트가 붙이며 드러낸다(스크립트가 없으면 숨은 채)
+FOLD_BTN = ("<button type='button' class='quiet jfold' hidden aria-expanded='true' "
+            "title='이 칸을 한 줄로 접거나 다시 펼칩니다. 이 브라우저가 기억해 다음 화면에서도 그대로입니다'>접기</button>")
+
+
 def judge_panel(iid: str, k: int, e: dict, t: dict, kind: str, c: dict, items: list[dict]) -> str:
     """판정 한 번에 저장: 판정 값 + (위에서 고른) 근거. 화면 아래에 붙어 있다."""
     st = review_state()
@@ -1874,13 +1882,16 @@ def judge_panel(iid: str, k: int, e: dict, t: dict, kind: str, c: dict, items: l
     nxt = next_item(c, items, k)
     after = "저장하면 다음 항목으로 넘어갑니다." if nxt else "이 장면의 마지막 미판정 항목입니다."
     hint = "차이" if kind == "판정" else "다른 대상"
-    return (f"<form method='post' action='{U(f'/input/{iid}/item/{k}/judge')}' class='judge judge-form' id='judge-form'>"
+    # 접기(v0.12.4, B-0031): 낮은 화면에서 아래에 붙은 이 칸이 장면을 가리면 한 줄로 접는다. 접어도 키보드로 판정된다
+    fold_note = ((f"지금 판정 ‘{reviews.label(kind, cur['value'])}’. " if cur else "")
+                 + f"접어 두었습니다. 키보드 1~{len(btns)}로도 판정됩니다.")
+    return (f"<form method='post' action='{U(f'/input/{iid}/item/{k}/judge')}' class='judge judge-form' id='judge-form' data-fold='judge'>"
             f"<input type='hidden' name='csrf' value='{E(s.csrf) if s else ''}'>"
             f"<input type='hidden' name='source' value='{E(e['source'])}'><input type='hidden' name='relation' value='{E(e['relation'])}'>"
             f"<input type='hidden' name='target' value='{E(e['target'])}'>"
             f"<input type='hidden' name='seen' value='{st.last_n(key) if st else 0}'>"
-            f"<h2 id='judge'>{'정체 확인' if kind == '정체 확인' else '판정'} <span class='small muted'>누르면 바로 저장됩니다(키보드 1~{len(btns)}). "
-            f"{after} 누가 판정했는지 남고, 언제든 고칠 수 있습니다.</span></h2>"
+            f"<h2 id='judge'>{FOLD_BTN}{'정체 확인' if kind == '정체 확인' else '판정'} <span class='small muted jhint'>누르면 바로 저장됩니다(키보드 1~{len(btns)}). "
+            f"{after} 누가 판정했는지 남고, 언제든 고칠 수 있습니다.</span><span class='small muted jfold-note'>{E(fold_note)}</span></h2>"
             f"{now_txt}<div class='jbtns'>{''.join(btns)}</div>"
             f"<details class='memo' id='memo'><summary>메모 적기({E(hint)}"
             + (", 없어야 함, 요소가 틀림" if kind == "판정" else ", 없어야 함") + "에는 꼭 적어 주세요)</summary>"
@@ -4228,8 +4239,8 @@ def frame_images() -> dict[str, str]:
 
 REL_KO = {"depicts": "묘사", "wears": "입음", "participatesIn": "참여", "isNextInSequenceTo": "다음 차례", "goesWith": "함께 놓임",
           "hasPart": "부분", "reenacts": "재현", "isLocatedIn": "안에 있음", "happenedAt": "일어난 곳", "type": "유형",
-          "isKindOf": "상위 유형", "documents": "기록", "isHeldAt": "열린 곳"}
-NORM_RELS = [("ekc:wears", "입음"), ("ekc:participatesIn", "참여"), (SCHEMA.NEXT, "다음 차례"), ("ekc:goesWith", "함께 놓임")]
+          "isKindOf": "상위 유형", "documents": "기록", "isHeldAt": "열린 곳", "isWornIn": "입는 의례"}
+NORM_RELS = [("ekc:wears", "입음"), (SCHEMA.WORN_IN, "입는 의례"), ("ekc:participatesIn", "참여"), (SCHEMA.NEXT, "다음 차례"), ("ekc:goesWith", "함께 놓임")]
 
 
 def view_sparql(node: str = "") -> bytes:

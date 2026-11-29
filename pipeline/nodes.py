@@ -16,7 +16,7 @@ import re
 
 from . import schema as SCHEMA
 from .common import DATA, SUBCLASS, josa, new_node_id, norm_name, now, read_json, registry, registry_lock, write_json
-from .schema import BROADER, DOCUMENTS, HELD_AT, NEXT, WITHIN
+from .schema import BROADER, DOCUMENTS, HELD_AT, NEXT, WITHIN, WORN_IN
 
 PLACE_LEVELS = ["지역", "시설", "전각", "구획"]
 PLACE_TYPE = "장소"                     # 장소 유형(코드는 옛 이름 그대로, 스키마 판 3)
@@ -34,9 +34,11 @@ LINK_RELS = {
     NEXT: "앞 절차(이 절차가 그 다음)",   # 차례(v0.10.2: 의례 나무 씨앗 · 노드 화면)
     DOCUMENTS: "기록한 일",               # 기록 층(의궤 · 회화 · 문헌 -> 사건, v0.10.2)
     HELD_AT: "열린 곳",                   # 행사 -> 곳(v0.10.2)
+    WORN_IN: "입는 의례",                 # 복장 · 복식 -> 의례(규범, v0.12.5)
 }
 EVENT_SUBS = ["사건", "행사"]
 RECORD_SUBS = ["의궤", "회화", "문헌"]
+CLOTHING_SUBS = ["복장", "복식"]
 CONF = ("확실", "추정")
 PERIOD_RE = re.compile(r"^\d{3,4}(-\d{3,4})?$")
 

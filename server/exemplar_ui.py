@@ -590,9 +590,10 @@ def view_approve(qs: dict) -> bytes:
     b.append("<h3>기록</h3>" + history(cur))
     b.append("<h3>이어진 재현</h3>" + linked_list(cur))
     dis = "" if approver() else f" disabled title='승인과 거부는 승인자({E(', '.join(approvers()) or '정하지 않음')})만 할 수 있습니다'"
-    b.append(f"<form method='post' action='{A.U(f'/exemplar/{cur}/decide')}' class='judge'>{A.csrf_field()}"
+    b.append(f"<form method='post' action='{A.U(f'/exemplar/{cur}/decide')}' class='judge' data-fold='decide'>{A.csrf_field()}"
              f"<input type='hidden' name='version' value='{E(str(ex.get('version', 1)))}'>"
-             "<h2>판단 <span class='small muted'>거부할 때는 사유를 꼭 적어 주세요. 승인할 때도 적을 수 있습니다.</span></h2>"
+             f"<h2>{A.FOLD_BTN}판단 <span class='small muted jhint'>거부할 때는 사유를 꼭 적어 주세요. 승인할 때도 적을 수 있습니다.</span>"
+             "<span class='small muted jfold-note'>접어 두었습니다. 승인 · 거부는 펼친 뒤에 누릅니다.</span></h2>"
              f"<textarea name='reason' maxlength='2000' style='min-height:60px;font:inherit' placeholder='사유'{dis}></textarea>"
              f"<div class='btns'><button type='submit' name='action' value='approve' class='btn'{dis}>승인</button>"
              f"<button type='submit' name='action' value='reject' class='btn ghost'{dis}>거부</button>"
@@ -1295,12 +1296,13 @@ def node_extra(nid: str, n: dict) -> str:
                      f"<div><label>{when}(1636 · 1721-1724, 비우면 지움)</label><input name='period' value='{E(c.get('period', ''))}'></div>"
                      f"<div style='grid-column:span 2'><label>{hint}</label><input name='basis' value='{E(c.get('period_basis', ''))}'></div>"
                      "<div><button type='submit' class='btn ghost'>저장</button></div></form>")
-    links_here = NODES.PLACE_SUBS + [NODES.RITUAL] + NODES.EVENT_SUBS + NODES.RECORD_SUBS
+    links_here = NODES.PLACE_SUBS + [NODES.RITUAL] + NODES.EVENT_SUBS + NODES.RECORD_SUBS + NODES.CLOTHING_SUBS
     if admin() and sub in links_here:
         rels = ([NODES.WITHIN, "dcterms:type"] if sub in NODES.PLACE_LEVELS else
                 [NODES.BROADER, "dcterms:hasPart", NODES.NEXT] if sub == NODES.RITUAL else
                 ["dcterms:type"] + ([NODES.HELD_AT] if sub == "행사" else []) if sub in NODES.EVENT_SUBS else
-                [NODES.DOCUMENTS] if sub in NODES.RECORD_SUBS else [])
+                [NODES.DOCUMENTS] if sub in NODES.RECORD_SUBS else
+                [NODES.WORN_IN] if sub in NODES.CLOTHING_SUBS else [])
         rank = NODES.LEVEL_RANK.get(sub, -1)
         if sub in NODES.PLACE_LEVELS and rank == 0:
             rels = [r for r in rels if r != NODES.WITHIN]   # 지역은 맨 위라 안에 있을 곳이 없다
@@ -1309,7 +1311,8 @@ def node_extra(nid: str, n: dict) -> str:
             subs_for = {NODES.WITHIN: NODES.PLACE_LEVELS[rank - 1:rank] if rank > 0 else [],
                         "dcterms:type": [NODES.RITUAL] if sub in NODES.EVENT_SUBS else [NODES.PLACE_TYPE],
                         NODES.BROADER: [NODES.RITUAL], "dcterms:hasPart": [NODES.RITUAL], NODES.NEXT: [NODES.RITUAL],
-                        NODES.DOCUMENTS: ["사건", NODES.RITUAL] if sub == "문헌" else ["사건"], NODES.HELD_AT: NODES.PLACE_LEVELS}
+                        NODES.DOCUMENTS: ["사건", NODES.RITUAL] if sub == "문헌" else ["사건"], NODES.HELD_AT: NODES.PLACE_LEVELS,
+                        NODES.WORN_IN: [NODES.RITUAL]}
             below = {r: {nid} | (set(NODES.descendants(nid, r, cs)) if r in (NODES.WITHIN, NODES.BROADER) else set())
                      for r in rels if r != "dcterms:type"}
             cur = "".join(f"<li>{E(NODES.LINK_RELS[x['rel']])} {nlink(x['to'])} <span class='small muted'>{E(x.get('검증', ''))} · {E(x.get('by', ''))}</span> "

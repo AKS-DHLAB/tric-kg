@@ -136,6 +136,7 @@ HELD_IN = "ekc:isPerformedAt"       # 의례가 치러지는 곳(규범), 옛 tr
 NEXT = "edm:isNextInSequenceTo"     # 의례의 차례(A가 B 다음), 옛 edm:isNextInSequence
 HELD_AT = "ekc:isHeldAt"            # 행사가 열린 곳(사람이 노드 화면에서, 판 7)
 DOCUMENTS = "ekc:documents"         # 기록(의궤 · 회화 · 문헌)이 기록한 일(사건), 저작이 기록한 행사
+WORN_IN = "ekc:isWornIn"            # 복장 · 복식을 입는 의례(규범, 근거 글 · 사람이 노드 화면에서, 판 9)
 RENAMED_RELS = {"tric:within": WITHIN, "skos:broader": BROADER, "tric:heldIn": HELD_IN, "edm:isNextInSequence": NEXT}
 
 
