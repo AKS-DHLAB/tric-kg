@@ -1,0 +1,1194 @@
+{
+ "schema_version": 13,
+ "about": "tric-kg 지식그래프의 스키마. 바탕 어휘는 EKC 2025 [v2025.1.17]이다.",
+ "changes": [
+  {
+   "version": 13,
+   "at": "2026-12-28",
+   "by": "TRIC",
+   "why": "공개본의 스키마. 앞선 판의 기록은 싣지 않음",
+   "what": []
+  }
+ ],
+ "fixed": {
+  "upper_classes": {
+   "Actor": "Actor(행위 주체)",
+   "Place": "Place(장소)",
+   "Architecture": "Architecture(건축)",
+   "Object": "Object(대상물)",
+   "Clothing": "Clothing(옷차림)",
+   "Record": "Record(기록물)",
+   "Work": "Work(작품)",
+   "Event": "Event(사건)",
+   "Concept": "Concept(개념)",
+   "Scene": "Scene(씬)",
+   "Frame": "Frame(프레임)"
+  },
+  "upper_iri": {
+   "Actor": "ekc:Actor",
+   "Place": "ekc:Place",
+   "Architecture": "ekc:Architecture",
+   "Object": "ekc:Object",
+   "Clothing": "ekc:Clothing",
+   "Record": "ekc:Record",
+   "Work": "ekc:Work",
+   "Event": "ekc:Event",
+   "Concept": "ekc:Concept",
+   "Scene": "tric:Scene",
+   "Frame": "tric:Frame"
+  },
+  "ekc": {
+   "release": "EKC 2025 [v2025.1.17]",
+   "namespace": "http://dh.aks.ac.kr/ontologies/ekc#",
+   "ontology": "http://dh.aks.ac.kr/ontologies/ekc",
+   "version_iri": "http://dh.aks.ac.kr/ontologies/ekc-2025",
+   "doi": "10.5281/zenodo.19737358",
+   "note": "EKC 파일(ekc-2025.ttl)은 불러오지 않는다(owl:imports 없음)."
+  },
+  "media": [
+   "work",
+   "scene",
+   "frame"
+  ],
+  "unclassified": "미분류",
+  "values": {
+   "confidence": [
+    "확실",
+    "추정",
+    "불확실"
+   ],
+   "judgement": [
+    "일치",
+    "차이",
+    "그 밖",
+    "근거 없음",
+    "요소가 틀림",
+    "근거가 서로 다름"
+   ],
+   "verification": [
+    "LLM 초안",
+    "기계 초안",
+    "입력 메타",
+    "인간 확인",
+    "인간 수정"
+   ],
+   "node_status": [
+    "정식",
+    "제안",
+    "그만 씀"
+   ],
+   "evidence_status": [
+    "자동 후보",
+    "사람 확인"
+   ],
+   "layer": [
+    "층3",
+    "층2",
+    "층1",
+    "층4"
+   ],
+   "choice": [
+    "선택지",
+    "선택지 없음"
+   ],
+   "item_status": [
+    "active",
+    "retired",
+    "blocked"
+   ],
+   "filled_by": [
+    "1단계",
+    "LLM(프레임)",
+    "사람 칸",
+    "근거",
+    "사람"
+   ],
+   "approval": [
+    "승인 대기",
+    "승인",
+    "거부"
+   ],
+   "exemplar_genre": [
+    "사건",
+    "글의 대목"
+   ],
+   "exemplar_confidence": [
+    "확실",
+    "추정",
+    "미상"
+   ],
+   "evidence_grade": [
+    "해당 없음"
+   ],
+   "source_kind": [
+    "원자료",
+    "2차 자료"
+   ],
+   "kind_note": [],
+   "rights": [
+    "수집",
+    "링크만",
+    "제외"
+   ],
+   "description_source": [
+    "글에서",
+    "그림에서",
+    "영상에서"
+   ],
+   "aspect": [
+    "측면1",
+    "측면2"
+   ],
+   "cell_state": [
+    "있음",
+    "추정",
+    "닫음",
+    "해당 없음"
+   ]
+  }
+ },
+ "subclasses": {
+  "work": {
+   "name": "저작",
+   "upper": "Work",
+   "prefix": "W",
+   "fixed": true,
+   "status": "active",
+   "depicts_target": false,
+   "judged": null,
+   "llm_pick": "아니오",
+   "filled_by": "1단계",
+   "desc": "영상, 그림, 글처럼 하나로 다루는 저작물.",
+   "examples": []
+  },
+  "scene": {
+   "name": "씬",
+   "upper": "Scene",
+   "prefix": "W##-K",
+   "fixed": true,
+   "status": "active",
+   "depicts_target": false,
+   "judged": null,
+   "llm_pick": "아니오",
+   "filled_by": "1단계",
+   "desc": "장면 하나.",
+   "examples": []
+  },
+  "frame": {
+   "name": "프레임",
+   "upper": "Frame",
+   "prefix": "W##-K##-I",
+   "fixed": true,
+   "status": "active",
+   "depicts_target": false,
+   "judged": null,
+   "llm_pick": "아니오",
+   "filled_by": "1단계",
+   "desc": "씬에서 뽑은 정지 이미지 한 장.",
+   "examples": []
+  },
+  "개념(의례)": {
+   "name": "개념(의례)",
+   "upper": "Concept",
+   "prefix": "R",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "판정",
+   "llm_pick": "예",
+   "filled_by": "LLM(프레임)",
+   "ekc_class": "ekc:의례",
+   "desc": "의례의 유형과 절차.",
+   "examples": []
+  },
+  "개념(신분)": {
+   "name": "개념(신분)",
+   "upper": "Concept",
+   "prefix": "S",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "판정",
+   "llm_pick": "예",
+   "filled_by": "LLM(프레임)",
+   "desc": "사람이 지닌 자리.",
+   "examples": []
+  },
+  "개념(역할)": {
+   "name": "개념(역할)",
+   "upper": "Concept",
+   "prefix": "S",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "판정",
+   "llm_pick": "예",
+   "filled_by": "LLM(프레임)",
+   "desc": "의례나 일에서 맡은 구실.",
+   "examples": []
+  },
+  "복장": {
+   "name": "복장",
+   "upper": "Clothing",
+   "prefix": "B",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "판정",
+   "llm_pick": "예",
+   "filled_by": "LLM(프레임)",
+   "ekc_class": "ekc:복장",
+   "desc": "갖추어 입는 옷 한 벌.",
+   "examples": []
+  },
+  "복식": {
+   "name": "복식",
+   "upper": "Clothing",
+   "prefix": "F",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "판정",
+   "llm_pick": "예",
+   "filled_by": "LLM(프레임)",
+   "ekc_class": "ekc:복식",
+   "desc": "낱개의 옷, 관모, 띠, 신, 장신구.",
+   "examples": []
+  },
+  "물품": {
+   "name": "물품",
+   "upper": "Object",
+   "prefix": "M",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "판정",
+   "llm_pick": "예",
+   "filled_by": "LLM(프레임)",
+   "ekc_class": "ekc:물품",
+   "desc": "의례에 쓰는 물건, 기물, 가구.",
+   "examples": []
+  },
+  "의장": {
+   "name": "의장",
+   "upper": "Object",
+   "parent": "물품",
+   "prefix": "M",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "판정",
+   "llm_pick": "예",
+   "filled_by": "LLM(프레임)",
+   "ekc_class": "ekc:물품",
+   "desc": "의례에 쓰는 의장물.",
+   "examples": []
+  },
+  "장소": {
+   "name": "장소 유형",
+   "upper": "Place",
+   "prefix": "L",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "판정",
+   "llm_pick": "유형만",
+   "filled_by": "LLM(프레임)",
+   "desc": "곳의 일반 이름.",
+   "examples": []
+  },
+  "지역": {
+   "name": "지역",
+   "upper": "Place",
+   "prefix": "L",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "정체 확인",
+   "llm_pick": "아니오",
+   "filled_by": "사람 칸",
+   "desc": "도성, 고을 같은 넓은 땅.",
+   "examples": []
+  },
+  "시설": {
+   "name": "시설",
+   "upper": "Place",
+   "prefix": "L",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "정체 확인",
+   "llm_pick": "아니오",
+   "filled_by": "사람 칸",
+   "ekc_class": "ekc:장소",
+   "desc": "하나의 권역이나 단을 이룬 곳.",
+   "examples": []
+  },
+  "전각": {
+   "name": "전각",
+   "upper": "Place",
+   "prefix": "L",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "정체 확인",
+   "llm_pick": "아니오",
+   "filled_by": "사람 칸",
+   "ekc_class": "ekc:장소",
+   "desc": "건물 하나.",
+   "examples": []
+  },
+  "구획": {
+   "name": "구획",
+   "upper": "Place",
+   "prefix": "L",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "정체 확인",
+   "llm_pick": "아니오",
+   "filled_by": "사람 칸",
+   "ekc_class": "ekc:장소",
+   "desc": "건물이나 시설 안팎의 한 자리.",
+   "examples": []
+  },
+  "건축 요소": {
+   "name": "건축 요소",
+   "upper": "Architecture",
+   "prefix": "A",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "판정",
+   "llm_pick": "예",
+   "filled_by": "LLM(프레임)",
+   "ekc_class": "ekc:건축부품",
+   "desc": "건물이나 시설에 딸린 부재, 설비, 장식.",
+   "examples": []
+  },
+  "인물": {
+   "name": "인물",
+   "upper": "Actor",
+   "prefix": "P",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "정체 확인",
+   "llm_pick": "아니오",
+   "filled_by": "사람 칸",
+   "ekc_class": "ekc:인물",
+   "desc": "사람.",
+   "examples": []
+  },
+  "단체": {
+   "name": "단체",
+   "upper": "Actor",
+   "prefix": "G",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "정체 확인",
+   "llm_pick": "아니오",
+   "filled_by": "사람 칸",
+   "desc": "기관이나 단체.",
+   "examples": []
+  },
+  "사건": {
+   "name": "사건",
+   "upper": "Event",
+   "prefix": "V",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": true,
+   "judged": "정체 확인",
+   "llm_pick": "아니오",
+   "filled_by": "사람 칸",
+   "ekc_class": "ekc:사건",
+   "desc": "특정한 때에 있었던 일.",
+   "examples": []
+  },
+  "행사": {
+   "name": "행사",
+   "upper": "Event",
+   "prefix": "V",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": false,
+   "judged": null,
+   "llm_pick": "아니오",
+   "filled_by": "사람 칸",
+   "ekc_class": "ekc:행사",
+   "desc": "오늘날의 기념 행사나 재현 행사.",
+   "examples": []
+  },
+  "모범 예시": {
+   "name": "사료 기준",
+   "upper": "Event",
+   "prefix": "V",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": false,
+   "judged": null,
+   "llm_pick": "아니오",
+   "filled_by": "사람",
+   "ekc_class": "ekc:사건",
+   "ekc_genre": "사건",
+   "desc": "씬을 비교하는 기준으로 사료에서 세운 것(사료 기준).",
+   "examples": []
+  },
+  "의궤": {
+   "name": "의궤",
+   "upper": "Record",
+   "prefix": "D",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": false,
+   "judged": null,
+   "llm_pick": "아니오",
+   "filled_by": "근거",
+   "ekc_class": "ekc:문헌",
+   "desc": "국가와 왕실의 의례와 행사를 기록한 책.",
+   "examples": []
+  },
+  "회화": {
+   "name": "회화",
+   "upper": "Record",
+   "prefix": "D",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": false,
+   "judged": null,
+   "llm_pick": "아니오",
+   "filled_by": "근거",
+   "ekc_class": "ekc:시각자료",
+   "desc": "그림 자료.",
+   "examples": []
+  },
+  "문헌": {
+   "name": "문헌",
+   "upper": "Record",
+   "prefix": "D",
+   "fixed": false,
+   "status": "active",
+   "depicts_target": false,
+   "judged": null,
+   "llm_pick": "아니오",
+   "filled_by": "근거",
+   "ekc_class": "ekc:문헌",
+   "desc": "의궤가 아닌 글 자료.",
+   "examples": []
+  },
+  "미분류": {
+   "name": "미분류",
+   "upper": "Object",
+   "prefix": "X",
+   "fixed": true,
+   "status": "active",
+   "depicts_target": true,
+   "judged": null,
+   "llm_pick": "예",
+   "filled_by": "LLM(프레임)",
+   "desc": "범주를 정하지 않은 것.",
+   "examples": []
+  }
+ },
+ "relations": {
+  "ekc:depicts": {
+   "fixed": true,
+   "desc": "씬이나 그림이 그것을 보여 줌.",
+   "pairs": [
+    {
+     "from": [
+      "scene"
+     ],
+     "to": "@depicts_target",
+     "filled_by": [
+      "LLM(프레임)",
+      "사람 칸"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "회화",
+      "의궤"
+     ],
+     "to": "@depicts_target",
+     "filled_by": [
+      "근거"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "dcterms:hasPart": {
+   "fixed": true,
+   "desc": "목적어가 주어의 부분임.",
+   "pairs": [
+    {
+     "from": [
+      "work"
+     ],
+     "to": [
+      "scene"
+     ],
+     "filled_by": [
+      "1단계"
+     ],
+     "status": "active",
+     "layer": "층4"
+    },
+    {
+     "from": [
+      "scene"
+     ],
+     "to": [
+      "frame"
+     ],
+     "filled_by": [
+      "1단계"
+     ],
+     "status": "active",
+     "layer": "층4"
+    },
+    {
+     "from": [
+      "개념(의례)"
+     ],
+     "to": [
+      "개념(의례)"
+     ],
+     "filled_by": [
+      "근거",
+      "사람"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "복장"
+     ],
+     "to": [
+      "복식"
+     ],
+     "filled_by": [
+      "근거",
+      "사람"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "장소",
+      "시설"
+     ],
+     "to": [
+      "건축 요소"
+     ],
+     "filled_by": [
+      "근거",
+      "사람"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "사건"
+     ],
+     "to": [
+      "모범 예시"
+     ],
+     "filled_by": [
+      "사람"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "dcterms:type": {
+   "fixed": true,
+   "desc": "목적어의 유형에 듦.",
+   "pairs": [
+    {
+     "from": [
+      "사건",
+      "행사"
+     ],
+     "to": [
+      "개념(의례)"
+     ],
+     "filled_by": [
+      "근거",
+      "사람 칸",
+      "사람"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "지역",
+      "시설",
+      "전각",
+      "구획"
+     ],
+     "to": [
+      "장소"
+     ],
+     "filled_by": [
+      "사람",
+      "근거"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "모범 예시"
+     ],
+     "to": [
+      "개념(의례)"
+     ],
+     "filled_by": [
+      "사람"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "dcterms:isReplacedBy": {
+   "fixed": true,
+   "desc": "목적어의 노드가 대신함.",
+   "pairs": [
+    {
+     "from": "@any",
+     "to": "@any",
+     "filled_by": [
+      "사람"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "edm:isNextInSequenceTo": {
+   "fixed": false,
+   "desc": "주어가 목적어 다음에 옴.",
+   "pairs": [
+    {
+     "from": [
+      "개념(의례)"
+     ],
+     "to": [
+      "개념(의례)"
+     ],
+     "filled_by": [
+      "근거",
+      "사람"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "ekc:participatesIn": {
+   "fixed": false,
+   "desc": "그 일이나 의례에 참여함.",
+   "pairs": [
+    {
+     "from": [
+      "개념(신분)"
+     ],
+     "to": [
+      "개념(의례)",
+      "행사"
+     ],
+     "filled_by": [
+      "근거"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "개념(역할)"
+     ],
+     "to": [
+      "개념(의례)",
+      "행사"
+     ],
+     "filled_by": [
+      "근거"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "인물"
+     ],
+     "to": [
+      "사건"
+     ],
+     "filled_by": [
+      "근거",
+      "사람 칸"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "인물",
+      "개념(신분)",
+      "개념(역할)"
+     ],
+     "to": [
+      "모범 예시"
+     ],
+     "filled_by": [
+      "사람"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "ekc:administrates": {
+   "fixed": false,
+   "desc": "단체가 의례를 주관함.",
+   "pairs": [
+    {
+     "from": [
+      "단체"
+     ],
+     "to": [
+      "개념(의례)"
+     ],
+     "filled_by": [
+      "근거"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "ekc:wears": {
+   "fixed": false,
+   "desc": "복장이나 복식을 입음.",
+   "pairs": [
+    {
+     "from": [
+      "개념(신분)",
+      "개념(역할)"
+     ],
+     "to": [
+      "복장",
+      "복식"
+     ],
+     "filled_by": [
+      "근거"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "ekc:isWornIn": {
+   "fixed": false,
+   "desc": "그 의례에 입음.",
+   "pairs": [
+    {
+     "from": [
+      "복장",
+      "복식"
+     ],
+     "to": [
+      "개념(의례)"
+     ],
+     "filled_by": [
+      "근거",
+      "사람"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "ekc:isUsedIn": {
+   "fixed": false,
+   "desc": "그 의례나 일에 씀.",
+   "pairs": [
+    {
+     "from": [
+      "물품",
+      "의장"
+     ],
+     "to": [
+      "개념(의례)"
+     ],
+     "filled_by": [
+      "근거"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "물품",
+      "의장"
+     ],
+     "to": [
+      "모범 예시"
+     ],
+     "filled_by": [
+      "사람"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "ekc:goesWith": {
+   "fixed": false,
+   "desc": "두 물건을 함께 놓거나 씀.",
+   "pairs": [
+    {
+     "from": [
+      "물품",
+      "의장"
+     ],
+     "to": [
+      "물품",
+      "의장"
+     ],
+     "filled_by": [
+      "근거"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "edm:happenedAt": {
+   "fixed": false,
+   "desc": "그 일이 일어난 곳.",
+   "pairs": [
+    {
+     "from": [
+      "사건",
+      "모범 예시"
+     ],
+     "to": [
+      "장소",
+      "지역",
+      "시설",
+      "전각",
+      "구획"
+     ],
+     "filled_by": [
+      "근거",
+      "사람 칸"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "ekc:isHeldAt": {
+   "fixed": false,
+   "desc": "행사가 열린 곳.",
+   "pairs": [
+    {
+     "from": [
+      "행사"
+     ],
+     "to": [
+      "장소",
+      "지역",
+      "시설",
+      "전각",
+      "구획"
+     ],
+     "filled_by": [
+      "사람"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "ekc:isPerformedAt": {
+   "fixed": false,
+   "desc": "의례를 치르는 곳.",
+   "pairs": [
+    {
+     "from": [
+      "개념(의례)"
+     ],
+     "to": [
+      "장소"
+     ],
+     "filled_by": [
+      "근거"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "tric:reenacts": {
+   "fixed": false,
+   "desc": "씬이 그 사료 기준의 일을 재현함.",
+   "pairs": [
+    {
+     "from": [
+      "scene"
+     ],
+     "to": [
+      "모범 예시"
+     ],
+     "filled_by": [
+      "사람"
+     ],
+     "status": "active",
+     "layer": "층3"
+    }
+   ]
+  },
+  "ekc:isLocatedIn": {
+   "fixed": false,
+   "desc": "다른 곳의 안에 있음.",
+   "pairs": [
+    {
+     "from": [
+      "구획",
+      "전각",
+      "시설",
+      "지역"
+     ],
+     "to": [
+      "전각",
+      "시설",
+      "지역"
+     ],
+     "filled_by": [
+      "사람",
+      "근거"
+     ],
+     "status": "active",
+     "layer": "층1"
+    }
+   ]
+  },
+  "ekc:isKindOf": {
+   "fixed": false,
+   "desc": "주어가 목적어의 한 종류임.",
+   "pairs": [
+    {
+     "from": [
+      "개념(의례)"
+     ],
+     "to": [
+      "개념(의례)"
+     ],
+     "filled_by": [
+      "근거",
+      "사람"
+     ],
+     "status": "active",
+     "layer": "층2"
+    }
+   ]
+  },
+  "ekc:documents": {
+   "fixed": false,
+   "desc": "기록물이 그 일을 기록함.",
+   "pairs": [
+    {
+     "from": [
+      "의궤"
+     ],
+     "to": [
+      "사건"
+     ],
+     "filled_by": [
+      "근거",
+      "사람"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "문헌"
+     ],
+     "to": [
+      "개념(의례)",
+      "사건"
+     ],
+     "filled_by": [
+      "근거",
+      "사람"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "회화"
+     ],
+     "to": [
+      "사건"
+     ],
+     "filled_by": [
+      "사람"
+     ],
+     "status": "active"
+    },
+    {
+     "from": [
+      "work"
+     ],
+     "to": [
+      "행사"
+     ],
+     "filled_by": [
+      "사람 칸"
+     ],
+     "status": "active",
+     "layer": "층3"
+    }
+   ]
+  },
+  "ekc:mentions": {
+   "fixed": false,
+   "desc": "기록물이 그것을 언급함.",
+   "pairs": [
+    {
+     "from": [
+      "의궤",
+      "문헌"
+     ],
+     "to": "@concepts",
+     "filled_by": [
+      "근거"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "edm:isRelatedTo": {
+   "fixed": false,
+   "desc": "그 밖의 관련.",
+   "pairs": [
+    {
+     "from": "@any",
+     "to": "@any",
+     "filled_by": [
+      "사람"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "edm:currentLocation": {
+   "fixed": false,
+   "desc": "기록물이 지금 있는 곳.",
+   "pairs": [
+    {
+     "from": [
+      "의궤",
+      "회화",
+      "문헌"
+     ],
+     "to": [
+      "장소"
+     ],
+     "filled_by": [
+      "근거"
+     ],
+     "status": "active"
+    }
+   ]
+  },
+  "owl:sameAs": {
+   "fixed": false,
+   "desc": "두 노드가 같은 것을 가리킴.",
+   "pairs": [
+    {
+     "from": "@same",
+     "to": "@same",
+     "filled_by": [
+      "사람"
+     ],
+     "status": "active"
+    }
+   ]
+  }
+ },
+ "extra_fields": {
+  "색": {
+   "applies_to": [
+    "복식",
+    "복장",
+    "물품",
+    "의장"
+   ],
+   "multi": true,
+   "filled_by": [
+    "LLM(프레임)",
+    "근거"
+   ],
+   "status": "active",
+   "desc": "보이는 색."
+  },
+  "착용_신분": {
+   "applies_to": [
+    "복식",
+    "복장",
+    "물품",
+    "의장"
+   ],
+   "multi": true,
+   "filled_by": [
+    "LLM(프레임)"
+   ],
+   "status": "retired",
+   "desc": "옛 칸."
+  },
+  "속한_것": {
+   "applies_to": "@depicts_target",
+   "multi": false,
+   "filled_by": [
+    "LLM(프레임)"
+   ],
+   "status": "active",
+   "desc": "이 씬에서 그것이 속한 노드 id."
+  },
+  "그림_주제": {
+   "applies_to": [
+    "물품",
+    "의장"
+   ],
+   "multi": false,
+   "filled_by": [
+    "LLM(프레임)"
+   ],
+   "status": "active",
+   "desc": "병풍이나 그림의 주제."
+  },
+  "관계_설명": {
+   "applies_to": "@any",
+   "multi": false,
+   "filled_by": [
+    "사람"
+   ],
+   "status": "active",
+   "desc": "관계에 대한 설명 글."
+  },
+  "입은_사람": {
+   "applies_to": [
+    "복식",
+    "복장",
+    "물품",
+    "의장"
+   ],
+   "multi": true,
+   "filled_by": [
+    "LLM(프레임)"
+   ],
+   "status": "active",
+   "desc": "이 씬에서 그것을 입거나 쓴 사람의 노드 id."
+  }
+ },
+ "topics": {
+  "주제 1": {
+   "status": "active"
+  },
+  "주제 2": {
+   "status": "active"
+  }
+ }
+}

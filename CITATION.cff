@@ -1,0 +1,52 @@
+cff-version: 1.2.0
+message: "이 소프트웨어를 쓰거나 언급할 때에는 아래와 같이 인용해 주세요. If you use this software, please cite it as below."
+type: software
+title: "TRIC-KG: A Human-in-the-Loop Web System for Building Source-Grounded Knowledge Graphs of Korean Cultural Heritage"
+version: 0.17.4
+date-released: 2026-12-28
+authors:
+  - family-names: Lee
+    given-names: Siheon
+    affiliation: "The Academy of Korean Studies"
+    orcid: "https://orcid.org/0009-0001-3177-9120"
+  - family-names: Lee
+    given-names: Yunseo
+    affiliation: "The Academy of Korean Studies"
+    orcid: "https://orcid.org/0009-0006-4281-0628"
+  - family-names: Jeon
+    given-names: Yunu
+    affiliation: "The Academy of Korean Studies"
+repository-code: "https://github.com/AKS-DHLAB/tric-kg"
+abstract: "LLM 에이전트가 의궤 원문에서 뽑은 초안을 사람이 원문과 비교해 정하고, 두 사람이 승인한 장면만 골든 셋으로 내보내는 지식그래프 구축 웹 시스템."
+keywords:
+  - knowledge graph
+  - digital humanities
+  - cultural heritage
+  - human-in-the-loop
+  - uigwe
+  - Korean studies
+# 이 소프트웨어를 만든 과제와 그 연구진
+references:
+  - type: generic
+    title: "전통문화유산 애니메이션 활용을 위한 한국 전통문화유산 데이터 조사·정리"
+    year: 2026
+    authors:
+      - family-names: Kim
+        given-names: Byungjun
+        affiliation: "The Academy of Korean Studies"
+        orcid: "https://orcid.org/0000-0001-9925-9343"
+      - family-names: Kim
+        given-names: Ba-ro
+        affiliation: "The Academy of Korean Studies"
+        orcid: "https://orcid.org/0000-0002-4456-9616"
+      - family-names: Lee
+        given-names: Yunseo
+        affiliation: "The Academy of Korean Studies"
+        orcid: "https://orcid.org/0009-0006-4281-0628"
+      - family-names: Lee
+        given-names: Siheon
+        affiliation: "The Academy of Korean Studies"
+        orcid: "https://orcid.org/0009-0001-3177-9120"
+      - family-names: Jeon
+        given-names: Yunu
+        affiliation: "The Academy of Korean Studies"

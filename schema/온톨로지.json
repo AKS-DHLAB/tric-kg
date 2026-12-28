@@ -1,0 +1,1016 @@
+{
+ "about": "ontology.ttl(pipeline/ontology.py)에 나가는 이름과 뜻. quotes의 정의는 바깥 어휘의 원문 그대로다.",
+ "head": {
+  "label": "TRIC 온톨로지",
+  "comment": "사료와 비교하며 만드는 전통문화 지식그래프의 온톨로지. 바탕 어휘는 한국학중앙연구원의 EKC 2025이고, 거기에 없는 관계와 속성은 tric:으로 더함. 바깥 어휘의 정의는 원문 그대로 skos:definition에, 가져온 곳은 dcterms:source에 적음. tric:의 주소는 아직 정하지 않은 임시 주소.",
+  "notes": [
+   "EKC 2025의 이름공간(http://dh.aks.ac.kr/ontologies/ekc#)과 판 주소(http://dh.aks.ac.kr/ontologies/ekc-2025)에는 세부 판 번호가 없음. 2026-12-23에 이 주소를 열면 v2025.1.18(2026-05-25)이 나오지만, 이 온톨로지는 정식 배포판 v2025.1.17(https://doi.org/10.5281/zenodo.19737358)을 따름. 두 판의 설명 글(dc:description) 239개는 서로 같음.",
+   "옮긴 정의 글의 이용 조건: EKC 2025와 EKC 1.1은 CC BY-SA 4.0(https://creativecommons.org/licenses/by-sa/4.0/), Dublin Core는 CC BY 4.0(https://creativecommons.org/licenses/by/4.0/). 글자는 바꾸지 않음."
+  ],
+  "top": [
+   "TRIC 온톨로지",
+   "",
+   "바탕 어휘는 한국학중앙연구원 디지털인문학연구소의 EKC 2025이고, 판은 정식 배포판 v2025.1.17임(https://doi.org/10.5281/zenodo.19737358).",
+   "아래의 ekc: 이름공간과 dcterms:conformsTo의 주소(http://dh.aks.ac.kr/ontologies/ekc-2025)에는 세부 판 번호가 없음.",
+   "2026-12-23에 이 주소를 열면 v2025.1.18(2026-05-25)이 나오지만, 이 파일은 v2025.1.17을 따름. 두 판의 설명 글(dc:description) 239개는 서로 같음.",
+   "",
+   "skos:definition: 바깥 어휘의 정의. 원문 그대로임. 가져온 곳은 dcterms:source에 적음.",
+   "rdfs:comment: 바깥 어휘에서는 TRIC에서의 쓰임(정의가 아님), tric: 이름에서는 TRIC의 정의.",
+   "skos:editorialNote: 원문에 정의가 없음, 다른 판에서 옮김, 이름의 뿌리 같은 알림.",
+   "",
+   "옮긴 정의 글의 이용 조건: EKC 2025와 EKC 1.1은 CC BY-SA 4.0(https://creativecommons.org/licenses/by-sa/4.0/), Dublin Core는 CC BY 4.0(https://creativecommons.org/licenses/by/4.0/)."
+  ]
+ },
+ "sources": {
+  "ekc2025": {
+   "iri": "https://doi.org/10.5281/zenodo.19737358",
+   "label": "EKC 2025 [v2025.1.17]",
+   "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "version_of": "http://dh.aks.ac.kr/ontologies/ekc",
+   "comment": "한국학중앙연구원 디지털인문학연구소의 EKC Data Model Ontology, 정식 배포판. 정의는 ekc-2025.ttl의 dc:description에서 옮김."
+  },
+  "ekc11": {
+   "iri": "https://dh.aks.ac.kr/Encyves/wiki/index.php/EKC_Data_Model-Draft_1.1",
+   "label": "EKC Data Model-Draft 1.1",
+   "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "comment": "한국학중앙연구원의 Encyves 위키에 있는 EKC의 옛 판(2019-09-23에 마지막으로 바뀐 쪽). EKC 2025에 설명이 없는 클래스의 정의를 이 쪽의 클래스 표에서 옮김. v2025.1.17의 정의가 아님."
+  },
+  "painting": {
+   "iri": "https://dh.aks.ac.kr/Encyves/wiki/index.php/%EA%B6%81%EC%A4%91%EA%B8%B0%EB%A1%9D%ED%99%94_%EC%98%A8%ED%86%A8%EB%A1%9C%EC%A7%80",
+   "label": "궁중기록화 온톨로지",
+   "license": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "comment": "한국학중앙연구원의 Encyves 위키에 있는 설계 시안(2017-11-14에 마지막으로 바뀐 쪽)."
+  },
+  "dcmi": {
+   "iri": "https://www.dublincore.org/specifications/dublin-core/dcmi-terms/2020-01-20/",
+   "label": "DCMI Metadata Terms",
+   "license": "https://creativecommons.org/licenses/by/4.0/",
+   "comment": "DCMI Recommendation, 2020-01-20. Copyright © 2020-01-20 Dublin Core™ Metadata Initiative(http://dublincore.org/about/copyright/)."
+  },
+  "edm": {
+   "iri": "https://pro.europeana.eu/files/Europeana_Professional/Share_your_data/Technical_requirements/EDM_Documentation/EDM_Definition_v5.2.8_102017.pdf",
+   "label": "Definition of the Europeana Data Model v5.2.8",
+   "comment": "Europeana의 EDM 정의 문서(2017-10). 이용 조건을 확인하지 못해 정의 글을 옮기지 않고 주소만 적음."
+  },
+  "lrm": {
+   "iri": "http://iflastandards.info/ns/lrm/lrmer/E2",
+   "label": "IFLA LRM: Work",
+   "comment": "IFLA Library Reference Model의 클래스 Work. 이름만 빌림."
+  },
+  "sillokdic": {
+   "iri": "http://encysillok.aks.ac.kr/Contents/index?Contents_id=00013395",
+   "label": "조선왕조실록사전 「의장(儀仗)」",
+   "comment": "한국학중앙연구원의 조선왕조실록사전 항목. 정의 한 문장을 옮김."
+  }
+ },
+ "quotes": {
+  "ekc:Actor": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "Historical figures; Organizations as collective actors and institutions as operating entities",
+     "en"
+    ],
+    [
+     "역사적인 인물. 집단적 행위 주체로서의 단체, 운영주체로서의 기관",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:Place": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "Places related to historical events or characters; Places where historical relics or artifacts are located",
+     "en"
+    ],
+    [
+     "역사적 배경(사건, 인물)과 관련이 있는 장소. 유물의 소장처",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:Architecture": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "Historic Buildings in a certain area and historically related structures",
+     "en"
+    ],
+    [
+     "특정 권역의 역사적인 건조물 및 주변의 유관한 건축/조형물",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:Object": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "Items used in various ceremonies or events; Items or tools that show the culture of the time",
+     "en"
+    ],
+    [
+     "각종 의례/행사의 도구, 그 시대의 문화를 보이는 물품들",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:Clothing": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "Costumes, components of costumes, or traditional ornaments",
+     "en"
+    ],
+    [
+     "역사적·문화적 복장과 복식 요소들",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:Record": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "Records that serve as the source of knowledge such as books, photographs, drawings, and inscriptions",
+     "en"
+    ],
+    [
+     "문헌, 사진, 도면, 금석문 등 지식 데이터의 원천 자료가 되는 기록물",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:Work": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "Works of art such as literature, fine arts, music, dance, performance, etc.",
+     "en"
+    ],
+    [
+     "문학, 미술, 음악, 연희, 무용 등의 문예 작품",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:Event": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "Events held in a certain area, ceremonies and events that reproduce them today",
+     "en"
+    ],
+    [
+     "특정 권역에서 일어난 사건, 의례 및 이를 재현하는 행사",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:Concept": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "Terms and concepts necessary to explain institutions, rituals, customs, etc.",
+     "en"
+    ],
+    [
+     "제도, 의례, 풍속 등을 설명하는 데 필요한 용어와 개념",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:의례": {
+   "source": "ekc2025",
+   "definition": [],
+   "note": "EKC 2025 v2025.1.17에 설명이 없음(이름과 상위 클래스만 있음)."
+  },
+  "ekc:복장": {
+   "source": "ekc11",
+   "definition": [
+    [
+     "특정신분의 인물이 특정행사에 착용한 복식 일습",
+     "ko"
+    ]
+   ],
+   "note": "EKC 2025 v2025.1.17에 설명이 없어 EKC 1.1의 클래스 '복장'의 정의를 옮김. v2025.1.17의 정의가 아님. EKC 1.1에서는 상위 클래스가 Object였음(EKC 2025는 Clothing)."
+  },
+  "ekc:복식": {
+   "source": "ekc11",
+   "definition": [
+    [
+     "인물이 착용하는 옷 또는 부속품",
+     "ko"
+    ]
+   ],
+   "note": "EKC 2025 v2025.1.17에 설명이 없어 EKC 1.1의 클래스 '복식'의 정의를 옮김. v2025.1.17의 정의가 아님. EKC 1.1에서는 상위 클래스가 Object였음(EKC 2025는 Clothing)."
+  },
+  "ekc:물품": {
+   "source": "ekc11",
+   "definition": [
+    [
+     "일상 물품 외에 자연물 포함",
+     "ko"
+    ]
+   ],
+   "note": "EKC 2025 v2025.1.17에 설명이 없어 EKC 1.1의 클래스 '물품'의 정의를 옮김. v2025.1.17의 정의가 아님."
+  },
+  "ekc:장소": {
+   "source": "ekc11",
+   "definition": [
+    [
+     "자료, 유물과 역사적 연계성을 갖는 장소",
+     "ko"
+    ]
+   ],
+   "note": "EKC 2025 v2025.1.17에 설명이 없어 EKC 1.1의 클래스 '장소'의 정의를 옮김. v2025.1.17의 정의가 아님."
+  },
+  "ekc:건축부품": {
+   "source": "ekc2025",
+   "definition": [],
+   "note": "EKC 2025 v2025.1.17에 설명이 없음(이름과 상위 클래스만 있음)."
+  },
+  "ekc:인물": {
+   "source": "ekc11",
+   "definition": [
+    [
+     "대상자료 관련 인물",
+     "ko"
+    ]
+   ],
+   "note": "EKC 2025 v2025.1.17에 설명이 없어 EKC 1.1의 클래스 '인물'의 정의를 옮김. v2025.1.17의 정의가 아님."
+  },
+  "ekc:사건": {
+   "source": "ekc11",
+   "definition": [
+    [
+     "대상 자료와 직간접적으로 연관되는 역사적 사건",
+     "ko"
+    ]
+   ],
+   "note": "EKC 2025 v2025.1.17에 설명이 없어 EKC 1.1의 클래스 '사건'의 정의를 옮김. v2025.1.17의 정의가 아님."
+  },
+  "ekc:행사": {
+   "source": "ekc11",
+   "definition": [
+    [
+     "기념제, 역사적 사건이나 세시풍속을 재현하는 행사",
+     "ko"
+    ]
+   ],
+   "note": "EKC 2025 v2025.1.17에 설명이 없어 EKC 1.1의 클래스 '행사'의 정의를 옮김. v2025.1.17의 정의가 아님."
+  },
+  "ekc:문헌": {
+   "source": "ekc11",
+   "definition": [
+    [
+     "고문헌 또는 텍스트 위주의 작품·기사",
+     "ko"
+    ]
+   ],
+   "note": "EKC 2025 v2025.1.17에 설명이 없어 EKC 1.1의 클래스 '문헌'의 정의를 옮김. v2025.1.17의 정의가 아님. EKC 1.1에서는 상위 클래스가 Object였음(EKC 2025는 Record)."
+  },
+  "ekc:시각자료": {
+   "source": "ekc2025",
+   "definition": [],
+   "note": "EKC 2025 v2025.1.17에 설명이 없음(이름과 상위 클래스만 있음)."
+  },
+  "ekc:depicts": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "~를 묘사하다",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "dcterms:hasPart": {
+   "source": "dcmi",
+   "definition": [
+    [
+     "A related resource that is included either physically or logically in the described resource.",
+     "en"
+    ]
+   ],
+   "note": ""
+  },
+  "dcterms:type": {
+   "source": "dcmi",
+   "definition": [
+    [
+     "The nature or genre of the resource.",
+     "en"
+    ]
+   ],
+   "note": ""
+  },
+  "dcterms:isReplacedBy": {
+   "source": "dcmi",
+   "definition": [
+    [
+     "A related resource that supplants, displaces, or supersedes the described resource.",
+     "en"
+    ]
+   ],
+   "note": ""
+  },
+  "edm:isNextInSequenceTo": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "(순서상) ~ 다음이다 ※ 사건, 항목 간의 인접연속 관계. B 다음이 A인 순서.",
+     ""
+    ]
+   ],
+   "note": "EDM에는 isNextInSequence만 있고 이 이름은 EKC 2025가 둔 것이라 EKC 2025의 글을 옮김."
+  },
+  "ekc:participatesIn": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "~에 참여하다",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:administrates": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "~를 주관하다",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:wears": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "복장 ~를 입다",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:isWornIn": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "(복장을) 행사 ~에서 입다",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:isUsedIn": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "~에 쓰인다",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:goesWith": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "~를 수반하다",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "edm:happenedAt": {
+   "source": "edm",
+   "definition": [],
+   "note": "EDM의 정의(영어)는 이용 조건을 확인하지 못해 옮기지 않고 주소만 적음. EKC 2025 v2025.1.17이 이 이름에 단 풀이는 \"(사건이) 장소 ~에서 일어나다\"."
+  },
+  "ekc:isHeldAt": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "~에서 개최되었다",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:isPerformedAt": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "(공연/의식이) ~에서 열렸다",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:isLocatedIn": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "~에 위치하다",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:isKindOf": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "~의 한 종류이다 ※ 분류 체계상의 분류인 경우에는 type",
+     ""
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:documents": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "~를 문서화하다",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "ekc:mentions": {
+   "source": "ekc2025",
+   "definition": [
+    [
+     "~를 언급하다",
+     "ko"
+    ]
+   ],
+   "note": ""
+  },
+  "edm:isRelatedTo": {
+   "source": "edm",
+   "definition": [],
+   "note": "EDM의 정의(영어)는 이용 조건을 확인하지 못해 옮기지 않고 주소만 적음. EKC 2025 v2025.1.17이 이 이름에 단 풀이는 \"~와 관계가 있다\"."
+  },
+  "edm:currentLocation": {
+   "source": "edm",
+   "definition": [],
+   "note": "EDM의 정의(영어)는 이용 조건을 확인하지 못해 옮기지 않고 주소만 적음. EKC 2025 v2025.1.17이 이 이름에 단 풀이는 \"소재지(소장처)는 ~이다\"."
+  }
+ },
+ "upper": {
+  "ekc:Actor": [
+   "행위 주체",
+   "사람과 단체."
+  ],
+  "ekc:Place": [
+   "장소",
+   "곳."
+  ],
+  "ekc:Architecture": [
+   "건축",
+   "건물이나 시설에 딸린 것."
+  ],
+  "ekc:Object": [
+   "대상물",
+   "물건."
+  ],
+  "ekc:Clothing": [
+   "옷차림",
+   "옷차림."
+  ],
+  "ekc:Record": [
+   "기록물",
+   "기록물과 씬."
+  ],
+  "ekc:Work": [
+   "작품",
+   "저작물."
+  ],
+  "ekc:Event": [
+   "사건",
+   "있었던 일."
+  ],
+  "ekc:Concept": [
+   "개념",
+   "의례의 유형, 신분, 역할 같은 일반 개념."
+  ]
+ },
+ "classes": {
+  "work": [
+   "저작",
+   "영상, 그림, 글처럼 하나로 다루는 저작물."
+  ],
+  "scene": [
+   "Scene",
+   "장면 하나."
+  ],
+  "frame": [
+   "Frame",
+   "씬에서 뽑은 정지 이미지 한 장."
+  ],
+  "개념(의례)": [
+   "개념_의례",
+   "의례의 유형과 절차."
+  ],
+  "개념(신분)": [
+   "개념_신분",
+   "사람이 지닌 자리."
+  ],
+  "개념(역할)": [
+   "개념_역할",
+   "의례나 일에서 맡은 구실."
+  ],
+  "복장": [
+   "복장",
+   "갖추어 입는 옷 한 벌."
+  ],
+  "복식": [
+   "복식",
+   "낱개의 옷, 관모, 띠, 신, 장신구."
+  ],
+  "물품": [
+   "물품",
+   "의례에 쓰는 물건, 기물, 가구."
+  ],
+  "의장": [
+   "의장",
+   "의례에 쓰는 의장물."
+  ],
+  "장소": [
+   "장소_유형",
+   "곳의 일반 이름."
+  ],
+  "지역": [
+   "지역",
+   "도성, 고을 같은 넓은 땅."
+  ],
+  "시설": [
+   "시설",
+   "하나의 권역이나 단을 이룬 곳."
+  ],
+  "전각": [
+   "전각",
+   "건물 하나."
+  ],
+  "구획": [
+   "구획",
+   "건물이나 시설 안팎의 한 자리."
+  ],
+  "건축 요소": [
+   "건축_요소",
+   "건물이나 시설에 딸린 부재, 설비, 장식."
+  ],
+  "인물": [
+   "인물",
+   "사람."
+  ],
+  "단체": [
+   "단체",
+   "기관이나 단체."
+  ],
+  "사건": [
+   "사건",
+   "특정한 때에 있었던 일."
+  ],
+  "행사": [
+   "행사",
+   "오늘날의 기념 행사나 재현 행사."
+  ],
+  "모범 예시": [
+   "사료_기준",
+   "씬을 비교하는 기준으로 사료에서 세운 것(사료 기준)."
+  ],
+  "의궤": [
+   "의궤",
+   "국가와 왕실의 의례와 행사를 기록한 책."
+  ],
+  "회화": [
+   "회화",
+   "그림 자료."
+  ],
+  "문헌": [
+   "문헌",
+   "의궤가 아닌 글 자료."
+  ],
+  "미분류": [
+   "미분류",
+   "범주를 정하지 않은 것."
+  ]
+ },
+ "roots": {
+  "work": {
+   "source": "lrm",
+   "note": "이름은 IFLA LRM의 Work에서 빌림."
+  },
+  "개념(의례)": {
+   "source": "painting",
+   "note": "궁중기록화 온톨로지의 관계 표가 쓰는 '개념(의례)'에서 이름이 옴."
+  },
+  "개념(신분)": {
+   "source": "painting",
+   "note": "궁중기록화 온톨로지의 관계 표가 쓰는 '개념(신분)'에서 이름이 옴."
+  },
+  "복장": {
+   "source": "ekc11",
+   "note": "EKC 1.1의 클래스 '복장'의 정의(\"특정신분의 인물이 특정행사에 착용한 복식 일습\")를 따름."
+  },
+  "복식": {
+   "source": "ekc11",
+   "note": "EKC 1.1의 클래스 '복식'(\"인물이 착용하는 옷 또는 부속품\")에서 옴."
+  },
+  "물품": {
+   "source": "ekc11",
+   "note": "EKC 1.1의 클래스 '물품'(\"일상 물품 외에 자연물 포함\")에서 옴."
+  },
+  "인물": {
+   "source": "ekc11",
+   "note": "EKC 1.1의 클래스 '인물'(\"대상자료 관련 인물\")에서 옴."
+  },
+  "단체": {
+   "source": "ekc11",
+   "note": "EKC 1.1의 클래스 '단체'(\"집단적 행위 주체로서의 단체, 운영주체로서의 기관\")에서 옴."
+  },
+  "사건": {
+   "source": "ekc11",
+   "note": "EKC 1.1의 클래스 '사건'(\"대상 자료와 직간접적으로 연관되는 역사적 사건\")에서 옴."
+  },
+  "행사": {
+   "source": "ekc11",
+   "note": "EKC 1.1의 클래스 '행사'(\"기념제, 역사적 사건이나 세시풍속을 재현하는 행사\")에서 옴."
+  },
+  "의궤": {
+   "source": "ekc11",
+   "note": "EKC 1.1의 클래스 '의궤'(\"의례와 인물·복식이 기록된 문헌\")에서 옴."
+  },
+  "회화": {
+   "source": "ekc11",
+   "note": "EKC 1.1의 클래스 '회화'(\"의례가 행해지고 있는 모습을 담은 그림\")에서 옴."
+  },
+  "문헌": {
+   "source": "ekc11",
+   "note": "EKC 1.1의 클래스 '문헌'(\"고문헌 또는 텍스트 위주의 작품·기사\")에서 옴."
+  },
+  "의장": {
+   "source": "sillokdic",
+   "note": "조선왕조실록사전 「의장(儀仗)」에서 이름이 옴."
+  }
+ },
+ "records": {
+  "Statement": [
+   "진술",
+   "주어, 관계, 목적어 한 줄을 하나의 노드로 세운 것. 근거, 시기, 판정처럼 관계에 붙는 정보를 여기에 적음.",
+   ""
+  ],
+  "ReviewItem": [
+   "판정할 진술",
+   "무엇을 묘사한다는 진술(ekc:depicts). 사람이 근거와 비교해 판정함.",
+   "Statement"
+  ]
+ },
+ "relations": {
+  "ekc:depicts": [
+   "묘사",
+   "씬이나 그림이 그것을 보여 줌."
+  ],
+  "dcterms:hasPart": [
+   "부분",
+   "목적어가 주어의 부분임."
+  ],
+  "dcterms:type": [
+   "유형",
+   "목적어의 유형에 듦."
+  ],
+  "dcterms:isReplacedBy": [
+   "대신함",
+   "목적어의 노드가 대신함."
+  ],
+  "edm:isNextInSequenceTo": [
+   "다음 차례",
+   "주어가 목적어 다음에 옴."
+  ],
+  "ekc:participatesIn": [
+   "참여",
+   "그 일이나 의례에 참여함."
+  ],
+  "ekc:administrates": [
+   "주관",
+   "단체가 의례를 주관함."
+  ],
+  "ekc:wears": [
+   "입음",
+   "복장이나 복식을 입음."
+  ],
+  "ekc:isWornIn": [
+   "입는 의례",
+   "그 의례에 입음."
+  ],
+  "ekc:isUsedIn": [
+   "쓰임",
+   "그 의례나 일에 씀."
+  ],
+  "ekc:goesWith": [
+   "함께 놓음",
+   "두 물건을 함께 놓거나 씀."
+  ],
+  "edm:happenedAt": [
+   "일어난 곳",
+   "그 일이 일어난 곳."
+  ],
+  "ekc:isHeldAt": [
+   "열린 곳",
+   "행사가 열린 곳."
+  ],
+  "ekc:isPerformedAt": [
+   "치르는 곳",
+   "의례를 치르는 곳."
+  ],
+  "tric:reenacts": [
+   "재현",
+   "씬이 그 사료 기준의 일을 재현함."
+  ],
+  "ekc:isLocatedIn": [
+   "안에 있음",
+   "다른 곳의 안에 있음."
+  ],
+  "ekc:isKindOf": [
+   "종류",
+   "주어가 목적어의 한 종류임."
+  ],
+  "ekc:documents": [
+   "기록함",
+   "기록물이 그 일을 기록함."
+  ],
+  "ekc:mentions": [
+   "언급",
+   "기록물이 그것을 언급함."
+  ],
+  "edm:isRelatedTo": [
+   "관련 있음",
+   "그 밖의 관련."
+  ],
+  "edm:currentLocation": [
+   "소장처",
+   "기록물이 지금 있는 곳."
+  ],
+  "owl:sameAs": [
+   "같은 대상",
+   "두 노드가 같은 것을 가리킴."
+  ]
+ },
+ "properties": {
+  "subject": [
+   "주어",
+   "노드",
+   "진술의 주어."
+  ],
+  "predicate": [
+   "관계",
+   "노드",
+   "진술의 관계. 이 온톨로지의 관계 가운데 하나를 가리킴."
+  ],
+  "object": [
+   "목적어",
+   "노드",
+   "진술의 목적어."
+  ],
+  "layer": [
+   "층",
+   "글",
+   "진술마다 붙는 갈래."
+  ],
+  "evidence": [
+   "근거",
+   "글",
+   "그 진술의 근거로 단 자료의 키. 근거목록.csv의 키와 같음."
+  ],
+  "evidenceDb": [
+   "근거의 DB",
+   "글",
+   "근거 자료가 든 데이터베이스의 이름."
+  ],
+  "evidenceGrade": [
+   "근거 등급",
+   "글",
+   "근거 등급. 등급을 정하는 규칙(pipeline/grade.py)을 넣지 않으면 모두 해당 없음."
+  ],
+  "partOnly": [
+   "일부만",
+   "참거짓",
+   "근거가 일부만 말한다고 표시한 것."
+  ],
+  "judgement": [
+   "판정",
+   "글",
+   "사람이 내린 판정. 여럿일 수 있음."
+  ],
+  "secondReview": [
+   "2차 판정",
+   "글",
+   "1차 판정을 다른 사람이 다시 본 상태."
+  ],
+  "expertReview": [
+   "전문가 검수",
+   "글",
+   "전문가의 검수가 필요하다고 남긴 까닭."
+  ],
+  "aspect": [
+   "반영 요소",
+   "글",
+   "그 진술이 보는 장면 요소."
+  ],
+  "relationNote": [
+   "관계 설명",
+   "글",
+   "그 줄에 대한 설명."
+  ],
+  "pairedWith": [
+   "짝 진술",
+   "노드",
+   "짝으로 적은 두 진술. 양쪽에서 서로를 가리킴."
+  ],
+  "wovenFrom": [
+   "엮은 진술",
+   "노드",
+   "진술을 엮어 만든 씬과 그 씬의 줄이 나온 진술."
+  ],
+  "inScene": [
+   "든 씬",
+   "노드",
+   "그 진술이 어느 씬에 드는지."
+  ],
+  "statusInEvent": [
+   "그 일의 신분",
+   "노드",
+   "참여한 인물의 그 일에서의 신분."
+  ],
+  "roleInEvent": [
+   "그 일의 역할",
+   "노드",
+   "참여한 인물이 그 일에서 맡은 역할."
+  ],
+  "wornBy": [
+   "입은 사람",
+   "노드",
+   "그 씬에서 그것을 입거나 쓴 사람의 신분이나 역할."
+  ],
+  "partOfInScene": [
+   "속한 것",
+   "노드",
+   "그 씬에서 그것이 딸린 복장이나 곳."
+  ],
+  "color": [
+   "색",
+   "글",
+   "그 씬에서 보이는 색."
+  ],
+  "paintingSubject": [
+   "그림의 주제",
+   "글",
+   "병풍이나 그림의 주제."
+  ],
+  "choice": [
+   "선택",
+   "글",
+   "이미 있는 노드에서 골랐는지(선택지), 맞는 것이 없었는지(선택지 없음)."
+  ],
+  "sourceInput": [
+   "나온 곳",
+   "글",
+   "그 진술이 나온 씬이나 사료 기준의 관리 번호. 그림이면 그 그림이 든 자료의 번호."
+  ],
+  "id": [
+   "번호",
+   "글",
+   "노드 번호. 노드.csv의 id와 같음."
+  ],
+  "class": [
+   "상위 범주",
+   "글",
+   "노드의 상위 범주. 노드.csv의 상위_범주와 같음."
+  ],
+  "subclass": [
+   "하위 범주의 코드",
+   "글",
+   "노드의 하위 범주를 가리키는 변하지 않는 코드. 이 온톨로지의 TRIC 클래스(25개)는 저마다 이 값 하나로 정의되어 있어, 이 값으로 kg.ttl의 노드가 어느 클래스인지 알 수 있음."
+  ],
+  "subclassName": [
+   "하위 범주",
+   "글",
+   "노드의 하위 범주 이름. 노드.csv의 하위_범주와 같음."
+  ],
+  "hanja": [
+   "한자",
+   "글",
+   "이름의 한자 표기."
+  ],
+  "period": [
+   "시기",
+   "글",
+   "때. EDTF로 적음."
+  ],
+  "originalDate": [
+   "원문 날짜",
+   "글",
+   "사료에 적힌 날짜 글 그대로."
+  ],
+  "timecode": [
+   "영상 속 때",
+   "글",
+   "씬이나 프레임이 영상의 어디인지."
+  ],
+  "aksUrl": [
+   "자료 주소",
+   "노드",
+   "그 대상을 풀이하거나 그 대상이 나오는 한국학중앙연구원 자료의 주소."
+  ],
+  "aksDb": [
+   "자료의 DB",
+   "글",
+   "그 주소가 든 데이터베이스의 이름."
+  ],
+  "imageAt": [
+   "그림 주소",
+   "노드",
+   "그 대상을 보여 주는 그림의 웹 주소."
+  ],
+  "approval": [
+   "승인",
+   "글",
+   "승인 상태(승인, 승인 대기, 거부)."
+  ],
+  "descriptionSource": [
+   "묘사의 출처",
+   "글",
+   "씬의 묘사 글이 어디에서 왔는지(글에서, 그림에서, 영상에서, 진술을 엮음)."
+  ],
+  "goldenCandidate": [
+   "골든셋 대상",
+   "참거짓",
+   "골든셋에 들 수 있는 씬."
+  ],
+  "inputId": [
+   "자료 번호",
+   "글",
+   "씬이 나온 자료의 관리 번호."
+  ],
+  "topic": [
+   "주제",
+   "글",
+   "씬이 다루는 의례의 주제."
+  ],
+  "cell": [
+   "장면 요소 칸",
+   "노드",
+   "씬마다 채우는 칸 하나."
+  ],
+  "cellName": [
+   "칸 이름",
+   "글",
+   "장면 요소의 이름."
+  ],
+  "cellState": [
+   "칸의 상태",
+   "글",
+   "그 칸의 상태."
+  ],
+  "cellLabel": [
+   "칸의 표시",
+   "글",
+   "씬.csv의 그 칸에 적힌 글."
+  ],
+  "evidenceCount": [
+   "근거 수",
+   "수",
+   "그 칸을 채운 서로 다른 근거의 수."
+  ],
+  "sourceKey": [
+   "근거목록 키",
+   "글",
+   "근거 자료의 키. 근거목록.csv의 키, 진술의 tric:evidence와 같음."
+  ],
+  "kindNote": [
+   "종류 덧붙임",
+   "글",
+   "자료의 종류에 덧붙이는 값."
+  ],
+  "passageRange": [
+   "구절의 범위",
+   "글",
+   "근거 자료 안의 한 대목이 어느 면의 어느 글자부터 어느 면의 어느 글자까지인지."
+  ]
+ }
+}
